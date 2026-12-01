@@ -1,5 +1,7 @@
 # Open items
 
+Step 4 note: the two setup skills (`/assemble`, `/new-agent`) loaded in one headless run each. The parts listed below as unverified were checked only by hand in scratch copies. They are NOT claimed as tested end to end.
+
 Things that are unverified or that only the maintainer can do. Each is checked off when done.
 
 ## Unverified
@@ -8,6 +10,9 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `claude --agent <role>` starts each of the five roles with its own tools (live check; all five now list `Skill` in `tools`).
 - [ ] The manager continues a subagent with `SendMessage` end to end.
 - [ ] Agent behaviour is untested live: no eval set yet (does a subagent really return Board row lines, does QA ignore a builder's self-report, does the manager write the board without shrinking it).
+- [ ] `/new-agent` with the Write-based roster step, run headless. The first headless run created a valid agent file but its roster edit was refused (Edit was not allowed). The roster entry, `build-skills-md.sh` and `validate.sh` were then done by hand in a scratch copy. The fixed skill text has not been run.
+- [ ] `/assemble` real install after a yes, and the CLAUDE.md block write, run headless. The one headless run loaded the skill and printed the dry-run plan, then stopped for the yes. The block-writing snippet was run twice by hand in a scratch project (one start marker after each run).
+- [ ] `--max-turns` cap enforcement. The flag is documented and was accepted by `claude -p --max-turns 3`, but the cap was never reached, so enforcement is not shown.
 - [ ] Live install of a third-party skill with `install.sh`.
 
 ## For Step 3a
