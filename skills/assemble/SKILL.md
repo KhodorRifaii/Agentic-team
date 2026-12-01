@@ -37,7 +37,7 @@ Run the dry run and show its output unchanged. It lists every file it would writ
 node "<clone>/install.mjs" <role ...> --dry-run --target "<project>"
 ```
 
-Use `--all` instead of role names when the human wants the whole roster. Run `install.mjs` with `node`, by path, as shown. It works the same in POSIX shells, PowerShell and CMD. Keep the quotes: the paths may contain spaces.
+Use `--all` instead of role names when the human wants the whole roster. Run `install.mjs` with `node`, by path, as shown. It is meant to work the same in POSIX shells, PowerShell and CMD; not yet run on Windows. Keep the quotes: the paths may contain spaces.
 
 ## Install
 

@@ -83,7 +83,13 @@ export function append(teamDir, args, input) {
   return line;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// Same rule as scripts/lib/main.mjs (inlined: this file is copied into projects alone).
+function isMain(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return fs.realpathSync(argv1) === fileURLToPath(metaUrl); } catch { return false; }
+}
+
+if (isMain(import.meta.url)) {
   const teamDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   let input = '';
   try { input = fs.readFileSync(0, 'utf8'); } catch { input = ''; }

@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { CMD_RE, TSV_HEADER, parseSkillsTsv, splitLines } from './lib/commands.mjs';
 import { generate } from './build-skills-md.mjs';
 import { badWin32Name } from './lib/paths.mjs';
+import { isMain } from './lib/main.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 // The validator holds the identity on purpose and is never scanned.
@@ -76,7 +77,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
     'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
-    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs',
+    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -375,7 +376,7 @@ export function listFiles(root) {
   return out.sort();
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+if (isMain(import.meta.url)) {
   const args = process.argv.slice(2);
   let release = false;
   let root = path.resolve(path.dirname(SELF), '..');

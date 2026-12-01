@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Installs Agentic-team agents into a project (or your global Claude Code folder).
-// Node 22.20+, no dependencies. Never overwrites lessons, board.md or decisions.md.
+// Node 20 or later, no dependencies (only the third-party skills step needs Node 22.20,
+// the skills CLI's own requirement). Never overwrites lessons, board.md or decisions.md.
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -10,6 +11,7 @@ import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
 import { guard, checkTarget, badWin32Name, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive } from './scripts/lib/fsx.mjs';
+import { isMain } from './scripts/lib/main.mjs';
 
 const USAGE = `Usage: node install.mjs <role> [options]
        node install.mjs --all [options]
@@ -303,7 +305,7 @@ export function realIo() {
   };
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   // Output piped to a program that stops reading early (head) is not an error.
   process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(process.exitCode || 0); throw e; });
   main(process.argv.slice(2), realIo()).then(

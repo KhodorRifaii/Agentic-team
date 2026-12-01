@@ -15,6 +15,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isLink, realEnv } from './lib/paths.mjs';
 import { createExclusive } from './lib/fsx.mjs';
+import { isMain } from './lib/main.mjs';
 
 export const START = 'agentic-team:start';
 export const END = 'agentic-team:end';
@@ -112,6 +113,6 @@ export function cli(args, cwd = process.cwd()) {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   process.exitCode = cli(process.argv.slice(2));
 }

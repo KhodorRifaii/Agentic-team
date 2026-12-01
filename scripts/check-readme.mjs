@@ -7,6 +7,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { splitLines } from './lib/commands.mjs';
+import { isMain } from './lib/main.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -45,7 +46,7 @@ export function checkReadme(text, file, { opts, roles }) {
   return problems;
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isMain(import.meta.url)) {
   const file = path.resolve(process.argv[2] || path.join(ROOT, 'README.md'));
   if (!fs.existsSync(file)) {
     process.stdout.write(`SKIP ${path.basename(file)} does not exist yet\n`);

@@ -30,7 +30,8 @@ export function findNpxCli({ execPath, path, fs }) {
 // Is a program on PATH? Reads the folders itself (no `which`, no shell).
 export function onPath(name, { env, path, fs, platform }) {
   const exts = platform === 'win32' ? (env.PATHEXT || '.EXE;.CMD;.BAT').split(';') : [''];
-  for (const dir of (env.PATH || '').split(path.delimiter).filter(Boolean)) {
+  // A relative PATH entry would resolve from the current (target) folder: skip it.
+  for (const dir of (env.PATH || '').split(path.delimiter).filter((d) => d && path.isAbsolute(d))) {
     for (const ext of exts) {
       try { if (fs.statSync(path.join(dir, name + ext)).isFile()) return true; } catch { /* next */ }
     }
