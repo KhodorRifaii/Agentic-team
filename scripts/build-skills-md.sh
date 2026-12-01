@@ -8,6 +8,12 @@ set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 cd "$ROOT"
 
+# Reject characters that would break the table or inject markup into SKILLS.md.
+for tsv in agents/*/skills.tsv; do
+  bad=$(awk -F'\t' 'FNR>1 && NF { for (i = 1; i <= 4; i++) if ($i ~ /[<>|]/ || (i != 4 && $i ~ /`/)) printf "line %d column %d; ", FNR, i }' "$tsv")
+  if [ -n "$bad" ]; then echo "error: $tsv has < > | or backtick in a column: $bad" >&2; exit 1; fi
+done
+
 generate() {
   echo "# Skills"
   echo

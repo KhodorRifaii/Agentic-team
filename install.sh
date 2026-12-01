@@ -6,7 +6,7 @@ set -euo pipefail
 SRC=$(cd "$(dirname "$0")" && pwd)
 
 # A skill install command must match this pattern or it is refused. Nothing is eval'd.
-CMD_RE='^npx( -y)? skills add [A-Za-z0-9._/@-]+( --skill [A-Za-z0-9._-]+)?( -g)?( -y)?$'
+CMD_RE='^npx( -y)? skills add [A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*(@[A-Za-z0-9._-]+)?( --skill [A-Za-z0-9][A-Za-z0-9._-]*)?( -g)?( -y)?$'
 
 usage() {
   cat <<'USAGE'
@@ -34,7 +34,16 @@ Installed layout (in the target project):
   .agentic-team/lessons/<role>.md
   .agentic-team/board.md, decisions.md
   .agentic-team/briefs/, plans/, bin/<role>
-  drafts/
+  drafts/                                  (only when marketing-specialist is installed)
+
+Skill commands run inside the target directory. A row with -g installs globally
+for your user, and the installer says so before it runs.
+
+Safety: the installer refuses to write through a symlink (even with --force) and
+refuses if a needed folder path is an existing file. It changes nothing then.
+
+Exit codes: 0 ok; 1 refused, or any skill install failed, or npx is missing
+under --yes; without --yes a missing npx prints the commands and exits 0.
 
 Third-party skills are other people's code. Read a skill before you install it.
 USAGE
@@ -79,7 +88,7 @@ for r in $ROLES; do
 done
 
 if [ "$DRY" = 0 ]; then mkdir -p "$TARGET" || die "cannot create $TARGET"; fi
-if [ -d "$TARGET" ]; then TARGET=$(cd "$TARGET" && pwd); fi
+if [ -d "$TARGET" ]; then TARGET=$(cd "$TARGET" && pwd -P); fi
 if [ "$GLOBAL" = 1 ]; then CLAUDE_DIR="$HOME/.claude"; else CLAUDE_DIR="$TARGET/.claude"; fi
 TEAM_DIR="$TARGET/.agentic-team"
 
@@ -113,16 +122,32 @@ fi
 
 MODE=check
 CONFLICTS=""
+NL='
+'
+
+# guard PATH: die if PATH or a parent (up to the target) is a symlink, or if a parent exists but is not a folder
+guard() {
+  g=$1
+  if [ -L "$g" ]; then die "refusing to write through a symlink: $g"; fi
+  g=$(dirname "$g")
+  while [ "$g" != "/" ] && [ "$g" != "." ] && [ "$g" != "$TARGET" ] && [ "$g" != "$HOME" ]; do
+    if [ -L "$g" ]; then die "refusing to write through a symlink: $g"; fi
+    if [ -e "$g" ] && [ ! -d "$g" ]; then die "not a folder: $g (nothing was changed)"; fi
+    g=$(dirname "$g")
+  done
+}
 
 say() { [ "$MODE" = apply ] && echo "$*" || true; }
 
 # put_file SRC DST: copy; skip if identical; refuse if different unless --force
 put_file() {
   src=$1; dst=$2
+  guard "$dst"
+  if [ -d "$dst" ]; then die "is a folder, not a file: $dst"; fi
   if [ -e "$dst" ]; then
     if cmp -s "$src" "$dst"; then say "unchanged  $dst"; return 0; fi
     if [ "$FORCE" = 0 ]; then
-      [ "$MODE" = check ] && CONFLICTS="$CONFLICTS $dst"
+      [ "$MODE" = check ] && CONFLICTS="$CONFLICTS$dst$NL"
       return 0
     fi
     if [ "$MODE" = apply ]; then
@@ -138,6 +163,8 @@ put_file() {
 # seed_file SRC DST [ROLE]: create from a template, never overwrite (not even with --force)
 seed_file() {
   src=$1; dst=$2; role=${3:-}
+  guard "$dst"
+  if [ -d "$dst" ]; then die "is a folder, not a file: $dst"; fi
   if [ -e "$dst" ]; then say "kept      $dst"; return 0; fi
   [ "$MODE" = apply ] || return 0
   if [ "$DRY" = 1 ]; then echo "would create $dst"; return 0; fi
@@ -147,6 +174,8 @@ seed_file() {
 }
 
 make_dir() {
+  guard "$1"
+  if [ -e "$1" ] && [ ! -d "$1" ]; then die "not a folder: $1 (nothing was changed)"; fi
   [ "$MODE" = apply ] || return 0
   if [ -d "$1" ]; then return 0; fi
   if [ "$DRY" = 1 ]; then echo "would create dir $1"; else mkdir -p "$1"; echo "created    $1/"; fi
@@ -155,12 +184,14 @@ make_dir() {
 # write_launcher ROLE: .agentic-team/bin/<role>
 write_launcher() {
   role=$1; dst="$TEAM_DIR/bin/$role"
+  guard "$dst"
+  if [ -d "$dst" ]; then die "is a folder, not a file: $dst"; fi
   want="#!/bin/sh
 cd \"\$(dirname \"\$0\")/../..\"
 exec claude --agent $role \"\$@\""
   if [ -e "$dst" ]; then
     if [ "$(cat "$dst")" = "$want" ]; then say "unchanged  $dst"; return 0; fi
-    if [ "$FORCE" = 0 ]; then [ "$MODE" = check ] && CONFLICTS="$CONFLICTS $dst"; return 0; fi
+    if [ "$FORCE" = 0 ]; then [ "$MODE" = check ] && CONFLICTS="$CONFLICTS$dst$NL"; return 0; fi
   fi
   [ "$MODE" = apply ] || return 0
   if [ "$DRY" = 1 ]; then echo "would write launcher $dst"; return 0; fi
@@ -183,7 +214,7 @@ install_all_files() {
   seed_file "$SRC/shared/decisions-template.md" "$TEAM_DIR/decisions.md"
   make_dir "$TEAM_DIR/briefs"
   make_dir "$TEAM_DIR/plans"
-  make_dir "$TARGET/drafts"
+  case " $ROLES " in *" marketing-specialist "*) make_dir "$TARGET/drafts" ;; esac
   if [ "$ALL" = 1 ]; then
     for sk in assemble new-agent; do
       if [ -f "$SRC/skills/$sk/SKILL.md" ]; then
@@ -197,7 +228,7 @@ MODE=check
 install_all_files
 if [ -n "$CONFLICTS" ]; then
   echo "error: these files exist and differ; nothing was changed. Re-run with --force to overwrite them:" >&2
-  for c in $CONFLICTS; do echo "  $c" >&2; done
+  printf '%s' "$CONFLICTS" | while IFS= read -r c; do [ -n "$c" ] && echo "  $c" >&2; done
   exit 1
 fi
 MODE=apply
@@ -222,22 +253,37 @@ if [ "$DRY" = 1 ]; then
 fi
 
 if ! command -v npx >/dev/null 2>&1; then
-  echo "NOTE: npx was not found, so no skill was installed. Install Node.js, then run the RUN commands above yourself." >&2
+  echo "NOTE: npx was not found, so no skill was installed. Install Node.js, then run the RUN commands above yourself (inside $TARGET)." >&2
+  [ "$YES" = 1 ] && exit 1
   exit 0
 fi
 
 if [ "$YES" = 0 ]; then
-  printf 'Install %s third-party skills? [y/N] ' "$NCMDS"
+  printf 'Install %s third-party skills into %s? [y/N] ' "$NCMDS" "$TARGET"
   answer=""
   read -r answer || true
   case "$answer" in y|Y|yes|YES) ;; *) echo "Skipped third-party skills."; exit 0 ;; esac
 fi
 
 set -f
-printf '%s' "$CMDS" | while IFS= read -r c; do
+FAILED=0
+while IFS= read -r c; do
   [ -n "$c" ] || continue
-  echo "+ $c"
+  case "$c" in
+    *" -g"|*" -g -y") echo "NOTE: this command installs globally for your user, not into $TARGET: $c" ;;
+  esac
+  echo "+ (cd $TARGET) $c"
   # shellcheck disable=SC2086
   set -- $c
-  "$@" </dev/null || echo "warning: command failed: $c" >&2
-done
+  if ! ( cd "$TARGET" && "$@" </dev/null ); then
+    echo "warning: command failed: $c" >&2
+    FAILED=$((FAILED + 1))
+  fi
+done <<EOF
+$CMDS
+EOF
+set +f
+if [ "$FAILED" -gt 0 ]; then
+  echo "error: $FAILED skill install command(s) failed" >&2
+  exit 1
+fi

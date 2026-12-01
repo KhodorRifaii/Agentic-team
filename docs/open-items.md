@@ -12,7 +12,8 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## For Step 3a
 
-- [ ] `install.sh` creates `.agentic-team/briefs/` and `.agentic-team/plans/` and installs `shared/agent-rules.md`.
+- [x] `install.sh` creates `.agentic-team/briefs/` and `.agentic-team/plans/`, creates `drafts/` only with `marketing-specialist`, and installs `shared/agent-rules.md`.
+- [ ] shellcheck is not installed, so `install.sh` and `scripts/*.sh` are checked with `bash -n` only.
 
 ## The maintainer does personally
 

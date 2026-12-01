@@ -239,17 +239,25 @@ if grep -E -q '(text|lesson)="' shared/agent-rules.md; then fail "agent-rules.md
 
 # ---- 4c. skills.tsv: header, 5 columns, allowed install command pattern ----
 
-CMD_RE='^npx( -y)? skills add [A-Za-z0-9._/@-]+( --skill [A-Za-z0-9._-]+)?( -g)?( -y)?$'
+# Single source for the allowed pattern: install.sh. A missing pattern fails the build.
+CMD_RE=$(sed -n "s/^CMD_RE='\(.*\)'\$/\1/p" install.sh)
+if [ -n "$CMD_RE" ]; then pass "allowed install-command pattern read from install.sh"; else fail "allowed install-command pattern read from install.sh"; CMD_RE='^$'; fi
 TSV_HEADER=$(printf 'skill\tsource\tlicence\tinstall_command\twhy')
 for tsv in agents/*/skills.tsv; do
   [ -f "$tsv" ] || continue
   if [ "$(head -1 "$tsv")" != "$TSV_HEADER" ]; then fail "skills.tsv header: $tsv"; continue; fi
   badcols=$(awk -F'\t' 'FNR>1 && NF && NF != 5 { printf "line %d has %d columns; ", FNR, NF }' "$tsv")
   badcmd=$(awk -F'\t' 'FNR>1 && NF { print $4 }' "$tsv" | grep -v -E "$CMD_RE" | head -2 | tr '\n' ';')
-  if [ -n "$badcols" ]; then fail "skills.tsv has 5 columns per row: $tsv" "$badcols"
+  rows=$(awk 'FNR>1 && NF' "$tsv" | wc -l | tr -d ' ')
+  badchars=$(awk -F'\t' 'FNR>1 && NF { for (i = 1; i <= 3; i++) if ($i ~ /[<>`|]/ || $i == "") printf "line %d column %d; ", FNR, i }' "$tsv")
+  if [ "$rows" = 0 ]; then fail "skills.tsv has at least one row: $tsv" "header only; add rows (or remove the role's skills file by decision)"
+  elif [ -n "$badchars" ]; then fail "skills.tsv columns 1-3 are non-empty and free of < > backtick and pipe: $tsv" "$badchars"
+  elif [ -n "$badcols" ]; then fail "skills.tsv has 5 columns per row: $tsv" "$badcols"
   elif [ -n "$badcmd" ]; then fail "skills.tsv install commands match the allowed pattern: $tsv" "$badcmd"
   else pass "skills.tsv ok (header, 5 columns, allowed commands): $tsv"; fi
 done
+
+if bash scripts/build-skills-md.sh --check >/dev/null 2>&1; then pass "SKILLS.md is up to date"; else fail "SKILLS.md is up to date" "run scripts/build-skills-md.sh"; fi
 
 # ---- 5. private-data scan --------------------------------------------------
 
