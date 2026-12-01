@@ -13,6 +13,10 @@ Sets up a small team of Claude Code agents in the human's project. You ask a few
 2. Check that `<clone>/roster.json` and `<clone>/install.mjs` exist, and that `node --version` prints a version. If not, ask again. Do not guess a path.
 3. The project is the current folder unless the human names another one.
 
+## If you installed this as a plugin
+
+Use `/agentic-team:agentic-team-init` to create the project files instead of the install steps below, then continue with the CLAUDE.md block, using `${CLAUDE_PLUGIN_ROOT}` where these steps say `<clone>`. The clone-path steps below stay as they are for a clone. The plugin route is experimental and not yet tested in a live install.
+
 ## Interview
 
 Ask one short question at a time, at most 6, and skip any the human already answered:

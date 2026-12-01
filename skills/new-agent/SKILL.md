@@ -5,6 +5,8 @@ description: Use when the human wants to add a new role to the Agentic-team repo
 
 # Add a new agent
 
+This works only in a clone of the repo, not in a plugin install: it edits `agents/`, `roster.json` and `SKILLS.md`.
+
 Adds one agent folder and one roster entry to the Agentic-team repo, then checks it with the validator. You never commit.
 
 ## Where to run
