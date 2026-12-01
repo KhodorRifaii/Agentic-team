@@ -35,7 +35,7 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
   const node = (args, cwd) => run(process.execPath, args, cwd);
   const must = (r, what) => {
     if (r.status !== 0) {
-      const tail = `${r.stdout}\n${r.stderr}`.split(/\r?\n/).filter((l) => /FAIL|error|STOP|✖/.test(l)).slice(0, 4).join(' | ');
+      const tail = `${r.stdout}\n${r.stderr}`.split(/\r?\n/).filter((l) => /^(FAIL |✖ |error: |STOP: )/.test(l) && !/failing tests/.test(l)).slice(0, 4).join(' | ');
       throw new Error(`${what} exited ${r.status}${tail ? `: ${tail}` : ''}`);
     }
     return r;
