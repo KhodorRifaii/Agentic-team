@@ -71,7 +71,7 @@ To pick roles by answering a few questions instead, install with `--all` once an
 |---|---|---|
 | `manager` | Turns your goal into briefs, picks the agent, sends work through QA, reports to you. The only agent that talks to you. | Edit the builders' work; run external actions itself |
 | `ai-engineer` | Builds code and AI features (LLM apps, RAG, agents) and writes and tests prompts. | Push, deploy, publish, install or send anything; run destructive commands |
-| `qa-engineer` | Tests and reviews work against the brief. Verdict: READY, NEEDS FIXES or BLOCKED. | Edit the work it reviews |
+| `qa-engineer` | Tests and reviews work against the brief. Verdict: READY, READY-WITH-UNVERIFIED, NEEDS FIXES or BLOCKED. | Edit the work it reviews |
 | `marketing-specialist` | Marketing plans, SEO audits, content briefs, search-ads plans and copy, all as drafts in `drafts/`. | Post, send, publish, spend money, or change an ad account or website |
 | `project-manager` | Specs, task lists, sprint plans and status reports from files in the repo. | Contact anyone (status reports are drafts for you); change code |
 

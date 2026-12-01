@@ -25,7 +25,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Fixed
 
-- The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check.
+- The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check (fix pushed, not yet verified on Windows).
 - Scripts started through a symlinked folder (for example macOS `/tmp`) did nothing; they now compare real paths.
 
 ### Known limits

@@ -13,7 +13,7 @@ The API now has a `/health` endpoint. Point your uptime checker at it and get a 
 
 | Claim | Source |
 |---|---|
-| The endpoint returns `{"status":"ok"}` | `test/health.test.js` (QA verdict for T3) |
+| The endpoint returns `{"status":"ok"}` | `test/health.test.js` |
 | Works with any uptime checker | UNVERIFIED: tested only with `curl` |
 
 ## Before posting

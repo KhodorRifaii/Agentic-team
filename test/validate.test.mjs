@@ -293,3 +293,21 @@ test('example rules bite: an unlabelled new example, an unlisted example, a dele
   f = fails(validate(root));
   assert.ok(f.some((x) => x.includes('required files exist')));
 });
+
+test('example QA verdict and package links rules bite', () => {
+  const cases = [
+    ['examples/qa-verdict.md', (t) => t.replace('Verdict: NEEDS FIXES\n', '# QA verdict\n\nVerdict: NEEDS FIXES\n'), 'starts with the verdict line'],
+    ['examples/qa-verdict.md', (t) => t.replace('Fix: rename it to `/health`.', 'Fix: rename it to `/health` in the README so that it matches the route that the server actually registers at start time.'), 'at most 25 words'],
+    ['package.json', (t) => t.replace('KhodorRifaii/Agentic-team.git', 'someone/fork.git'), 'repository and bugs point to this repo'],
+    ['package.json', (t) => t.replace('Agentic-team/issues', 'Agentic-team/pulls'), 'repository and bugs point to this repo'],
+  ];
+  for (const [rel, mutate, expect] of cases) {
+    const root = repoCopy();
+    const p = path.join(root, ...rel.split('/'));
+    const before = fs.readFileSync(p, 'utf8');
+    const after = mutate(before);
+    assert.notEqual(after, before, `${rel} not changed`);
+    fs.writeFileSync(p, after);
+    assert.ok(fails(validate(root)).some((x) => x.includes(expect)), expect);
+  }
+});

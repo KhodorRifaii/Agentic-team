@@ -280,7 +280,8 @@ test('install ends with a summary and next steps, with paths relative to the cur
   ]);
   assert.match(r.out, new RegExp(`^copied     ${path.join('proj', '.claude', 'agents', 'manager.md').replace(/\\/g, '\\\\')}$`, 'm'));
   const here = await run(['qa-engineer', '--no-skills', '--force', '--target', t], { cwd: t });
-  assert.ok(here.out.includes('Installed 1 role into .') && here.out.includes('Next: claude --agent qa-engineer\n'), here.out);
+  assert.ok(here.out.includes('Installed 1 role into the current folder.') && here.out.includes('Next: claude --agent qa-engineer\n'), here.out);
+  assert.ok(!here.out.includes('..'), 'no double dot');
 });
 
 test('dry run ends with a one-line summary and changes nothing', async () => {
@@ -300,4 +301,14 @@ test('a mistyped role gets a did-you-mean hint; a far-off name gets none', async
   r = await run(['wizard']);
   assert.equal(r.code, 1);
   assert.ok(!/Did you mean/.test(r.err), r.err);
+});
+
+test('outside the current folder, paths inside the home folder are shown as ~/...', async () => {
+  const home = tmpDir('agentic-home-');
+  const t = path.join(home, 'work', 'proj');
+  const r = await run(['manager', '--no-skills', '--target', t], { cwd: tmpDir(), homedir: home });
+  assert.equal(r.code, 0, r.err);
+  const short = `~${path.sep}${path.join('work', 'proj')}`;
+  assert.ok(r.out.includes(`Installed 1 role into ${short}.`), r.out);
+  assert.ok(!r.out.includes(home), 'the home folder path is never printed');
 });

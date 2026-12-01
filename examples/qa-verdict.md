@@ -1,15 +1,13 @@
-> Format example, not real output. It shows the shape of a `qa-engineer` verdict.
+> Format example, not real output. It shows the shape of a `qa-engineer` verdict for brief T3, in the agent's own output format.
 
-# QA verdict for T3
+Verdict: NEEDS FIXES
 
-**Verdict:** NEEDS FIXES
+Findings (worst first):
 
-## Findings (worst first)
+1. MAJOR. Empty body without `PORT`: `curl -i localhost:3000/health` shows `Content-Length: 0`. Fix: send the JSON before any early return.
+2. MINOR. The README calls the route `/healthz`. Fix: rename it to `/health`.
 
-1. MAJOR. `GET /health` returns 200 with an empty body when the server starts without `PORT` set. Evidence: `curl -i localhost:3000/health` shows `Content-Length: 0`. Best fix: send the JSON body before any early return.
-2. MINOR. The README line calls the route `/healthz`. Best fix: rename it to `/health` in the README.
-
-## Checks
+Checks:
 
 | Check | Result |
 |---|---|

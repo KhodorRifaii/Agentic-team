@@ -27,6 +27,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] Long paths (over 260 characters) on Windows are not handled specially; untested.
 - [x] On native Windows without Git for Windows, Claude Code has no Bash tool, only the PowerShell tool. Decided: `ai-engineer` and `qa-engineer` also list `PowerShell` (validator: no other role). Not run on Windows.
 - [ ] The PowerShell recipe sets `$OutputEncoding` to UTF-8 before piping text; not run on Windows.
+- [ ] Every PowerShell command in the docs (the README install block, the board and lesson recipes, the troubleshooting notes) is unverified: none has been run on Windows.
 - [ ] No test races a second writer against the no-clobber create. `createExclusive()` itself is tested against an existing file, folder and link (EEXIST, content unchanged), and a source check makes every create-new path use it.
 - [x] Parity with the bash tooling before it was deleted: nine installer fixtures gave the same stdout, stderr, exit code and files (only the new `.cmd` launchers and `board-append.mjs` differ, and a symlinked target is now refused instead of followed); SKILLS.md bytes and every validator check label matched at the commit that added the Node validator.
 

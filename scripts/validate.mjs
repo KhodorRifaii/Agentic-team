@@ -97,6 +97,10 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const extra = Object.keys(pkg).filter((k) => !ALLOWED.includes(k));
     check(pkg.type === 'module' && !extra.length && pkg.engines && pkg.engines.node, 'package.json has only metadata, type module, engines and scripts (no dependencies)', `extra keys: ${extra.join(' ')}`);
     check(pkg.private === true && pkg.license === 'MIT', 'package.json is private and MIT', `private: ${pkg.private}, license: ${pkg.license}`);
+    const repoUrl = pkg.repository && pkg.repository.url;
+    const bugsUrl = pkg.bugs && pkg.bugs.url;
+    check(repoUrl === 'git+https://github.com/KhodorRifaii/Agentic-team.git' && bugsUrl === 'https://github.com/KhodorRifaii/Agentic-team/issues',
+      'package.json repository and bugs point to this repo', `repository: ${repoUrl}, bugs: ${bugsUrl}`);
   } catch (e) {
     fail('package.json parses', e.message);
   }
@@ -331,6 +335,14 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const exFiles = listFiles(root).filter((f) => /^examples\/[^/]+\.md$/.test(f) && f !== 'examples/README.md');
   check(exFiles.length >= 6, 'examples cover the brief, every role\'s output and a walkthrough', `found ${exFiles.length}`);
   for (const f of exFiles) check(read(f).startsWith('> Format example, not real output.'), `${f} is labelled as a format example`);
+  // The QA example follows the qa-engineer output format: verdict first, findings of at most 25 words.
+  if (exists('examples/qa-verdict.md')) {
+    const ql = splitLines(read('examples/qa-verdict.md')).slice(1).filter((l) => l.trim() !== '');
+    check(/^Verdict: (READY|READY-WITH-UNVERIFIED|NEEDS FIXES|BLOCKED)$/.test(ql[0] || ''), 'examples/qa-verdict.md starts with the verdict line', `first line: ${ql[0]}`);
+    const findings = ql.filter((l) => /^\d+\. (BLOCKER|MAJOR|MINOR)\. /.test(l));
+    const long = findings.filter((l) => l.replace(/^\d+\.\s+/, '').split(/\s+/).length > 25);
+    check(findings.length > 0 && !long.length, 'examples/qa-verdict.md findings have a severity and at most 25 words', long.map((l) => l.slice(0, 40)).join(' | ') || 'no findings found');
+  }
   if (exists('examples/README.md')) {
     const er = read('examples/README.md');
     const unlisted = exFiles.filter((f) => !er.includes(`](${f.slice('examples/'.length)})`));

@@ -154,11 +154,14 @@ export async function main(argv, io) {
     }
   };
   const cwd = io.cwd || process.cwd();
-  // Paths in progress lines are shown relative to the current folder when they are inside it.
+  // Paths in output lines are short: relative to the current folder when inside it,
+  // ~/... when inside the home folder, otherwise the absolute path.
+  const inside = (base, p) => { const r = path.relative(base, p); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)) ? r : null; };
   const show = (p) => {
-    const rel = path.relative(cwd, p);
-    if (rel === '') return '.';
-    return rel.startsWith('..') || path.isAbsolute(rel) ? p : rel;
+    const rel = inside(cwd, p);
+    if (rel !== null) return rel === '' ? '.' : rel;
+    const h = homedir ? inside(homedir, p) : null;
+    return h !== null ? (h === '' ? '~' : `~${path.sep}${h}`) : p;
   };
   const isDir = (p) => { try { return fs.lstatSync(p).isDirectory(); } catch { return false; } };
   const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
@@ -247,14 +250,15 @@ export async function main(argv, io) {
 
   // ---- summary and next steps (printed last, after the skills step) ------------
   const summary = () => {
-    const where = show(TARGET);
+    const shown = show(TARGET);
+    const where = shown === '.' ? 'the current folder' : shown;
     out('');
     if (o.dry) { out(`Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}. Nothing was changed.`); return; }
     out(o.global
       ? `Installed ${roles.length} role${roles.length === 1 ? '' : 's'}: agents and skills in ${show(CLAUDE_DIR)}, team files in ${where}.`
       : `Installed ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}.`);
     const first = roles.includes('manager') ? 'manager' : roles[0];
-    out(`Next: claude --agent ${first}${where === '.' ? '' : ` (from ${where})`}`);
+    out(`Next: claude --agent ${first}${shown === '.' ? '' : ` (from ${shown})`}`);
     out('Direct chat: .agentic-team/bin/<role> (.agentic-team\\bin\\<role>.cmd on Windows)');
     out('Add .claude/ and .agentic-team/ to .gitignore if you do not want them committed.');
   };

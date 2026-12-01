@@ -6,7 +6,7 @@
 
 ## Summary
 
-- The `/health` endpoint is built (T3); QA asked for one fix (empty body without `PORT`).
+- The `/health` endpoint is built (T3); QA asked for two fixes (empty body without `PORT`, wrong route name in the README).
 - The changelog note is drafted (T4) and waits for the QA verdict on T3.
 - No new dependencies were added (decision D2).
 
