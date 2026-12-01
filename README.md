@@ -74,7 +74,7 @@ claude --agent manager
 
 Then give it a goal in one line, for example: `Add a /health endpoint to the API and draft a short changelog note for it.`
 
-The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples.
+The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples. To test the agents yourself, [docs/try-it-live.md](docs/try-it-live.md) lists 25 prompts with what a good and a bad answer looks like (none has been run).
 
 To pick roles by answering a few questions instead, install with `--all` once and run `/assemble` in Claude Code.
 
