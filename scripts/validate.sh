@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+# Validates the Agentic-team repo. One line per check, then "OK <n> checks".
+# Exit 1 if any check fails. Bash 3.2 compatible (uses python3 only to read JSON).
+#
+# Usage: scripts/validate.sh [--release]
+#   --release  also checks git history identities and .git/config (local use only;
+#              never in CI, because outside contributors have other identities).
+set -u
+
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+cd "$ROOT" || exit 1
+
+RELEASE=0
+case "${1:-}" in
+  "") ;;
+  --release) RELEASE=1 ;;
+  -h|--help) sed -n '2,8p' "$0"; exit 0 ;;
+  *) echo "unknown option: $1" >&2; exit 2 ;;
+esac
+
+N=0
+FAILED=0
+pass() { N=$((N + 1)); echo "ok   $1"; }
+fail() { N=$((N + 1)); FAILED=$((FAILED + 1)); echo "FAIL $1"; [ -n "${2:-}" ] && echo "     $2"; }
+
+NOREPLY_NAME="KhodorRifaii"
+NOREPLY_EMAIL="149893733+KhodorRifaii@users.noreply.github.com"
+
+# ---- helpers ---------------------------------------------------------------
+
+# frontmatter FILE -> prints the lines between the first two '---' lines.
+# Prints nothing and returns 1 if the file does not start with a frontmatter block.
+frontmatter() {
+  awk 'NR==1 { if ($0 != "---") exit 1; next }
+       $0 == "---" { found=1; exit }
+       { print }
+       END { if (!found) exit 1 }' "$1"
+}
+
+# fm_get FILE KEY -> value of "KEY: value" in the frontmatter
+fm_get() {
+  frontmatter "$1" 2>/dev/null | awk -v k="$2" '
+    index($0, k ":") == 1 { sub("^" k ":[ \t]*", ""); print; exit }'
+}
+
+# split_tools "A, Agent(b, c), D" -> one token per line. Commas inside
+# parentheses do not split, so Agent(a, b, c) stays ONE token.
+split_tools() {
+  printf '%s\n' "$1" | awk '{
+    depth = 0; tok = ""
+    for (i = 1; i <= length($0); i++) {
+      ch = substr($0, i, 1)
+      if (ch == "(") depth++
+      if (ch == ")") depth--
+      if (ch == "," && depth == 0) { print_tok(); tok = ""; continue }
+      tok = tok ch
+    }
+    print_tok()
+    if (depth != 0) print "!UNBALANCED"
+  }
+  function print_tok(  t) { t = tok; gsub(/^[ \t]+|[ \t]+$/, "", t); if (t != "") print t }'
+}
+
+join_lines() { tr '\n' '|' | sed 's/|$//'; }
+
+# all repo files except .git and this script
+list_files() {
+  find . -path ./.git -prune -o -type f ! -name .DS_Store ! -name .private-words ! -path ./scripts/validate.sh -print | sort
+}
+
+roles() { python3 -I -c '
+import json
+for a in json.load(open("roster.json"))["agents"]: print(a["name"])'; }
+
+# ---- 1. required files ------------------------------------------------------
+
+REQUIRED="LICENSE .gitignore roster.json docs/claude-code-facts.md
+shared/approvals.md shared/brief-template.md shared/report-template.md
+shared/lessons-template.md shared/board-template.md shared/decisions-template.md
+templates/agent/agent.md templates/agent/skills.tsv templates/agent/lessons.md
+scripts/validate.sh"
+missing=""
+for f in $REQUIRED; do [ -f "$f" ] || missing="$missing $f"; done
+if [ -z "$missing" ]; then pass "required files exist"; else fail "required files exist" "missing:$missing"; fi
+
+if ! command -v python3 >/dev/null 2>&1; then
+  fail "python3 available (needed to read roster.json)"
+  echo "FAILED $FAILED of $N checks"
+  exit 1
+fi
+
+# ---- 2. roster.json ---------------------------------------------------------
+
+if python3 -I -c 'import json; json.load(open("roster.json"))' 2>/dev/null; then
+  pass "roster.json parses"
+else
+  fail "roster.json parses"
+  echo "FAILED $FAILED of $N checks"
+  exit 1
+fi
+
+roster_err=$(python3 -I - <<'PY'
+import json, os, sys
+r = json.load(open("roster.json"))
+errs = []
+agents = r.get("agents")
+if not isinstance(agents, list) or not agents:
+    errs.append("agents must be a non-empty list")
+    agents = []
+need = {"name": str, "pack": str, "job": str, "tools": list, "skills_file": str,
+        "edits_code": bool, "external_actions": str}
+names = []
+for a in agents:
+    n = a.get("name", "?")
+    names.append(n)
+    for k, t in need.items():
+        if k not in a:
+            errs.append("%s: missing key %s" % (n, k))
+        elif not isinstance(a[k], t):
+            errs.append("%s: key %s must be %s" % (n, k, t.__name__))
+    if a.get("external_actions") != "draft-only":
+        errs.append("%s: external_actions must be draft-only" % n)
+    sf = a.get("skills_file")
+    if isinstance(sf, str) and not os.path.isfile(sf):
+        errs.append("%s: skills_file %s not found" % (n, sf))
+if len(set(names)) != len(names):
+    errs.append("duplicate agent names")
+folders = sorted(d for d in os.listdir("agents") if os.path.isdir(os.path.join("agents", d))) if os.path.isdir("agents") else []
+for n in names:
+    if n not in folders:
+        errs.append("roster agent %s has no agents/%s folder" % (n, n))
+for d in folders:
+    if d not in names:
+        errs.append("agents/%s is not in roster.json" % d)
+print("; ".join(errs))
+PY
+)
+if [ -z "$roster_err" ]; then pass "roster.json matches agents/ folders (keys, draft-only, skills_file)"; else fail "roster.json matches agents/ folders" "$roster_err"; fi
+
+# ---- 3. frontmatter rule (our own convention) ------------------------------
+
+check_frontmatter() {
+  f=$1; folder=$(basename "$(dirname "$f")")
+  if ! frontmatter "$f" >/dev/null 2>&1; then fail "frontmatter block in $f"; return; fi
+  name=$(fm_get "$f" name); desc=$(fm_get "$f" description)
+  if [ -z "$name" ]; then fail "frontmatter name in $f"; return; fi
+  if [ -z "$desc" ]; then fail "frontmatter description in $f"; return; fi
+  if [ "$name" != "$folder" ]; then fail "frontmatter name equals folder in $f" "name '$name' but folder '$folder'"; return; fi
+  pass "frontmatter ok: $f"
+}
+for f in agents/*/agent.md skills/*/SKILL.md; do
+  [ -f "$f" ] && check_frontmatter "$f"
+done
+
+# ---- 4. tools line: Agent(a, b, c) is ONE token ----------------------------
+
+roster_tools=$(python3 -I - <<'PY'
+import json
+for a in json.load(open("roster.json"))["agents"]:
+    print(a["name"] + "\t" + "|".join(a["tools"]))
+PY
+)
+for f in agents/*/agent.md; do
+  [ -f "$f" ] || continue
+  role=$(basename "$(dirname "$f")")
+  tl=$(fm_get "$f" tools)
+  if [ -z "$tl" ]; then fail "tools line present in $f"; continue; fi
+  toks=$(split_tools "$tl")
+  if printf '%s\n' "$toks" | grep -q '^!UNBALANCED$'; then fail "tools line balanced in $f" "$tl"; continue; fi
+  got=$(printf '%s\n' "$toks" | join_lines)
+  want=$(printf '%s\n' "$roster_tools" | awk -F'\t' -v r="$role" '$1 == r { print $2 }')
+  if [ "$got" = "$want" ]; then pass "tools of $role match roster.json"; else fail "tools of $role match roster.json" "agent.md: $got | roster: $want"; fi
+done
+
+# ---- 5. private-data scan --------------------------------------------------
+
+FILES=$(list_files)
+scan() { # scan DESCRIPTION EXTENDED-REGEX [grep flags]
+  desc=$1; re=$2; flags=${3:--E}
+  hits=$(printf '%s\n' "$FILES" | while IFS= read -r f; do
+    [ -n "$f" ] && grep -I -n $flags -e "$re" "$f" 2>/dev/null | sed "s|^|$f:|" | cut -c1-140
+  done)
+  if [ -z "$hits" ]; then pass "$desc"; else fail "$desc" "$(printf '%s\n' "$hits" | head -3 | tr '\n' ' ')"; fi
+}
+scan "scan: no /Users/ paths" '/Users/'
+scan "scan: no /home/<name> paths" '/home/[A-Za-z0-9_.-]+'
+scan "scan: no email addresses" '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
+scan "scan: no key or token shapes" 'sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|://[^/@ ]+:[^/@ ]+@'
+scan "scan: no Telegram bot token or chat id shapes" '[0-9]{8,10}:[A-Za-z0-9_-]{35}|chat_?id["'"'"' :=]+-?[0-9]{6,}'
+# Private words come from a gitignored local file (.private-words, one word per line,
+# case-insensitive, whole word), or from AGENTIC_TEAM_PRIVATE_WORDS_FILE. The list itself
+# never lives in the repo. Without the file (CI, outside contributors) this scan is skipped.
+PW_FILE=${AGENTIC_TEAM_PRIVATE_WORDS_FILE:-.private-words}
+if [ -f "$PW_FILE" ] && [ -s "$PW_FILE" ]; then
+  PW_RE=$(grep -v '^[[:space:]]*$' "$PW_FILE" | tr -d '\r' | paste -sd'|' -)
+  scan "scan: no private words (whole words, from $PW_FILE)" "$PW_RE" "-Eiw"
+else
+  echo "SKIP private-word scan (no .private-words file)"
+fi
+
+# The GitHub handle is allowed only in LICENSE and in the clone URL.
+handle_hits=$(printf '%s\n' "$FILES" | while IFS= read -r f; do
+  [ -z "$f" ] && continue
+  [ "$f" = "./LICENSE" ] && continue
+  grep -I -n 'KhodorRifaii' "$f" 2>/dev/null | grep -v 'KhodorRifaii/Agentic-team' | sed "s|^|$f:|" | cut -c1-140
+done)
+if [ -z "$handle_hits" ]; then pass "scan: handle only in LICENSE and the clone URL"; else fail "scan: handle only in LICENSE and the clone URL" "$(printf '%s\n' "$handle_hits" | head -3 | tr '\n' ' ')"; fi
+
+# ---- 6. release-only checks -------------------------------------------------
+
+if [ "$RELEASE" = 1 ]; then
+  if git rev-parse --git-dir >/dev/null 2>&1; then
+    idents=$(git log --all --format='%an %ae%n%cn %ce' 2>/dev/null | sort -u)
+    if [ -z "$idents" ]; then
+      fail "release: git history has commits"
+    elif [ "$idents" = "$NOREPLY_NAME $NOREPLY_EMAIL" ]; then
+      pass "release: every commit uses only the noreply identity"
+    else
+      fail "release: every commit uses only the noreply identity" "$(printf '%s' "$idents" | tr '\n' ';')"
+    fi
+    gitdir=$(git rev-parse --git-dir)
+    cfg="$gitdir/config"
+    bad=$(grep -n -i -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|://[^/@ ]+@|token|password|ghp_|github_pat_' "$cfg" 2>/dev/null | grep -v "$NOREPLY_EMAIL" | head -3 | tr '\n' ' ')
+    if [ -z "$bad" ]; then pass "release: .git/config has no personal email or token"; else fail "release: .git/config has no personal email or token" "$bad"; fi
+  else
+    fail "release: inside a git repository"
+  fi
+fi
+
+# ---- result -----------------------------------------------------------------
+
+if [ "$FAILED" -gt 0 ]; then
+  echo "FAILED $FAILED of $N checks"
+  exit 1
+fi
+echo "OK $N checks"

@@ -1,0 +1,11 @@
+.DS_Store
+*.log
+*.tmp
+node_modules/
+.env
+.env.*
+# Installed team files and local runtime state are never part of this repo
+.agentic-team/
+.claude/
+drafts/
+.private-words
