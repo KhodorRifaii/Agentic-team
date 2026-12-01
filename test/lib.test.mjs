@@ -200,3 +200,75 @@ test('every create-new path goes through createExclusive (source check: the race
   const create = body(blk, 'if (current === null) {\n    // A new file', 'return p.action;');
   assert.ok(create.includes('createExclusive(file, { data: p.text })'), 'block writer create');
 });
+
+// ---- open flags on every platform (regression: Windows EINVAL in the block writer) ----
+import { openFlags, sameFile, rewriteInPlace } from '../scripts/lib/fsx.mjs';
+
+test('openFlags never yields NaN or undefined; no O_NOFOLLOW on win32; r+ for a Windows rewrite', () => {
+  const posix = { O_RDWR: 2, O_WRONLY: 1, O_APPEND: 1024, O_NOFOLLOW: 256, O_TRUNC: 512 };
+  const win = { O_RDWR: 2, O_WRONLY: 1, O_APPEND: 8, O_TRUNC: 512 }; // no O_NOFOLLOW, as on Windows
+  assert.equal(openFlags('rewrite', posix, 'linux'), 2 | 256);
+  assert.equal(openFlags('append', posix, 'darwin'), 1 | 1024 | 256);
+  assert.equal(openFlags('rewrite', win, 'win32'), 'r+');
+  assert.equal(openFlags('append', win, 'win32'), 1 | 8);
+  assert.equal(openFlags('append', { ...win, O_NOFOLLOW: 256 }, 'win32'), 1 | 8, 'O_NOFOLLOW is never used on win32');
+  assert.equal(openFlags('rewrite', { ...posix, O_NOFOLLOW: undefined }, 'linux'), 2);
+  assert.throws(() => openFlags('append', { O_RDWR: 2 }, 'linux'), /invalid open flags/);
+  for (const k of ['rewrite', 'append']) for (const [c, p] of [[posix, 'linux'], [win, 'win32'], [fs.constants, process.platform]]) {
+    const f = openFlags(k, c, p);
+    assert.ok(f === 'r+' || Number.isInteger(f), `${k} on ${p}: ${f}`);
+  }
+});
+
+test('no open call in the product code builds flags by hand (all go through openFlags or a string flag)', () => {
+  for (const f of ['install.mjs', 'scripts/claude-md-block.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs']) {
+    const t = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.equal(/O_TRUNC|O_NOFOLLOW \|\| 0|openSync\([^)]*constants\./.test(t), false, f);
+  }
+});
+
+test('sameFile compares dev and ino, and falls back to the file check when ino is 0', () => {
+  const st = (ino, dev, file = true) => ({ ino, dev, isFile: () => file });
+  assert.equal(sameFile(st(5, 1), st(5, 1)), true);
+  assert.equal(sameFile(st(5, 1), st(6, 1)), false);
+  assert.equal(sameFile(st(5, 1), st(5, 2)), false);
+  assert.equal(sameFile(st(0, 0), st(9, 1)), true);
+  assert.equal(sameFile(st(5, 1, false), st(5, 1)), false);
+});
+
+test('rewriteInPlace rewrites an existing file, keeps its mode, and refuses a link or a missing file', () => {
+  const d = tmpDir();
+  const f = path.join(d, 'f.md');
+  fs.writeFileSync(f, 'old content that is longer\n');
+  if (process.platform !== 'win32') fs.chmodSync(f, 0o640);
+  rewriteInPlace(f, 'new\n');
+  assert.equal(fs.readFileSync(f, 'utf8'), 'new\n');
+  if (process.platform !== 'win32') assert.equal(fs.statSync(f).mode & 0o777, 0o640);
+  assert.throws(() => rewriteInPlace(path.join(d, 'missing.md'), 'x'), { code: 'ENOENT' });
+  if (process.platform !== 'win32') {
+    fs.symlinkSync(f, path.join(d, 'link.md'));
+    assert.throws(() => rewriteInPlace(path.join(d, 'link.md'), 'x'), /not a regular file/);
+    assert.equal(fs.readFileSync(f, 'utf8'), 'new\n');
+  }
+});
+
+test('rewriteInPlace on simulated win32 opens with r+ and never passes numeric O_TRUNC', () => {
+  const d = tmpDir();
+  const f = path.join(d, 'f.md');
+  fs.writeFileSync(f, 'old\n');
+  const seen = [];
+  const spy = { ...fs, constants: { ...fs.constants, O_NOFOLLOW: undefined }, openSync: (p, flags) => { seen.push(flags); return fs.openSync(p, flags); } };
+  rewriteInPlace(f, 'win\n', spy, 'win32');
+  assert.deepEqual(seen, ['r+']);
+  assert.equal(fs.readFileSync(f, 'utf8'), 'win\n');
+});
+
+test('rewriteInPlace refuses when the opened file is not the file lstat saw (swap between check and open)', () => {
+  const d = tmpDir();
+  const f = path.join(d, 'f.md');
+  fs.writeFileSync(f, 'keep\n');
+  const real = fs.lstatSync(f);
+  const spy = { ...fs, fstatSync: () => ({ ino: real.ino + 1, dev: real.dev, isFile: () => true }) };
+  assert.throws(() => rewriteInPlace(f, 'x', spy), /changed while it was being opened/);
+  assert.equal(fs.readFileSync(f, 'utf8'), 'keep\n');
+});

@@ -77,7 +77,14 @@ export function append(teamDir, args, input) {
   const before = st.size;
   const current = fs.readFileSync(file, 'utf8');
   const lead = current.length && !current.endsWith('\n') ? '\n' : '';
-  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0));
+  // Same flag rule as scripts/lib/fsx.mjs openFlags('append') (inlined: copied alone).
+  const c = fs.constants;
+  const nofollow = process.platform !== 'win32' && Number.isInteger(c.O_NOFOLLOW) ? c.O_NOFOLLOW : 0;
+  const flags = c.O_WRONLY | c.O_APPEND | nofollow;
+  if (!Number.isInteger(flags)) throw new Refuse('invalid open flags on this platform');
+  const fd = fs.openSync(file, flags);
+  const fst = fs.fstatSync(fd);
+  if (!fst.isFile() || (fst.ino && st.ino && (fst.ino !== st.ino || fst.dev !== st.dev))) { fs.closeSync(fd); throw new Refuse(`${file} changed while it was being opened`); }
   try { fs.writeSync(fd, `${lead}${line}\n`); } finally { fs.closeSync(fd); }
   if (fs.statSync(file).size < before) throw new Refuse(`${file} got shorter; stop and report`);
   return line;

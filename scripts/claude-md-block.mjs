@@ -14,7 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isLink, realEnv } from './lib/paths.mjs';
-import { createExclusive } from './lib/fsx.mjs';
+import { createExclusive, rewriteInPlace } from './lib/fsx.mjs';
 import { isMain } from './lib/main.mjs';
 
 export const START = 'agentic-team:start';
@@ -88,9 +88,10 @@ export function writeBlock(file, blockFile, env = realEnv()) {
     createExclusive(file, { data: p.text });
     return p.action;
   }
-  // An existing file is rewritten in place, so its mode stays.
-  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0));
-  try { fs.writeFileSync(fd, p.text); } finally { fs.closeSync(fd); }
+  // An existing file is rewritten in place, so its mode stays. Windows rejected the old
+  // numeric write-and-truncate open with EINVAL; rewriteInPlace opens read-write, checks
+  // it is still the same file, then truncates.
+  rewriteInPlace(file, p.text);
   return p.action;
 }
 
