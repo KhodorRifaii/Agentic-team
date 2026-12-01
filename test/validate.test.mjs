@@ -133,13 +133,29 @@ test('build-skills-md refuses markup in a cell', () => {
   assert.match(generate(root).error, /has < > \| or backtick/);
 });
 
-test('check-readme: unknown options, unknown roles and broken links fail; good lines pass', () => {
+test('check-readme: unknown options or roles, unknown launchers, broken links, hype and length fail; good lines pass', () => {
   const h = helpOptions();
   assert.ok(h.opts.has('--dry-run') && h.roles.includes('manager'));
   const file = path.join(ROOT, 'README.md');
-  const good = '```sh\nnode install.mjs --all --target ../my-project\nnode install.mjs manager qa-engineer --dry-run\nclaude --agent <role>\n```\nSee [skills](SKILLS.md) and [site](https://example.com).\n';
+  const good = '```sh\nnode install.mjs --all --target ../my-project\nnode ../Agentic-team/install.mjs manager qa-engineer --dry-run\nPS C:\\p> node ..\\Agentic-team\\install.mjs --all\nclaude --agent <role>\n```\nUse `claude --agent manager` or `.agentic-team/bin/qa-engineer` or `.agentic-team\\bin\\qa-engineer.cmd`.\nSee [skills](SKILLS.md) and [site](https://example.com).\n';
   assert.deepEqual(checkReadme(good, file, h), []);
-  const bad = 'node install.mjs --everything\nnode install.mjs wizard\n[x](docs/missing.md)\n';
+  const bad = 'node ../x/install.mjs --everything\nnode install.mjs wizard\n[x](docs/missing.md)\nRun `claude --agent wizard`.\nOr `.agentic-team/bin/wizard`.\nA seamless setup.\n';
   const p = checkReadme(bad, file, h);
-  assert.equal(p.length, 3, p.join('; '));
+  assert.equal(p.length, 6, p.join('; '));
+  assert.ok(checkReadme('x\n'.repeat(181), file, h).some((x) => x.includes('more than 180')));
+});
+
+test('the README rules are part of the validator', () => {
+  const root = repoCopy();
+  fs.appendFileSync(path.join(root, 'README.md'), 'Run `claude --agent wizard` for a seamless start.\n');
+  const f = fails(validate(root));
+  assert.ok(f.some((x) => x.includes('README.md passes check-readme')));
+  const root2 = repoCopy();
+  const rd = path.join(root2, 'README.md');
+  fs.writeFileSync(rd, fs.readFileSync(rd, 'utf8').replace('written and unit-tested with simulated paths; not yet run on Windows', 'works on Windows'));
+  assert.ok(fails(validate(root2)).some((x) => x.includes('Windows is not yet run')));
+  const root3 = repoCopy();
+  const ex = path.join(root3, 'examples', 'brief.md');
+  fs.writeFileSync(ex, fs.readFileSync(ex, 'utf8').replace('> Format example, not real output.', '> Real output.'));
+  assert.ok(fails(validate(root3)).some((x) => x.includes('labelled as a format example')));
 });

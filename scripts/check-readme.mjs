@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// Checks README.md: every `node install.mjs ...` line uses only options that
-// `node install.mjs --help` lists, and every relative link points to a file.
+// Checks README.md: every `node .../install.mjs ...` line uses only options and roles
+// that `node install.mjs --help` lists, `claude --agent` and launcher mentions name a
+// real role, every relative link points to a file, at most 180 lines, no hype words.
 // Usage: node scripts/check-readme.mjs [FILE]   (default README.md; exit 1 on a problem)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -18,29 +19,43 @@ export function helpOptions(root = ROOT) {
   return { opts, roles };
 }
 
+export const MAX_LINES = 180;
+// Words that promise more than a README can show. Case-insensitive.
+export const HYPE_RE = /best-in-class|revolutionary|10x|seamless|blazing|game-chang|world-class|cutting-edge|effortless|supercharge/i;
+
 // Returns a list of problems (empty = ok).
 export function checkReadme(text, file, { opts, roles }) {
   const problems = [];
   const dir = path.dirname(file);
-  splitLines(text).forEach((raw, i) => {
+  const lines = splitLines(text);
+  if (lines.length > MAX_LINES) problems.push(`${lines.length} lines, more than ${MAX_LINES}`);
+  const roleOk = (r) => roles.includes(r) || r === '<role>' || r === '<role>.cmd' || roles.map((x) => `${x}.cmd`).includes(r);
+  lines.forEach((raw, i) => {
+    const n = i + 1;
+    if (HYPE_RE.test(raw)) problems.push(`line ${n}: hype word: ${raw.match(HYPE_RE)[0]}`);
+    // A command line that runs the installer by any path: node install.mjs, node ../x/install.mjs, node ..\x\install.mjs
     const line = raw.trim().replace(/^(\$|>|PS [^>]*>)\s*/, '');
-    if (line.startsWith('node install.mjs')) {
-      const toks = line.split(/\s+/).slice(2);
+    const m = line.match(/^node\s+(\S*[\\/])?install\.mjs(?:\s+(.*))?$/);
+    if (m) {
+      const toks = (m[2] || '').split(/\s+/).filter(Boolean);
       for (let k = 0; k < toks.length; k++) {
         const t = toks[k];
         if (t.startsWith('--')) {
-          if (!opts.has(t)) problems.push(`line ${i + 1}: unknown option ${t}`);
+          if (!opts.has(t)) problems.push(`line ${n}: unknown option ${t}`);
           if (t === '--target') k++;
-        } else if (t !== '<role>' && t !== '<role...>' && !roles.includes(t) && !t.startsWith('<')) {
-          problems.push(`line ${i + 1}: unknown role or argument ${t}`);
+        } else if (!roleOk(t) && t !== '<role...>') {
+          problems.push(`line ${n}: unknown role or argument ${t}`);
         }
       }
     }
-    for (const m of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
-      const href = m[1];
+    // Allow-listed launch patterns: claude --agent <role> and .agentic-team/bin/<role> (or \bin\<role>.cmd)
+    for (const a of raw.matchAll(/claude --agent ([^\s`"')]+)/g)) if (!roleOk(a[1])) problems.push(`line ${n}: unknown role in claude --agent ${a[1]}`);
+    for (const a of raw.matchAll(/\.agentic-team[\\/]bin[\\/]([^\s`"')]+)/g)) if (!roleOk(a[1]) && a[1] !== 'board-append.mjs') problems.push(`line ${n}: unknown launcher ${a[1]}`);
+    for (const lm of raw.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) {
+      const href = lm[1];
       if (/^(https?:|mailto:|#)/.test(href)) continue;
       const rel = decodeURIComponent(href.split('#')[0]);
-      if (rel && !fs.existsSync(path.join(dir, ...rel.split('/')))) problems.push(`line ${i + 1}: broken link ${href}`);
+      if (rel && !fs.existsSync(path.join(dir, ...rel.split('/')))) problems.push(`line ${n}: broken link ${href}`);
     }
   });
   return problems;

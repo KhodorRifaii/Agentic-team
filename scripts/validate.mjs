@@ -13,6 +13,7 @@ import { CMD_RE, TSV_HEADER, parseSkillsTsv, splitLines } from './lib/commands.m
 import { generate } from './build-skills-md.mjs';
 import { badWin32Name } from './lib/paths.mjs';
 import { isMain } from './lib/main.mjs';
+import { checkReadme, helpOptions } from './check-readme.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
 // The validator holds the identity on purpose and is never scanned.
@@ -79,7 +80,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
     'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
-    'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs'];
+    'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
+    'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md'];
   const missing = REQUIRED.filter((f) => !exists(f));
   check(!missing.length, 'required files exist', `missing: ${missing.join(' ')}`);
 
@@ -287,6 +289,17 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     else pass(`skills.tsv ok (header, 5 columns, allowed commands): ${rel}`);
   }
 
+  // README: install options, roles, links, line cap, hype words (scripts/check-readme.mjs)
+  if (exists('README.md')) {
+    const probs = checkReadme(read('README.md'), P('README.md'), helpOptions(root));
+    check(!probs.length, 'README.md passes check-readme (options, roles, links, 180 lines, no hype words)', probs.slice(0, 3).join('; '));
+    const rm = read('README.md');
+    check(rm.includes('written and unit-tested with simulated paths; not yet run on Windows'), 'README.md Limits states that Windows is not yet run');
+  }
+  // Example files are labelled as format examples, never as real output.
+  for (const f of ['examples/brief.md', 'examples/qa-verdict.md', 'examples/marketing-draft.md']) {
+    if (exists(f)) check(read(f).startsWith('> Format example, not real output.'), `${f} is labelled as a format example`);
+  }
   const g = generate(root);
   const cur = exists('SKILLS.md') ? read('SKILLS.md') : null;
   check(!g.error && cur === g.text, 'SKILLS.md is up to date', g.error || 'run node scripts/build-skills-md.mjs');
