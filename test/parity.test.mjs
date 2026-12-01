@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { repoCopy, tmpDir, badCommands } from './helpers.mjs';
+import { repoCopy, tmpDir, badCommands, ROOT as ROOT_DIR } from './helpers.mjs';
 
 const haveBash = process.platform !== 'win32' && spawnSync('bash', ['-c', 'true']).status === 0;
 
@@ -83,4 +83,25 @@ test('parity (intended difference): a symlinked target is followed by bash and r
   assert.match(r.new.err, /symlinked target/);
   assert.deepEqual(Object.keys(r.new.tree).filter((k) => k.startsWith('real/') && k !== 'real/'), []);
   assert.ok(Object.keys(r.old.tree).some((k) => k.startsWith('real/.claude')), 'bash wrote into the link target');
+});
+
+test('parity: build-skills-md.mjs writes the same SKILLS.md bytes as build-skills-md.sh', { skip: !haveBash }, () => {
+  const src = repoCopy();
+  const tsv = path.join(src, 'agents', 'manager', 'skills.tsv');
+  fs.writeFileSync(tsv, fs.readFileSync(tsv, 'utf8') + 'extra\tx/y@extra\tMIT\tnpx -y skills add x/y --skill extra -y\twhy\n');
+  assert.equal(spawnSync('bash', [path.join(src, 'scripts', 'build-skills-md.sh')], { cwd: src }).status, 0);
+  const old = fs.readFileSync(path.join(src, 'SKILLS.md'), 'utf8');
+  assert.equal(spawnSync(process.execPath, [path.join(src, 'scripts', 'build-skills-md.mjs')], { cwd: src }).status, 0);
+  assert.equal(fs.readFileSync(path.join(src, 'SKILLS.md'), 'utf8'), old);
+});
+
+test('parity: validate.mjs runs every check validate.sh runs (same labels), plus listed new ones', { skip: !haveBash }, () => {
+  const labels = (s) => s.split('\n').filter((l) => /^(ok|FAIL) /.test(l)).map((l) => l.replace(/^(ok  |FAIL) /, '').trim());
+  const old = labels(spawnSync('bash', [path.join(ROOT_DIR, 'scripts', 'validate.sh')], { encoding: 'utf8' }).stdout);
+  const now = labels(spawnSync(process.execPath, [path.join(ROOT_DIR, 'scripts', 'validate.mjs')], { encoding: 'utf8' }).stdout);
+  const renamed = { 'allowed install-command pattern read from install.sh': 'allowed install-command pattern imported from scripts/lib/commands.mjs' };
+  const missing = old.map((l) => renamed[l] || l).filter((l) => !now.includes(l));
+  assert.deepEqual(missing, []);
+  const added = now.filter((l) => !old.map((x) => renamed[x] || x).includes(l));
+  assert.deepEqual(added.sort(), ['package.json has only name, type module, engines and scripts', `scan: no ${['C:', 'Users', ''].join('\\')} paths`, 'text files use LF line endings (CRLF only in .cmd and .bat)'].sort());
 });

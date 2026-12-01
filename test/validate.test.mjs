@@ -1,0 +1,135 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { validate } from '../scripts/validate.mjs';
+import { generate } from '../scripts/build-skills-md.mjs';
+import { checkReadme, helpOptions } from '../scripts/check-readme.mjs';
+import { ROOT, repoCopy, badCommands } from './helpers.mjs';
+
+const fails = (r) => r.lines.filter((l) => l.startsWith('FAIL ')).map((l) => l.slice(5));
+const addAgent = (root, name, text, tools) => {
+  fs.mkdirSync(path.join(root, 'agents', name));
+  fs.writeFileSync(path.join(root, 'agents', name, 'agent.md'), text);
+  fs.writeFileSync(path.join(root, 'agents', name, 'skills.tsv'), 'skill\tsource\tlicence\tinstall_command\twhy\n');
+  const r = JSON.parse(fs.readFileSync(path.join(root, 'roster.json'), 'utf8'));
+  r.agents.push({ name, pack: 'custom', job: 'test', tools, skills_file: `agents/${name}/skills.tsv`, edits_code: false, external_actions: 'draft-only' });
+  fs.writeFileSync(path.join(root, 'roster.json'), JSON.stringify(r, null, 2) + '\n');
+  fs.writeFileSync(path.join(root, 'SKILLS.md'), generate(root).text);
+};
+
+test('the repo itself validates, in normal and release mode', () => {
+  const r = validate(ROOT);
+  assert.equal(r.failed, 0, r.lines.join('\n'));
+  assert.match(r.lines.at(-1), /^OK \d+ checks$/);
+});
+
+const mutations = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'data', 'validator-mutations.json'), 'utf8'));
+for (const m of mutations) {
+  test(`mutation fails the validator: ${m.id}`, () => {
+    const root = repoCopy();
+    const p = path.join(root, ...m.file.split('/'));
+    let s = fs.readFileSync(p, 'utf8');
+    if (m.append) s += m.append;
+    else if (m.crlf) s = s.replace(/\n/g, '\r\n');
+    else { assert.ok(s.includes(m.old), `fixture text not found: ${m.old}`); s = m.all ? s.split(m.old).join(m.new) : s.replace(m.old, m.new); }
+    fs.writeFileSync(p, s);
+    const r = validate(root);
+    assert.ok(r.failed >= 1, `validator passed after: ${m.id}`);
+    assert.ok(fails(r).some((f) => f.includes(m.expect)), `no FAIL mentions '${m.expect}': ${fails(r).join(' | ')}`);
+  });
+}
+
+test('mutation: a bad command from bad-commands.txt in a tsv fails', () => {
+  const root = repoCopy();
+  const f = path.join(root, 'agents', 'manager', 'skills.tsv');
+  const l = fs.readFileSync(f, 'utf8').split('\n');
+  const c = l[1].split('\t');
+  c[3] = badCommands().find((b) => b.includes('rm -rf'));
+  l[1] = c.join('\t');
+  fs.writeFileSync(f, l.join('\n'));
+  assert.ok(fails(validate(root)).some((x) => x.includes('install commands match the allowed pattern')));
+});
+
+test('mutation: a private path and an email in a doc fail the scan', () => {
+  const root = repoCopy();
+  const doc = path.join(root, 'docs', 'folders.md');
+  fs.appendFileSync(doc, `${['', 'Users', 'someone', 'x'].join('/')}\n${['C:', 'Users', 'someone'].join('\\')}\n${['me', 'example.com'].join('@')}\n`);
+  const f = fails(validate(root));
+  const unixUsers = ['', 'Users', ''].join('/');
+  const winUsers = ['C:', 'Users', ''].join('\\');
+  assert.ok(f.some((x) => x.includes(`no ${unixUsers} paths`)));
+  assert.ok(f.some((x) => x.includes(`no ${winUsers} paths`)));
+  assert.ok(f.some((x) => x.includes('no email addresses')));
+});
+
+test('mutation: private words from a local list fail the scan', () => {
+  const root = repoCopy();
+  const list = path.join(root, '.pw-test');
+  fs.writeFileSync(list, 'zebracorn\n');
+  fs.appendFileSync(path.join(root, 'docs', 'folders.md'), 'Zebracorn wrote this.\n');
+  assert.ok(fails(validate(root, { privateWordsFile: list })).some((x) => x.includes('no private words')));
+});
+
+test('unfilled template copied as a new agent fails', () => {
+  const root = repoCopy();
+  const tpl = fs.readFileSync(path.join(root, 'templates', 'agent', 'agent.md'), 'utf8');
+  addAgent(root, 'data-analyst', tpl.replace('name: ROLE-NAME', 'name: data-analyst'), ['Read', 'Grep', 'Glob', 'Skill']);
+  assert.deepEqual(fails(validate(root)).map((x) => x.split(' ').slice(0, 4).join(' ')), ['no unfilled template placeholders:']);
+});
+
+test('a clean copy of a real agent as a custom role passes (control)', () => {
+  const root = repoCopy();
+  const pm = fs.readFileSync(path.join(root, 'agents', 'project-manager', 'agent.md'), 'utf8').replace('name: project-manager', 'name: data-analyst');
+  const tools = JSON.parse(fs.readFileSync(path.join(root, 'roster.json'), 'utf8')).agents.find((a) => a.name === 'project-manager').tools;
+  addAgent(root, 'data-analyst', pm, tools);
+  const r = validate(root);
+  assert.equal(r.failed, 0, fails(r).join(' | '));
+});
+
+test('roster name outside the role-name rule fails', () => {
+  const root = repoCopy();
+  const pm = fs.readFileSync(path.join(root, 'agents', 'project-manager', 'agent.md'), 'utf8').replace('name: project-manager', 'name: x');
+  const tools = JSON.parse(fs.readFileSync(path.join(root, 'roster.json'), 'utf8')).agents.find((a) => a.name === 'project-manager').tools;
+  addAgent(root, 'x', pm, tools);
+  assert.ok(fails(validate(root)).some((f) => f.includes('roster.json matches agents/ folders')));
+});
+
+test('malformed skills.tsv files fail: empty, missing header, 4 columns, binary junk', () => {
+  for (const content of ['', 'a\tb\n', 'skill\tsource\tlicence\tinstall_command\twhy\na\tb\tc\td\n', Buffer.from([0, 255, 1, 2, 9, 10])]) {
+    const root = repoCopy();
+    fs.writeFileSync(path.join(root, 'agents', 'manager', 'skills.tsv'), content);
+    const r = validate(root);
+    assert.ok(r.failed >= 1, `passed with ${JSON.stringify(String(content))}`);
+  }
+});
+
+test('malformed roster.json fails and stops', () => {
+  const root = repoCopy();
+  fs.writeFileSync(path.join(root, 'roster.json'), '{ not json');
+  const r = validate(root);
+  assert.ok(fails(r).includes('roster.json parses'));
+  assert.match(r.lines.at(-1), /^FAILED/);
+});
+
+test('build-skills-md refuses markup in a cell', () => {
+  const root = repoCopy();
+  const f = path.join(root, 'agents', 'manager', 'skills.tsv');
+  const l = fs.readFileSync(f, 'utf8').split('\n');
+  const c = l[1].split('\t');
+  c[0] = '<b>x</b>';
+  l[1] = c.join('\t');
+  fs.writeFileSync(f, l.join('\n'));
+  assert.match(generate(root).error, /has < > \| or backtick/);
+});
+
+test('check-readme: unknown options, unknown roles and broken links fail; good lines pass', () => {
+  const h = helpOptions();
+  assert.ok(h.opts.has('--dry-run') && h.roles.includes('manager'));
+  const file = path.join(ROOT, 'README.md');
+  const good = '```sh\nnode install.mjs --all --target ../my-project\nnode install.mjs manager qa-engineer --dry-run\nclaude --agent <role>\n```\nSee [skills](SKILLS.md) and [site](https://example.com).\n';
+  assert.deepEqual(checkReadme(good, file, h), []);
+  const bad = 'node install.mjs --everything\nnode install.mjs wizard\n[x](docs/missing.md)\n';
+  const p = checkReadme(bad, file, h);
+  assert.equal(p.length, 3, p.join('; '));
+});

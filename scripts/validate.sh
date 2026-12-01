@@ -65,7 +65,7 @@ join_lines() { tr '\n' '|' | sed 's/|$//'; }
 
 # all repo files except .git and this script
 list_files() {
-  find . -path ./.git -prune -o -type f ! -name .DS_Store ! -name .private-words ! -path ./scripts/validate.sh -print | sort
+  find . -path ./.git -prune -o -type f ! -name .DS_Store ! -name .private-words ! -path ./scripts/validate.sh ! -path ./scripts/validate.mjs -print | sort
 }
 
 roles() { python3 -I -c '

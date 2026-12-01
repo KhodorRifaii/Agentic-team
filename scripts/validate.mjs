@@ -1,0 +1,369 @@
+#!/usr/bin/env node
+// Validates the Agentic-team repo. One line per check, then "OK <n> checks".
+// Exit 1 if any check fails. Node 22.20+, no dependencies.
+//
+// Usage: node scripts/validate.mjs [--release] [--root DIR]
+//   --release  also checks git history identities and .git/config (local use only;
+//              never in CI, because outside contributors have other identities).
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { CMD_RE, TSV_HEADER, parseSkillsTsv, splitLines } from './lib/commands.mjs';
+import { generate } from './build-skills-md.mjs';
+
+const SELF = fileURLToPath(import.meta.url);
+// Files that hold the identity on purpose and are never scanned (as the bash validator skipped itself).
+const SCAN_SKIP = new Set(['scripts/validate.mjs', 'scripts/validate.sh']);
+const NOREPLY_NAME = 'KhodorRifaii';
+const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
+const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
+
+export function validate(root, { release = false, privateWordsFile } = {}) {
+  const lines = [];
+  let n = 0;
+  let failed = 0;
+  const pass = (label) => { n++; lines.push(`ok   ${label}`); };
+  const fail = (label, detail) => { n++; failed++; lines.push(`FAIL ${label}`); if (detail) lines.push(`     ${detail}`); };
+  const check = (cond, label, detail) => (cond ? pass(label) : fail(label, detail));
+  const P = (rel) => path.join(root, ...rel.split('/'));
+  const exists = (rel) => fs.existsSync(P(rel));
+  const read = (rel) => fs.readFileSync(P(rel), 'utf8');
+  const lineCount = (text) => (text.match(/\n/g) || []).length;
+  const finish = () => { lines.push(failed ? `FAILED ${failed} of ${n} checks` : `OK ${n} checks`); return { lines, failed, n }; };
+
+  // ---- helpers ----------------------------------------------------------------
+  const frontmatter = (text) => {
+    const ls = splitLines(text);
+    if (ls[0] !== '---') return null;
+    const end = ls.indexOf('---', 1);
+    return end === -1 ? null : ls.slice(1, end);
+  };
+  const fmGet = (text, key) => {
+    const fm = frontmatter(text) || [];
+    const l = fm.find((x) => x.startsWith(`${key}:`));
+    return l === undefined ? '' : l.slice(key.length + 1).replace(/^[ \t]+/, '');
+  };
+  // "A, Agent(b, c), D" -> tokens; commas inside parentheses do not split.
+  const splitTools = (s) => {
+    const toks = [];
+    let depth = 0;
+    let tok = '';
+    for (const ch of s) {
+      if (ch === '(') depth++;
+      if (ch === ')') depth--;
+      if (ch === ',' && depth === 0) { if (tok.trim()) toks.push(tok.trim()); tok = ''; continue; }
+      tok += ch;
+    }
+    if (tok.trim()) toks.push(tok.trim());
+    if (depth !== 0) toks.push('!UNBALANCED');
+    return toks;
+  };
+  const dirs = (rel) => (exists(rel) ? fs.readdirSync(P(rel), { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort() : []);
+  const section = (text, heading) => {
+    const out = [];
+    let on = false;
+    for (const l of splitLines(text)) {
+      if (l === `## ${heading}`) { on = true; continue; }
+      if (l.startsWith('## ')) on = false;
+      if (on) out.push(l);
+    }
+    return out;
+  };
+
+  // ---- 1. required files ----------------------------------------------------
+  const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
+    'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
+    'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
+    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs',
+    'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
+    'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs'];
+  const missing = REQUIRED.filter((f) => !exists(f));
+  check(!missing.length, 'required files exist', `missing: ${missing.join(' ')}`);
+
+  // package.json: name, type, engines and scripts only; never dependencies
+  try {
+    const pkg = JSON.parse(read('package.json'));
+    const extra = Object.keys(pkg).filter((k) => !['name', 'type', 'engines', 'scripts'].includes(k));
+    check(pkg.type === 'module' && !extra.length && pkg.engines && pkg.engines.node, 'package.json has only name, type module, engines and scripts', `extra keys: ${extra.join(' ')}`);
+  } catch (e) {
+    fail('package.json parses', e.message);
+  }
+
+  // ---- 2. roster.json ---------------------------------------------------------
+  let roster;
+  try { roster = JSON.parse(read('roster.json')); pass('roster.json parses'); } catch { fail('roster.json parses'); return finish(); }
+  const errs = [];
+  const agents = Array.isArray(roster.agents) ? roster.agents : [];
+  if (!agents.length) errs.push('agents must be a non-empty list');
+  const need = { name: 'string', pack: 'string', job: 'string', tools: 'array', skills_file: 'string', edits_code: 'boolean', external_actions: 'string' };
+  const names = [];
+  for (const a of agents) {
+    const nm = a.name ?? '?';
+    names.push(nm);
+    for (const [k, t] of Object.entries(need)) {
+      if (!(k in a)) errs.push(`${nm}: missing key ${k}`);
+      else if (t === 'array' ? !Array.isArray(a[k]) : typeof a[k] !== t) errs.push(`${nm}: key ${k} must be ${t === 'array' ? 'list' : t === 'boolean' ? 'bool' : 'str'}`);
+    }
+    if (typeof nm !== 'string' || !ROLE_RE.test(nm)) errs.push(`${nm}: name must match ^[a-z][a-z0-9-]{1,30}$`);
+    if (a.external_actions !== 'draft-only') errs.push(`${nm}: external_actions must be draft-only`);
+    if (typeof a.skills_file === 'string' && !(exists(a.skills_file) && fs.statSync(P(a.skills_file)).isFile())) errs.push(`${nm}: skills_file ${a.skills_file} not found`);
+  }
+  if (new Set(names).size !== names.length) errs.push('duplicate agent names');
+  const folders = dirs('agents');
+  for (const nm of names) if (!folders.includes(nm)) errs.push(`roster agent ${nm} has no agents/${nm} folder`);
+  for (const d of folders) if (!names.includes(d)) errs.push(`agents/${d} is not in roster.json`);
+  check(!errs.length, errs.length ? 'roster.json matches agents/ folders' : 'roster.json matches agents/ folders (keys, draft-only, skills_file)', errs.join('; '));
+
+  // ---- 3. frontmatter rule (our own convention) ------------------------------
+  const agentFiles = folders.filter((d) => exists(`agents/${d}/agent.md`)).map((d) => `agents/${d}/agent.md`);
+  const skillFiles = dirs('skills').filter((d) => exists(`skills/${d}/SKILL.md`)).map((d) => `skills/${d}/SKILL.md`);
+  for (const f of [...agentFiles, ...skillFiles]) {
+    const text = read(f);
+    const folder = path.basename(path.dirname(P(f)));
+    if (!frontmatter(text)) { fail(`frontmatter block in ${f}`); continue; }
+    const name = fmGet(text, 'name');
+    const desc = fmGet(text, 'description');
+    if (!name) { fail(`frontmatter name in ${f}`); continue; }
+    if (!desc) { fail(`frontmatter description in ${f}`); continue; }
+    if (name !== folder) { fail(`frontmatter name equals folder in ${f}`, `name '${name}' but folder '${folder}'`); continue; }
+    pass(`frontmatter ok: ${f}`);
+  }
+
+  // ---- 3b. setup skills: line cap (150) and a "Use when" description --------
+  for (const f of skillFiles) {
+    const text = read(f);
+    const lc = lineCount(text);
+    check(lc <= 150, lc <= 150 ? `line cap (150) for ${f}: ${lc}` : `line cap (150) for ${f}`, `${lc} lines`);
+    check(fmGet(text, 'description').startsWith('Use when'), `description starts with Use when: ${f}`);
+  }
+
+  // ---- 3c. setup skills: safety content (a deleted safeguard fails the build) ---
+  const A = 'skills/assemble/SKILL.md';
+  const N2 = 'skills/new-agent/SKILL.md';
+  const aText = exists(A) ? read(A) : '';
+  const nText = exists(N2) ? read(N2) : '';
+  const needText = (text, file, label, s, ci) => check(ci ? text.toLowerCase().includes(s.toLowerCase()) : text.includes(s), label, `missing in ${file}: ${s}`);
+  const needInSection = (text, file, heading, label, s, whole) => {
+    const sec = section(text, heading);
+    check(whole ? sec.includes(s) : sec.some((l) => l.includes(s)), label, `the '${heading}' section of ${file} must contain: ${s}`);
+  };
+  // The checks are scoped to their own section, so the same words elsewhere (the intro) do not count.
+  needInSection(aText, A, 'Show the plan', 'assemble shows a --dry-run plan (Show the plan section)', '/install.sh" <role ...> --dry-run');
+  needInSection(aText, A, 'Install', 'assemble installs only after the human says yes (Install step gate)', 'Only after the human says yes to this plan:', true);
+  needInSection(aText, A, 'Install', 'assemble installs with --no-skills (Install step)', 'with `--no-skills`');
+  needInSection(aText, A, 'Install', 'assemble never passes --force or --yes on its own (Install step)', 'Never pass `--force` or `--yes` unless the human asks for it in this chat.');
+  needText(aText, A, 'assemble needs a separate yes for third-party skills', 'install only after a separate yes', true);
+  needText(aText, A, 'assemble has the start marker', '<!-- agentic-team:start -->');
+  needText(aText, A, 'assemble has the end marker', '<!-- agentic-team:end -->');
+  needText(aText, A, 'assemble refuses a symlinked CLAUDE.md', '[ -L "$f" ]');
+  needText(aText, A, 'assemble stops on malformed markers', 'STOP:');
+  needText(aText, A, 'assemble passes the block path through ENVIRON', 'ENVIRON["BLK"]');
+  needText(nText, N2, 'new-agent states the role-name rule', '^[a-z][a-z0-9-]{1,30}$');
+  needText(nText, N2, 'new-agent never commits', 'never commit', true);
+  // The setup skills only search for skills; any install command (skills add, a, i, install) fails.
+  const INSTALL_RE = /skills\s+(add|a|i|install)(\s|$)/i;
+  for (const [f, text] of [[A, aText], [N2, nText]]) {
+    const hits = splitLines(text).map((l, i) => [i + 1, l]).filter(([, l]) => INSTALL_RE.test(l));
+    check(!hits.length, `no skills install command in ${f}`, hits.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));
+  }
+
+  // ---- 4. tools line: Agent(a, b, c) is ONE token ----------------------------
+  const rosterTools = Object.fromEntries(agents.map((a) => [a.name, Array.isArray(a.tools) ? a.tools.join('|') : '']));
+  for (const f of agentFiles) {
+    const role = path.basename(path.dirname(P(f)));
+    const tl = fmGet(read(f), 'tools');
+    if (!tl) { fail(`tools line present in ${f}`); continue; }
+    const toks = splitTools(tl);
+    if (toks.includes('!UNBALANCED')) { fail(`tools line balanced in ${f}`, tl); continue; }
+    const got = toks.join('|');
+    const want = rosterTools[role] ?? '';
+    check(got === want, `tools of ${role} match roster.json`, `agent.md: ${got} | roster: ${want}`);
+  }
+
+  // ---- 4b. agent file rules ------------------------------------------------------
+  // Placeholders taken from the template itself, so a new template placeholder is covered too.
+  // Kept (used in finished agents on purpose): <role> <id> <rule> <what happened> <one line>.
+  // Known limit: a finished agent that uses one of these exact tokens on purpose (for example the
+  // literal text <step>) is flagged too; reword it. See docs/open-items.md (Known validator limits).
+  const KEEP = new Set(['<role>', '<id>', '<rule>', '<what happened>', '<one line>']);
+  const tpl = exists('templates/agent/agent.md') ? read('templates/agent/agent.md') : '';
+  const ph = new Set((tpl.match(/<[a-z][^<>]*>/g) || []).filter((x) => !KEEP.has(x)));
+  for (const l of splitLines(tpl)) {
+    if (/^One sentence/.test(l) || /^\(.*\)$/.test(l)) ph.add(l);
+    if (l.includes('(If this role has Bash')) ph.add('(If this role has Bash');
+  }
+  const placeholders = [...ph].sort();
+  check(placeholders.length > 0, placeholders.length ? `template placeholders read (${placeholders.length})` : 'template placeholders read', 'none found in templates/agent/agent.md');
+
+  const SECTIONS = 'Job|Use when / Do not use when|Inputs it needs|Process|Output format|Approval and limits|Skills|Lessons|Untrusted input|Board|Direct chat mode';
+  const MANAGER_ALLOW = ['ai-engineer', 'qa-engineer', 'marketing-specialist', 'project-manager'].sort().join(' ');
+  for (const f of agentFiles) {
+    const role = path.basename(path.dirname(P(f)));
+    const text = read(f);
+    const tl = splitLines(text);
+    const got = tl.filter((l) => /^## /.test(l)).map((l) => l.slice(3)).join('|');
+    check(got === SECTIONS, `sections present and in order: ${role}`, `found: ${got}`);
+    const lc = lineCount(text);
+    check(lc <= 140, lc <= 140 ? `line cap (140) for ${role}: ${lc}` : `line cap (140) for ${role}`, `${lc} lines`);
+    const desc = fmGet(text, 'description');
+    check(desc.length < 300, desc.length < 300 ? `description under 300 chars: ${role} (${desc.length})` : `description under 300 chars: ${role}`, `${desc.length} chars`);
+    check(desc.includes('Use when'), `description says Use when: ${role}`);
+    check(text.includes('approvals.md'), `references approvals.md: ${role}`);
+    check(text.includes('board.md'), `references board.md: ${role}`);
+    check(text.includes('shared/agent-rules.md'), `points to agent-rules.md: ${role}`);
+    check(text.includes('subagent') && text.includes('Direct chat mode'), `covers subagent and direct chat: ${role}`);
+    const toks = splitTools(fmGet(text, 'tools'));
+    check(toks.includes('Skill'), `Skill in tools: ${role}`);
+    const agentToks = toks.filter((t) => /^(Agent|Task)(\(|$)/.test(t));
+    if (role === 'manager') {
+      const ag = agentToks.filter((t) => t.startsWith('Agent('));
+      const nms = ag.length === 1 ? ag[0].replace(/^Agent\(|\)$/g, '').split(',').map((x) => x.trim()).sort().join(' ') : '';
+      check(agentToks.length === 1 && ag.length === 1 && nms === MANAGER_ALLOW, 'manager tools: Agent( with exactly the four allowed names', `got: ${agentToks.join(' ')}`);
+    } else {
+      check(!agentToks.length, `no Agent or Task tool in ${role}`, `found: ${agentToks.join(' ')}`);
+    }
+    // unfilled template placeholders
+    const left = tl.map((l, i) => [i + 1, l]).filter(([, l]) => l.includes('ROLE-NAME') || l.includes('One sentence saying what this agent does') || placeholders.some((p) => l.includes(p)));
+    check(!left.length, `no unfilled template placeholders: ${role}`, left.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));
+    // phrases that carry the rules (so a deleted rule fails the build)
+    const needPhrase = (p) => check(text.includes(p), `phrase '${p}' in ${role}`);
+    needPhrase('Board row:');
+    needPhrase('does not count');
+    if (role !== 'manager' && role !== 'qa-engineer') needPhrase('DONE, not ready');
+    if (role === 'manager') needPhrase('5 pipe-separated fields');
+    if (role === 'qa-engineer') {
+      const bad = toks.filter((t) => /^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)/i.test(t));
+      check(!bad.length, 'qa-engineer has no Edit or Write tool', `found: ${bad.join(' ')}`);
+    }
+  }
+
+  // agent-rules.md must carry the safe board-append recipe
+  const rules = exists('shared/agent-rules.md') ? read('shared/agent-rules.md') : '';
+  check(rules.includes("printf '%s\\n'"), 'agent-rules.md has the safe printf board recipe');
+  for (const p of ['first line only', 'Board row:', 'does not count', 'DONE, not ready', 'Manager exception', 'quoted heredoc', 'lessons/<role>.md']) {
+    check(rules.includes(p), `phrase '${p}' in shared/agent-rules.md`);
+  }
+  check(rules.includes("IFS= read -r text <<'EOF'") && rules.includes("IFS= read -r lesson <<'EOF'"), 'agent-rules.md uses the quoted-heredoc form for board text and lesson text');
+  check(!/(text|lesson)="/.test(rules), 'agent-rules.md never assigns free text with text="..."');
+
+  // ---- 4c. skills.tsv: header, 5 columns, allowed install command pattern ----
+  pass('allowed install-command pattern imported from scripts/lib/commands.mjs');
+  const badList = exists('scripts/bad-commands.txt') ? splitLines(read('scripts/bad-commands.txt')) : [];
+  const goodList = exists('scripts/good-commands.txt') ? splitLines(read('scripts/good-commands.txt')) : [];
+  const accepted = badList.filter((c) => CMD_RE.test(c));
+  check(!accepted.length && badList.length > 0, badList.length && !accepted.length ? `pattern refuses ${badList.length} known-bad commands` : 'pattern refuses known-bad commands', `accepted: ${accepted.join(';')}`);
+  const rejected = goodList.filter((c) => !CMD_RE.test(c));
+  check(!rejected.length && goodList.length > 0, 'pattern accepts the known-good commands', `rejected: ${rejected.join(';')}`);
+
+  const packOf = Object.fromEntries(agents.map((a) => [a.name, a.pack]));
+  for (const role of folders) {
+    const rel = `agents/${role}/skills.tsv`;
+    if (!exists(rel)) continue;
+    const { header, rows, errors } = parseSkillsTsv(read(rel), rel);
+    if (header.join('\t') !== TSV_HEADER.join('\t')) { fail(`skills.tsv header: ${rel}`); continue; }
+    const badchars = rows.flatMap(({ line, cols }) => cols.slice(0, 3).map((c, i) => (/[<>`|]/.test(c) || c === '' ? `line ${line} column ${i + 1}; ` : '')).filter(Boolean)).join('');
+    const badcmd = rows.filter(({ cols }) => !CMD_RE.test(cols[3])).slice(0, 2).map(({ cols }) => cols[3]).join(';');
+    // Decision: core agents must list at least one verified skill; custom agents (made with /new-agent) may have a header-only file.
+    if (!rows.length && !errors.length && packOf[role] === 'core') fail(`core skills.tsv has at least one row: ${rel}`, 'header only; core agents need at least one verified row');
+    else if (badchars) fail(`skills.tsv columns 1-3 are non-empty and free of < > backtick and pipe: ${rel}`, badchars);
+    else if (errors.length) fail(`skills.tsv has 5 columns per row: ${rel}`, errors.join('; '));
+    else if (badcmd) fail(`skills.tsv install commands match the allowed pattern: ${rel}`, badcmd);
+    else pass(`skills.tsv ok (header, 5 columns, allowed commands): ${rel}`);
+  }
+
+  const g = generate(root);
+  const cur = exists('SKILLS.md') ? read('SKILLS.md') : null;
+  check(!g.error && cur === g.text, 'SKILLS.md is up to date', g.error || 'run node scripts/build-skills-md.mjs');
+
+  // ---- 5. repository text files: LF line endings, private-data scan ----------
+  const all = listFiles(root);
+  const texts = [];
+  for (const rel of all) {
+    const buf = fs.readFileSync(P(rel));
+    if (buf.subarray(0, 8000).includes(0)) continue; // binary
+    texts.push([rel, buf.toString('utf8')]);
+  }
+  const crlf = texts.filter(([rel, t]) => !rel.endsWith('.cmd') && !rel.endsWith('.bat') && t.includes('\r\n')).map(([rel]) => rel);
+  check(!crlf.length, 'text files use LF line endings (CRLF only in .cmd and .bat)', crlf.slice(0, 3).join(' '));
+
+  const scan = (desc, re) => {
+    const hits = [];
+    for (const [rel, t] of texts) {
+      if (SCAN_SKIP.has(rel)) continue;
+      splitLines(t).forEach((l, i) => { if (re.test(l)) hits.push(`./${rel}:${i + 1}:${l}`.slice(0, 140)); });
+    }
+    check(!hits.length, desc, hits.slice(0, 3).join(' '));
+  };
+  scan('scan: no /Users/ paths', /\/Users\//);
+  scan('scan: no C:\\Users\\ paths', /[A-Za-z]:\\{1,2}Users\\/i);
+  scan('scan: no /home/<name> paths', /\/home\/[A-Za-z0-9_.-]+/);
+  scan('scan: no email addresses', /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/);
+  scan('scan: no key or token shapes', /(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|:\/\/[^/@ ]+:[^/@ ]+@/);
+  scan('scan: no Telegram bot token or chat id shapes', /[0-9]{8,10}:[A-Za-z0-9_-]{35}|chat_?id["' :=]+-?[0-9]{6,}/);
+  // Private words come from a gitignored local file (.private-words, one word per line,
+  // case-insensitive, whole word), or from AGENTIC_TEAM_PRIVATE_WORDS_FILE. The list itself
+  // never lives in the repo. Without the file (CI, outside contributors) this scan is skipped.
+  const pwFile = privateWordsFile || path.join(root, '.private-words');
+  if (fs.existsSync(pwFile) && fs.statSync(pwFile).size > 0) {
+    const words = splitLines(fs.readFileSync(pwFile, 'utf8')).map((w) => w.trim()).filter(Boolean)
+      .map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    if (words.length) scan(`scan: no private words (whole words, from ${path.basename(pwFile)})`, new RegExp(`(^|[^A-Za-z0-9_])(${words.join('|')})([^A-Za-z0-9_]|$)`, 'i'));
+  } else {
+    lines.push('SKIP private-word scan (no .private-words file)');
+  }
+  // The GitHub handle is allowed only in LICENSE and in the clone URL.
+  const handleHits = [];
+  for (const [rel, t] of texts) {
+    if (rel === 'LICENSE' || SCAN_SKIP.has(rel)) continue;
+    splitLines(t).forEach((l, i) => { if (l.includes(NOREPLY_NAME) && !l.includes(`${NOREPLY_NAME}/Agentic-team`)) handleHits.push(`./${rel}:${i + 1}:${l}`.slice(0, 140)); });
+  }
+  check(!handleHits.length, 'scan: handle only in LICENSE and the clone URL', handleHits.slice(0, 3).join(' '));
+
+  // ---- 6. release-only checks ---------------------------------------------------
+  if (release) {
+    const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
+    if (git(['rev-parse', '--git-dir']).status === 0) {
+      const idents = [...new Set(splitLines(git(['log', '--all', '--format=%an %ae%n%cn %ce']).stdout || ''))].sort();
+      if (!idents.length) fail('release: git history has commits');
+      else check(idents.length === 1 && idents[0] === `${NOREPLY_NAME} ${NOREPLY_EMAIL}`, 'release: every commit uses only the noreply identity', idents.join(';'));
+      const gitdir = path.resolve(root, git(['rev-parse', '--git-dir']).stdout.trim());
+      const cfg = fs.existsSync(path.join(gitdir, 'config')) ? fs.readFileSync(path.join(gitdir, 'config'), 'utf8') : '';
+      const bad = splitLines(cfg).filter((l) => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|:\/\/[^/@ ]+@|token|password|ghp_|github_pat_/i.test(l) && !l.includes(NOREPLY_EMAIL));
+      check(!bad.length, 'release: .git/config has no personal email or token', bad.slice(0, 3).join(' '));
+    } else {
+      fail('release: inside a git repository');
+    }
+  }
+  return finish();
+}
+
+// All repo files except .git, .DS_Store, .private-words and node_modules, as / paths.
+export function listFiles(root) {
+  const out = [];
+  const walk = (d, rel) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      if (e.name === '.git' || e.name === 'node_modules' || e.name === '.DS_Store' || e.name === '.private-words') continue;
+      const r = rel ? `${rel}/${e.name}` : e.name;
+      if (e.isDirectory()) walk(path.join(d, e.name), r);
+      else if (e.isFile()) out.push(r);
+    }
+  };
+  walk(root, '');
+  return out.sort();
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === SELF) {
+  const args = process.argv.slice(2);
+  let release = false;
+  let root = path.resolve(path.dirname(SELF), '..');
+  for (let i = 0; i < args.length; i++) {
+    if (args[i] === '--release') release = true;
+    else if (args[i] === '--root' && i + 1 < args.length) root = path.resolve(args[++i]);
+    else if (args[i] === '-h' || args[i] === '--help') { process.stdout.write('usage: node scripts/validate.mjs [--release] [--root DIR]\n'); process.exit(0); }
+    else { process.stderr.write(`unknown option: ${args[i]}\n`); process.exit(2); }
+  }
+  const r = validate(root, { release, privateWordsFile: process.env.AGENTIC_TEAM_PRIVATE_WORDS_FILE });
+  process.stdout.write(r.lines.join('\n') + '\n');
+  process.exitCode = r.failed ? 1 : 0;
+}
