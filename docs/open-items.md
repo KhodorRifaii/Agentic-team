@@ -20,6 +20,10 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [x] `shellcheck install.sh scripts/*.sh` (0.11.0) is clean. Plan: run it in `scripts/selftest.sh` (Step 7, skipped with a notice if shellcheck is absent) and as a CI step in the workflow (Step 6).
 - [ ] `affaan-m/ecc@dmux-workflows` exists at `skills/dmux-workflows` (canonical) and as copies under `.agents/skills/` and `docs/*/skills/`; which copy `npx skills add` picks is untested until one approved live install.
 
+## Known validator limits
+
+- [ ] The unfilled-placeholder check in `scripts/validate.sh` reads its list from `templates/agent/agent.md` (angle-bracket placeholders such as `<step>` and `<situations>`, the "One sentence" lines, whole-line notes in parentheses, and the Bash swap note). A finished agent that uses one of those exact tokens on purpose, for example the literal text `<step>`, fails too and must be reworded. Five tokens are allowed because finished agents use them: `<role>`, `<id>`, `<rule>`, `<what happened>`, `<one line>`.
+
 ## The maintainer does personally
 
 - [ ] Push the repository.

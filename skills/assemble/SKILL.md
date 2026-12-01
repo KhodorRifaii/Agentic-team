@@ -75,7 +75,8 @@ else
     BLK="$blk" awk 'BEGIN { b = ENVIRON["BLK"] }
       /agentic-team:start/ { while ((getline l < b) > 0) print l; close(b); skip = 1; next }
       skip && /agentic-team:end/ { skip = 0; next }
-      !skip { print }' "$f" > "$tmp" && mv "$tmp" "$f"
+      !skip { print }' "$f" > "$tmp" && cat "$tmp" > "$f"
+    rm -f "$tmp"
   elif [ "${s:-0}" = 0 ] && [ "${e:-0}" = 0 ]; then
     if [ -s "$f" ]; then echo >> "$f"; fi
     cat "$blk" >> "$f"

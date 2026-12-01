@@ -171,10 +171,18 @@ need_text() {
   if grep -F -q ${ci:+"$ci"} -- "$3" "$1" 2>/dev/null; then pass "$2"; else fail "$2" "missing in $1: $3"; fi
 }
 A=skills/assemble/SKILL.md
-need_text "$A" "assemble shows a --dry-run plan" "--dry-run"
-# the gate line of the Install step itself, case-sensitive (the intro sentence does not count)
-gate=$(awk '/^## Install$/ { on = 1; next } /^## / { on = 0 } on' "$A" | grep -c -x -F 'Only after the human says yes to this plan:')
-if [ "$gate" = 1 ]; then pass "assemble installs only after the human says yes (Install step gate)"; else fail "assemble installs only after the human says yes (Install step gate)" "the Install section must contain the line: Only after the human says yes to this plan:"; fi
+# section FILE HEADING -> the lines under "## HEADING" up to the next "## " heading
+section() { awk -v h="## $2" '$0 == h { on = 1; next } /^## / { on = 0 } on' "$1"; }
+# need_in_section FILE HEADING LABEL FIXED-STRING [x]  (x = the whole line must match)
+need_in_section() {
+  if [ "${5:-}" = x ]; then n=$(section "$1" "$2" | grep -c -x -F -- "$4"); else n=$(section "$1" "$2" | grep -c -F -- "$4"); fi
+  if [ "$n" -ge 1 ]; then pass "$3"; else fail "$3" "the '$2' section of $1 must contain: $4"; fi
+}
+# The checks are scoped to their own section, so the same words elsewhere (the intro) do not count.
+need_in_section "$A" "Show the plan" "assemble shows a --dry-run plan (Show the plan section)" "/install.sh\" <role ...> --dry-run"
+need_in_section "$A" "Install" "assemble installs only after the human says yes (Install step gate)" "Only after the human says yes to this plan:" x
+need_in_section "$A" "Install" "assemble installs with --no-skills (Install step)" "with \`--no-skills\`"
+need_in_section "$A" "Install" "assemble never passes --force or --yes on its own (Install step)" "Never pass \`--force\` or \`--yes\` unless the human asks for it in this chat."
 need_text "$A" "assemble needs a separate yes for third-party skills" "install only after a separate yes" i
 need_text "$A" "assemble has the start marker" "<!-- agentic-team:start -->"
 need_text "$A" "assemble has the end marker" "<!-- agentic-team:end -->"
@@ -185,12 +193,13 @@ need_text "$A" "assemble passes the block path through ENVIRON" 'ENVIRON["BLK"]'
 N2=skills/new-agent/SKILL.md
 need_text "$N2" "new-agent states the role-name rule" '^[a-z][a-z0-9-]{1,30}$'
 need_text "$N2" "new-agent never commits" "never commit" i
-# The setup skills only search for skills; any "skills add" command in them fails.
+# The setup skills only search for skills; any install command (skills add, a, i, install) fails.
+INSTALL_RE='skills[[:space:]]+(add|a|i|install)([[:space:]]|$)'
 for f in "$A" "$N2"; do
-  if grep -E -i -q 'skills[[:space:]]+add' "$f" 2>/dev/null; then
-    fail "no skills add command in $f" "$(grep -E -i -n 'skills[[:space:]]+add' "$f" | head -2 | tr '\n' ' ')"
+  if grep -E -i -q "$INSTALL_RE" "$f" 2>/dev/null; then
+    fail "no skills install command in $f" "$(grep -E -i -n "$INSTALL_RE" "$f" | head -2 | tr '\n' ' ')"
   else
-    pass "no skills add command in $f"
+    pass "no skills install command in $f"
   fi
 done
 
@@ -222,6 +231,11 @@ PH_FILE=$(mktemp "${TMPDIR:-/tmp}/agentic-ph.XXXXXX")
 trap 'rm -f "$PH_FILE"' EXIT
 grep -o -E '<[a-z][^<>]*>' templates/agent/agent.md 2>/dev/null | sort -u |
   grep -v -x -F -e '<role>' -e '<id>' -e '<rule>' -e '<what happened>' -e '<one line>' > "$PH_FILE" || true
+# Scaffolding prose from the template that a finished agent replaces: "One sentence..." lines,
+# whole-line (...) notes and the "(If this role has Bash" swap note.
+grep -o -E '^One sentence.*$|^\(.*\)$|\(If this role has Bash' templates/agent/agent.md 2>/dev/null | sort -u >> "$PH_FILE" || true
+# Known limit: a finished agent that uses one of these exact tokens on purpose (for example the
+# literal text <step>) is flagged too; reword it. See docs/open-items.md (Known validator limits).
 PLACEHOLDERS=$(cat "$PH_FILE")
 if [ -n "$PLACEHOLDERS" ]; then pass "template placeholders read ($(wc -l < "$PH_FILE" | tr -d ' '))"; else fail "template placeholders read" "none found in templates/agent/agent.md"; fi
 
