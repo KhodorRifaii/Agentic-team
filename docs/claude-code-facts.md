@@ -120,3 +120,61 @@ Decision (the maintainer's): `package.json` sets `"engines": { "node": ">=20" }`
 ### 8.7 Long paths
 
 Whether Node needs the `\\?\` prefix for paths over 260 characters on Windows: UNVERIFIED (no statement found in the Node fs docs). The installer does not add it.
+
+## 9. Plugins (read 2026-12-02 for the plugin install route)
+
+Sources: https://code.claude.com/docs/en/plugins-reference , https://code.claude.com/docs/en/plugin-marketplaces , https://code.claude.com/docs/en/plugins/components.md , https://code.claude.com/docs/en/plugins/publish.md , https://code.claude.com/docs/en/plugins/marketplace-reference.md , https://code.claude.com/docs/en/plugins/install.md , https://code.claude.com/docs/en/plugins/security.md , https://code.claude.com/docs/en/sub-agents.md
+
+### 9.1 Manifest and marketplace files (confirmed)
+
+> "Save the manifest at `.claude-plugin/plugin.json` under the plugin root. Put every other plugin file at the plugin root, not inside `.claude-plugin/`." (plugins-reference)
+
+> "`name` is the only required key." (plugins-reference, Fields)
+
+> "The file requires a `name`, an `owner`, and a `plugins` array." and "Each object in `plugins` is a plugin entry and needs a `name` and a `source`." (plugin-marketplaces)
+
+> "To publish from the plugin's own repository, save the marketplace file beside `plugin.json` in `.claude-plugin/`, with one entry whose `source` is `"./"`, the repository root. Give the entry the same `name` as `plugin.json`" (publish)
+
+Plugin names: "Starts with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin-`" is an error (plugins-reference, `name`); `agentic-team` is none of these. Marketplace names: letters, digits, `.`, `_` and `-`, starting with a letter or digit (marketplace-reference). The reserved list there (official names such as `claude-code-marketplace`, `claude-plugins-official`, `agent-skills`, `knowledge-work-plugins`; community names; `inline`, `builtin`, `skills-dir`, `synced`, `claude-plugin-test`; names starting with `claudeai-`; impersonating names) does not include `agentic-team-marketplace`.
+
+### 9.2 Agents in a plugin (confirmed, except where marked)
+
+> "`agents` | Path, or array of paths | Agent `.md` files. Directories aren't accepted. Replaces the default `agents/` scan" (plugins-reference, Fields)
+
+> "To avoid the warning, set the key to a path inside that folder" (plugins-reference, how each key combines with its default location)
+
+> "The name form is `<plugin>:<name>`, where `<name>` comes from the frontmatter `name` field, or from the file name when that field is missing." and "a file you list there loads without subfolder names" (components)
+
+> "Ignored fields: `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt`." (components). Our agents use only `name`, `description`, `tools` and `model`.
+
+> "For a plugin-provided subagent, you can pass only the agent name and Claude Code finds it:" and "If multiple plugins provide agents with the same name, pass the scoped name to disambiguate:" `claude --agent my-plugin:security-reviewer` (sub-agents)
+
+UNVERIFIED: whether the manager's `Agent(ai-engineer, qa-engineer, marketing-specialist, project-manager)` allow-list matches the plugin's scoped names (`agentic-team:ai-engineer`). The sub-agents page explains the allow-list ("The `Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`.") but says nothing about scoped plugin names. Needs a live test.
+
+### 9.3 Skills, paths and state (confirmed)
+
+> "**Command name**: `/<plugin>:<directory>`, so `skills/review/SKILL.md` in `my-plugin` is `/my-plugin:review`." (components)
+
+> "`${CLAUDE_PLUGIN_ROOT}` changes when the plugin updates, so don't write state there." (plugins-reference, Environment variables)
+
+> "Skill, command, and agent content | Anywhere in the Markdown body" (where `${...}` resolves), and "The variables aren't present in the environment of commands Claude runs through the Bash tool" (plugins-reference). So a skill writes `${CLAUDE_PLUGIN_ROOT}` in its body and Claude Code substitutes the path.
+
+### 9.4 Install commands and versions (confirmed)
+
+> "Add the marketplace once: `claude plugin marketplace add your-org/your-marketplace`" and "Install the plugin: `claude plugin install deploy-helper@your-marketplace`" (publish)
+
+> "Inside a session, `/plugin marketplace add ./my-marketplace` registers the marketplace the same way. `/plugin install my-first-plugin@my-marketplace` opens the plugin's details in the `/plugin` panel, where you install it." (plugin-marketplaces)
+
+> "Or do both from inside a session: `/plugin install deploy-helper --marketplace your-org/your-marketplace`. Requires Claude Code v2.1.275 or later." (publish)
+
+No minimum version is stated for the two-step `/plugin marketplace add` then `/plugin install <name>@<marketplace>` form; the README therefore names no version for it.
+
+### 9.5 Security (confirmed)
+
+> "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." (plugins/security)
+
+This plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts that run code by themselves. Its agents and skills still enter Claude's context as instructions.
+
+### 9.6 Read-only plugin commands (confirmed in `claude plugin --help`, 2.1.333)
+
+`claude plugin validate [options] <path>` ("Validate a plugin or marketplace manifest, or the skills, agents, and commands in a directory"; options `--strict`, `--json`, `--profile directory`) and `claude plugin details <name>` ("Show a plugin's component inventory and projected token cost"; it needs an installed plugin).

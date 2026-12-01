@@ -57,6 +57,14 @@ Only the abstract was read. The numbers are the paper's, on its benchmarks; they
 | The `Agent(...)` allow-list only in the manager | It only works when the manager runs as the main session (see `docs/claude-code-facts.md`, section 3) | The docs change |
 | `PowerShell` only for ai-engineer and qa-engineer | On Windows without Git Bash there is no Bash tool; only roles that already have a shell get one | A role gains a real need for a shell |
 
+## Plugin route: one source for the agent files
+
+Decision: `.claude-plugin/plugin.json` lists the five agent files directly, `"agents": ["./agents/<role>/agent.md", ...]`. There is no generated copy, so the clone route and the plugin route read the same bytes and cannot drift.
+
+Why: the manifest reference allows it ("`agents` | Path, or array of paths | Agent `.md` files. Directories aren't accepted. Replaces the default `agents/` scan"), the listed paths sit inside `agents/`, which the docs say avoids the "default folder is ignored" warning, and because the key replaces the scan, `agents/<role>/skills.tsv` is never loaded as an agent. The agent's name comes from its frontmatter `name`, so the plugin agents are `agentic-team:<role>`. `roster.json` stays the list of roles; the validator checks that the manifest lists exactly the roster roles. Sources and quotes: `docs/claude-code-facts.md`, section 9.
+
+The plugin's init skill does not get its own file-writing code. It runs `install.mjs --state-only`, the same code path and safety checks as the clone route, minus the `.claude/` files (the plugin supplies those) and the third-party skills step.
+
 ## Validator limits
 
 - The unfilled-placeholder check reads its list from `templates/agent/agent.md`. A finished agent that uses one of those exact tokens on purpose (for example the literal text `<step>`) fails and must be reworded. See `docs/open-items.md`.
