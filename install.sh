@@ -89,7 +89,7 @@ done
 
 if [ "$DRY" = 0 ]; then mkdir -p "$TARGET" || die "cannot create $TARGET"; fi
 if [ -d "$TARGET" ]; then TARGET=$(cd "$TARGET" && pwd -P); fi
-if [ "$GLOBAL" = 1 ]; then CLAUDE_DIR="$HOME/.claude"; else CLAUDE_DIR="$TARGET/.claude"; fi
+if [ "$GLOBAL" = 1 ]; then CLAUDE_DIR="${HOME%/}/.claude"; else CLAUDE_DIR="$TARGET/.claude"; fi
 TEAM_DIR="$TARGET/.agentic-team"
 
 # ---- validate every third-party command before doing anything --------------
@@ -128,10 +128,17 @@ NL='
 # guard PATH: die if PATH or a parent (up to the target) is a symlink, or if a parent exists but is not a folder
 guard() {
   g=$1
+  H=${HOME%/}
   if [ -L "$g" ]; then die "refusing to write through a symlink: $g"; fi
   g=$(dirname "$g")
-  while [ "$g" != "/" ] && [ "$g" != "." ] && [ "$g" != "$TARGET" ] && [ "$g" != "$HOME" ]; do
-    if [ -L "$g" ]; then die "refusing to write through a symlink: $g"; fi
+  while [ "$g" != "/" ] && [ "$g" != "." ] && [ "$g" != "$TARGET" ] && [ "$g" != "$H" ]; do
+    if [ -L "$g" ]; then
+      if [ "$GLOBAL" = 1 ] && [ "$g" = "$CLAUDE_DIR" ]; then
+        die "refusing to write through a symlink: $g
+       --force will not help. Point --target at the real folder, or install per project without --global."
+      fi
+      die "refusing to write through a symlink: $g"
+    fi
     if [ -e "$g" ] && [ ! -d "$g" ]; then die "not a folder: $g (nothing was changed)"; fi
     g=$(dirname "$g")
   done

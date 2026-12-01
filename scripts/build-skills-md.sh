@@ -38,6 +38,23 @@ generate() {
       printf "| %s | %s | %s | `%s` |\n", $1, $2, $3, $4
     }' "$tsv"
   done
+  cat <<'TAIL'
+
+## How rows were verified
+
+Checked on 2026-12-01. Each skill was found with `npx -y skills find` (a read-only search). Each licence comes from the licence file of the source repository, with two exceptions where the repository has no top-level licence file:
+
+- `vercel-labs/agent-skills`: the README has a License section that says MIT, and the skill's own frontmatter says `license: MIT`.
+- `anthropics/skills`: the `webapp-testing` skill ships its own `LICENSE.txt` (Apache License 2.0).
+
+No skill was installed to produce this list. The install syntax is the one `npx -y skills --help` documents for `add`; a live install has not been tested.
+
+## Candidates not yet verified
+
+None at the moment. A skill goes here, and not into a `skills.tsv`, when its licence or its existence cannot be confirmed.
+
+Never listed: anything under a non-commercial or copyleft licence, and any repository with no licence.
+TAIL
 }
 
 case "${1:-}" in

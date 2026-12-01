@@ -1,3 +1,5 @@
 skill	source	licence	install_command	why
-sample-project-manager-a	example/repo@sample-project-manager-a	MIT	npx -y skills add example/repo --skill sample-project-manager-a -y	Sample row for installer tests, never executed
-sample-project-manager-b	example/repo@sample-project-manager-b	MIT	npx -y skills add example/repo --skill sample-project-manager-b -y	Sample row for installer tests, never executed
+write-spec	anthropics/knowledge-work-plugins@write-spec	Apache-2.0	npx -y skills add anthropics/knowledge-work-plugins --skill write-spec -y	Writing a product or feature spec.
+status-report	anthropics/knowledge-work-plugins@status-report	Apache-2.0	npx -y skills add anthropics/knowledge-work-plugins --skill status-report -y	Writing a project status report.
+sprint-planning	anthropics/knowledge-work-plugins@sprint-planning	Apache-2.0	npx -y skills add anthropics/knowledge-work-plugins --skill sprint-planning -y	Planning a sprint from a backlog.
+task-management	anthropics/knowledge-work-plugins@task-management	Apache-2.0	npx -y skills add anthropics/knowledge-work-plugins --skill task-management -y	Organising and tracking tasks.

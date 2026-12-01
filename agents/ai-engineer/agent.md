@@ -50,7 +50,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 ## Skills
 
-prompt-engineering-patterns, rag-implementation, ai-prompt-engineering-safety-review, langchain-architecture, react-best-practices, prompt-optimizer, promptfoo-evaluation. Install commands live in `skills.tsv`. The ai-engineer works without them.
+prompt-engineering-patterns, rag-implementation, ai-prompt-engineering-safety-review, langchain-architecture, vercel-react-best-practices, prompt-optimizer, promptfoo-evaluation. Install commands live in `skills.tsv`. The ai-engineer works without them.
 
 ## Lessons
 
