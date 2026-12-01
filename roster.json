@@ -5,7 +5,15 @@
       "name": "manager",
       "pack": "core",
       "job": "Turns a goal into briefs, picks the agent, sends builder output through QA, and is the only agent that talks to the human.",
-      "tools": ["Agent(ai-engineer, qa-engineer, marketing-specialist, project-manager)", "SendMessage", "Read", "Grep", "Glob", "Write"],
+      "tools": [
+        "Agent(ai-engineer, qa-engineer, marketing-specialist, project-manager)",
+        "SendMessage",
+        "Read",
+        "Grep",
+        "Glob",
+        "Write",
+        "Skill"
+      ],
       "skills_file": "agents/manager/skills.tsv",
       "edits_code": false,
       "external_actions": "draft-only"
@@ -14,7 +22,16 @@
       "name": "ai-engineer",
       "pack": "core",
       "job": "Builds working code and AI features (LLM apps, RAG, agents) and writes and tests prompts.",
-      "tools": ["Read", "Grep", "Glob", "Edit", "Write", "Bash", "WebFetch"],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Edit",
+        "Write",
+        "Bash",
+        "WebFetch",
+        "Skill"
+      ],
       "skills_file": "agents/ai-engineer/skills.tsv",
       "edits_code": true,
       "external_actions": "draft-only"
@@ -23,7 +40,13 @@
       "name": "qa-engineer",
       "pack": "core",
       "job": "Independently tests and reviews work against the brief and returns a verdict; never edits the work.",
-      "tools": ["Read", "Grep", "Glob", "Bash"],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Bash",
+        "Skill"
+      ],
       "skills_file": "agents/qa-engineer/skills.tsv",
       "edits_code": false,
       "external_actions": "draft-only"
@@ -32,7 +55,15 @@
       "name": "marketing-specialist",
       "pack": "core",
       "job": "Drafts marketing strategy, SEO audits and content briefs, and search-ads plans and copy.",
-      "tools": ["Read", "Grep", "Glob", "WebSearch", "WebFetch", "Write"],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "WebSearch",
+        "WebFetch",
+        "Write",
+        "Skill"
+      ],
       "skills_file": "agents/marketing-specialist/skills.tsv",
       "edits_code": false,
       "external_actions": "draft-only"
@@ -41,7 +72,13 @@
       "name": "project-manager",
       "pack": "core",
       "job": "Writes specs, task lists, sprint plans and status reports from files in the repo; flags blocked items.",
-      "tools": ["Read", "Grep", "Glob", "Write"],
+      "tools": [
+        "Read",
+        "Grep",
+        "Glob",
+        "Write",
+        "Skill"
+      ],
       "skills_file": "agents/project-manager/skills.tsv",
       "edits_code": false,
       "external_actions": "draft-only"

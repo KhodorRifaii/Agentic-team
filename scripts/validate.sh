@@ -76,7 +76,7 @@ for a in json.load(open("roster.json"))["agents"]: print(a["name"])'; }
 
 REQUIRED="LICENSE .gitignore roster.json docs/claude-code-facts.md
 shared/approvals.md shared/brief-template.md shared/report-template.md
-shared/lessons-template.md shared/board-template.md shared/decisions-template.md
+shared/lessons-template.md shared/board-template.md shared/decisions-template.md shared/agent-rules.md docs/folders.md
 templates/agent/agent.md templates/agent/skills.tsv templates/agent/lessons.md
 scripts/validate.sh"
 missing=""
@@ -192,6 +192,9 @@ for f in agents/*/agent.md; do
   # references
   if grep -q 'approvals\.md' "$f"; then pass "references approvals.md: $role"; else fail "references approvals.md: $role"; fi
   if grep -q 'board\.md' "$f"; then pass "references board.md: $role"; else fail "references board.md: $role"; fi
+  if grep -q 'shared/agent-rules\.md' "$f"; then pass "points to agent-rules.md: $role"; else fail "points to agent-rules.md: $role"; fi
+  if grep -q 'subagent' "$f" && grep -q 'Direct chat mode' "$f"; then pass "covers subagent and direct chat: $role"; else fail "covers subagent and direct chat: $role"; fi
+  if split_tools "$(fm_get "$f" tools)" | grep -qx 'Skill'; then pass "Skill in tools: $role"; else fail "Skill in tools: $role"; fi
   # tools rules
   toks=$(split_tools "$(fm_get "$f" tools)")
   agent_toks=$(printf '%s\n' "$toks" | grep -E '^(Agent|Task)(\(|$)' || true)
@@ -209,10 +212,13 @@ for f in agents/*/agent.md; do
       if [ -z "$agent_toks" ]; then pass "no Agent or Task tool in $role"; else fail "no Agent or Task tool in $role" "found: $agent_toks"; fi ;;
   esac
   if [ "$role" = "qa-engineer" ]; then
-    bad=$(printf '%s\n' "$toks" | grep -E '^(Edit|Write|NotebookEdit)(\(|$)' | tr '\n' ' ')
+    bad=$(printf '%s\n' "$toks" | grep -i -E '^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)' | tr '\n' ' ')
     if [ -z "$bad" ]; then pass "qa-engineer has no Edit or Write tool"; else fail "qa-engineer has no Edit or Write tool" "found: $bad"; fi
   fi
 done
+
+# agent-rules.md must carry the safe board-append recipe
+if grep -F -q "printf '%s\\n'" shared/agent-rules.md 2>/dev/null; then pass "agent-rules.md has the safe printf board recipe"; else fail "agent-rules.md has the safe printf board recipe"; fi
 
 # ---- 5. private-data scan --------------------------------------------------
 

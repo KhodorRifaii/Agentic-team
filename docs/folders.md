@@ -1,0 +1,12 @@
+# Folders the team uses
+
+| Path | Written by | Purpose |
+|---|---|---|
+| `.agentic-team/briefs/<id>.md` | manager | One brief per task, from `shared/brief-template.md` |
+| `.agentic-team/plans/` | project-manager | Specs, task lists, sprint plans, status reports |
+| `drafts/` | marketing-specialist | Drafts only; nothing is posted or sent |
+| `.agentic-team/board.md` | manager (subagent runs), any agent with a shell (direct chat) | Task board: id, owner, status, one-line result, date |
+| `.agentic-team/decisions.md` | manager | Dated one-line decisions with reasons |
+| `.agentic-team/lessons/<role>.md` | manager (subagent runs) | One dated line per lesson |
+
+The installer (Step 3a) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the marketing specialist on first use. The rules behind this table are in `shared/agent-rules.md`.
