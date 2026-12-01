@@ -211,6 +211,16 @@ for f in agents/*/agent.md; do
     *)
       if [ -z "$agent_toks" ]; then pass "no Agent or Task tool in $role"; else fail "no Agent or Task tool in $role" "found: $agent_toks"; fi ;;
   esac
+  # phrases that carry the rules (so a deleted rule fails the build)
+  need_phrase() { # need_phrase PHRASE FILE LABEL
+    if grep -F -q -- "$1" "$2"; then pass "phrase '$1' in $3"; else fail "phrase '$1' in $3"; fi
+  }
+  need_phrase "Board row:" "$f" "$role"
+  need_phrase "does not count" "$f" "$role"
+  case "$role" in
+    manager|qa-engineer) ;;
+    *) need_phrase "DONE, not ready" "$f" "$role" ;;
+  esac
   if [ "$role" = "qa-engineer" ]; then
     bad=$(printf '%s\n' "$toks" | grep -i -E '^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)' | tr '\n' ' ')
     if [ -z "$bad" ]; then pass "qa-engineer has no Edit or Write tool"; else fail "qa-engineer has no Edit or Write tool" "found: $bad"; fi
@@ -219,6 +229,12 @@ done
 
 # agent-rules.md must carry the safe board-append recipe
 if grep -F -q "printf '%s\\n'" shared/agent-rules.md 2>/dev/null; then pass "agent-rules.md has the safe printf board recipe"; else fail "agent-rules.md has the safe printf board recipe"; fi
+
+for ph in "Board row:" "does not count" "DONE, not ready" "Manager exception" "quoted heredoc" "lessons/<role>.md"; do
+  if grep -F -q -- "$ph" shared/agent-rules.md; then pass "phrase '$ph' in shared/agent-rules.md"; else fail "phrase '$ph' in shared/agent-rules.md"; fi
+done
+if grep -F -q 'IFS= read -r text <<'"'"'EOF'"'"'' shared/agent-rules.md && grep -F -q 'IFS= read -r lesson <<'"'"'EOF'"'"'' shared/agent-rules.md; then pass "agent-rules.md uses the quoted-heredoc form for board text and lesson text"; else fail "agent-rules.md uses the quoted-heredoc form for board text and lesson text"; fi
+if grep -E -q '(text|lesson)="' shared/agent-rules.md; then fail "agent-rules.md never assigns free text with text=\"...\""; else pass "agent-rules.md never assigns free text with text=\"...\""; fi
 
 # ---- 5. private-data scan --------------------------------------------------
 
