@@ -83,7 +83,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
     'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
     'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/project-manager-status.md',
-    'CONTRIBUTING.md', 'SECURITY.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
+    'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));

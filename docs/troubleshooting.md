@@ -1,0 +1,29 @@
+# Troubleshooting
+
+## The skills step stops with a Node version warning
+
+The skills CLI that installs third-party skills declares Node 22.20 or later. On an older Node the installer still copies every file, prints a warning, skips the skills step and exits with code 1. Upgrade Node and run the `RUN` commands the installer printed, inside your project. Or install without skills: `node install.mjs --all --no-skills --target my-project`.
+
+## `claude --agent manager` says the agent is not found
+
+- Run it from the project you installed into. The agent files live in that project's `.claude/agents/`.
+- Check that `.claude/agents/manager.md` exists there. If you installed with `--global`, the files are in your user Claude folder instead (`CLAUDE_CONFIG_DIR` if set, otherwise `~/.claude`).
+- Check `claude --version`. If the `claude` command itself is not found, see [Claude Code's install guide](https://code.claude.com/docs/en/setup).
+
+## The installer refuses to write
+
+- `these files exist and differ`: a file you changed would be overwritten. Re-run with `--force` to replace it, or keep yours. Lessons, `board.md` and `decisions.md` are never overwritten, even with `--force`.
+- `refusing to write through a symlink` or `refusing a symlinked target`: point `--target` at the real folder.
+- `not a folder`: a file sits where the installer needs a folder. Move it and run again.
+
+## `/assemble` stops with a line starting with `STOP:`
+
+The block writer found something it will not change on its own: a symlinked or non-UTF-8 `CLAUDE.md`, or markers in an odd state (start without end, two blocks). Fix the file by hand and run `/assemble` again.
+
+## Windows
+
+These notes are unverified: the Windows CI job has not passed yet (see `docs/open-items.md`).
+
+- Use the launcher `.agentic-team\bin\<role>.cmd`, or run `claude --agent <role>` from the project folder.
+- Without Git for Windows, Claude Code has no Bash tool; `ai-engineer` and `qa-engineer` can use the PowerShell tool instead.
+- For the board and lesson append in PowerShell, set `$OutputEncoding` to UTF-8 first, as `shared/agent-rules.md` shows; otherwise non-ASCII text arrives as `?`.

@@ -1,0 +1,34 @@
+# Changelog
+
+All notable changes to this project are listed here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and the project uses [semantic versioning](https://semver.org/).
+
+## [Unreleased]
+
+Planned as 0.1.0, the first release. Nothing has been tagged yet.
+
+### Added
+
+- Five agents for Claude Code: `manager`, `ai-engineer`, `qa-engineer`, `marketing-specialist` and `project-manager`, each with a skills list, and a template for new roles.
+- Shared rules: approvals (draft-only for anything external), agent rules (untrusted input, who writes which file, the QA gate), and brief, report, board, decisions and lessons templates.
+- `install.mjs`: installs chosen roles (or `--all`) into a project or the user Claude folder, with `--dry-run`, `--no-skills`, `--force`, `--yes` and `--global`. It checks every third-party skill command against one pattern before writing anything, runs skill commands without a shell, refuses to write through symlinks, never overwrites lessons, `board.md` or `decisions.md`, writes a launcher per role for sh and Windows, and ends with a summary and next steps.
+- `.agentic-team/bin/board-append.mjs`: appends one board or lesson line from stdin and never shrinks the file.
+- Setup skills: `/assemble` picks and installs a team and writes a marked block into the project's memory file through `scripts/claude-md-block.mjs`; `/new-agent` adds a role.
+- Checks: `node --test`, `scripts/validate.mjs` (agent rules, tool lists, safety text, skill rows, a private-data scan, README and workflow rules), `scripts/build-skills-md.mjs --check`, `scripts/check-readme.mjs` and `scripts/selftest.mjs`.
+- Docs: README, how it works, design decisions with quoted sources, open items, troubleshooting, and format examples for every role.
+- Community files: contributing and security guides, issue and pull request templates.
+- CI: `node --test` and the validator on Linux, macOS and Windows with Node 20 and 22.
+
+### Changed
+
+- The tooling moved from bash to Node with no dependencies, so the same installer is meant to run on Windows, macOS and Linux.
+- `ai-engineer` and `qa-engineer` also have the `PowerShell` tool, for Windows setups without Git Bash.
+
+### Fixed
+
+- The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check.
+- Scripts started through a symlinked folder (for example macOS `/tmp`) did nothing; they now compare real paths.
+
+### Known limits
+
+- Windows: the GitHub Actions job on `windows-latest` has not passed yet. See `docs/open-items.md`.
+- No recorded demo run yet.

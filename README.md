@@ -49,6 +49,8 @@ my-project/
 
 At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later.
 
+If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
+
 ## Try it
 
 Open your project and start the manager:
