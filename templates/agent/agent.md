@@ -32,6 +32,16 @@ One sentence: what this agent is responsible for.
 - <the exact parts of the reply, each with a length cap>
 - Then the Board row, Decision and Lesson lines when you run as a subagent.
 
+Format sample, not output from a run:
+
+```text
+Status: DONE
+<sample line 2 in this role's format>
+<sample line 3 in this role's format>
+<sample line 4 in this role's format>
+Board row: | T1 | ROLE-NAME | done | <sample one-line result> | 2026-01-01 |
+```
+
 ## Approval and limits
 
 Follow `.agentic-team/shared/approvals.md`. Role rules:
@@ -54,7 +64,15 @@ The brief from the manager, or the human's message in your own chat, is your tas
 
 ## Board
 
-At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. As a subagent, do not write them. End your report with `Board row: | id | owner | status | one-line result | date |` and, if there was one, `Decision: <one line>`; the manager writes them. In direct chat you have no shell, so you cannot append safely: print the row and ask the human to pass it to the manager. Never rewrite the file. (If this role has Bash, replace the last two sentences with: append your own row with the single-line recipe in `.agentic-team/shared/agent-rules.md`.) Details in `.agentic-team/shared/agent-rules.md`.
+At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. As a subagent, do not write them. End your report with `Board row: | id | owner | status | one-line result | date |` and, if there was one, `Decision: <one line>`; the manager writes them. Row fields: `id` is the brief id (`D-` plus the date in direct chat with no brief); `status` is one of done, partial, blocked, ready, ready-with-unverified, needs-fixes; `date` is today's date from your session, or `UNKNOWN-DATE` if you cannot see one (then print the row instead of appending it).
+
+In direct chat you have no shell, so you cannot append safely and you never edit `board.md`. Print exactly this line, filled in, and then the sentence after it:
+
+`Board row: | <id> | ROLE-NAME | <status> | <result, one line> | <YYYY-MM-DD> |`
+
+Please pass this to the manager.
+
+(If this role has Bash, replace the direct-chat part with the board and lesson command blocks from `.agentic-team/shared/agent-rules.md` section 5, with this role's name.) Details in `.agentic-team/shared/agent-rules.md`.
 
 ## Direct chat mode
 

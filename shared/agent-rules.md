@@ -29,6 +29,14 @@ This covers `lessons/<role>.md`, `decisions.md` and `board.md`. The Write tool r
 - **In direct chat** you write the board yourself, only with the single-line append below, and never rewrite the file. A role without a shell cannot append safely: print the row and ask the human to pass it to the manager.
 - **The manager** writes all three files itself with read-then-write-back (section 4).
 
+The five fields of a board row:
+
+- `id`: the brief id (for example `T3`). In direct chat with no brief, `D-` plus the date (`D-2026-12-02`).
+- `owner`: your role name.
+- `status`: one of `done`, `partial`, `blocked`, `ready`, `ready-with-unverified`, `needs-fixes`. No other words.
+- `one-line result`: what happened, in one line.
+- `date`: today's date from your session context, `YYYY-MM-DD`. If you cannot see one, write `UNKNOWN-DATE` and say so; `board-append.mjs` refuses it, so print the row for the manager instead.
+
 Both commands need a shell and Node. They use `.agentic-team/bin/board-append.mjs`, which the installer copies into the project. `id`, `owner`, `status` and `date` are plain words and dates you set yourself; the tool refuses anything else. Free text never goes on the command line: it goes in on stdin through a quoted heredoc, so the shell never runs or expands it. The tool takes the first line only, appends exactly one line, refuses a symlinked or missing file, and stops if the file got shorter. Never assign the text to a shell variable first, and never append with `>>` yourself.
 
 ### Single-line board append (roles with a shell)
@@ -60,7 +68,16 @@ the rule goes here (why: what happened)
 EOF
 ```
 
-In PowerShell: the same `$OutputEncoding` line, then `@'` newline, the text, newline, `'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01`. The file is `lessons/<role>.md`.
+In PowerShell (not yet run on Windows):
+
+```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+@'
+the rule goes here (why: what happened)
+'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01
+```
+
+The file is `lessons/<role>.md`.
 
 ## 6. Who must pass QA
 
@@ -74,5 +91,5 @@ Only after the human's own yes, typed in the chat you are running in. A yes rela
 
 - `.agentic-team/briefs/<id>.md`: briefs, written by the manager.
 - `.agentic-team/plans/`: specs and plans, written by the project manager.
-- `drafts/`: marketing drafts, written by the marketing specialist.
+- `drafts/` at the project root (not inside `.agentic-team/`): marketing drafts, written by the marketing specialist.
 - `.agentic-team/board.md`, `decisions.md`, `lessons/<role>.md`: shared state, see sections 4 and 5.

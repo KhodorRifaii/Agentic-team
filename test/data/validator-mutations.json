@@ -253,14 +253,16 @@
   "file": "agents/ai-engineer/agent.md",
   "old": "node .agentic-team/bin/board-append.mjs lesson ai-engineer",
   "new": "a lesson recipe",
-  "expect": "board-append.mjs lesson ai-engineer"
+  "expect": "board-append.mjs lesson ai-engineer",
+  "all": true
  },
  {
   "id": "qa-engineer loses the board command",
   "file": "agents/qa-engineer/agent.md",
   "old": "node .agentic-team/bin/board-append.mjs board",
   "new": "printf",
-  "expect": "board-append.mjs board' in qa-engineer"
+  "expect": "board-append.mjs board' in qa-engineer",
+  "all": true
  },
  {
   "id": "board-append.mjs deleted",
@@ -294,6 +296,7 @@
   "file": "shared/agent-rules.md",
   "old": "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
   "new": "",
-  "expect": "pipe encoding to UTF-8"
+  "expect": "pipe encoding to UTF-8",
+  "all": true
  }
 ]
