@@ -253,7 +253,12 @@ export async function main(argv, io) {
     const shown = show(TARGET);
     const where = shown === '.' ? 'the current folder' : shown;
     out('');
-    if (o.dry) { out(`Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}. Nothing was changed.`); return; }
+    if (o.dry) {
+      out(o.global
+        ? `Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'}: agents and skills in ${show(CLAUDE_DIR)}, team files in ${where}. Nothing was changed.`
+        : `Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}. Nothing was changed.`);
+      return;
+    }
     out(o.global
       ? `Installed ${roles.length} role${roles.length === 1 ? '' : 's'}: agents and skills in ${show(CLAUDE_DIR)}, team files in ${where}.`
       : `Installed ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}.`);

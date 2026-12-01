@@ -312,3 +312,12 @@ test('outside the current folder, paths inside the home folder are shown as ~/..
   assert.ok(r.out.includes(`Installed 1 role into ${short}.`), r.out);
   assert.ok(!r.out.includes(home), 'the home folder path is never printed');
 });
+
+test('a global dry run names both places: the user Claude folder and the team files in the target', async () => {
+  const home = tmpDir('agentic-home-');
+  const base = tmpDir();
+  const r = await run(['--all', '--global', '--dry-run', '--target', path.join(base, 'p')], { cwd: base, homedir: home });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out.split('\n').at(-1), `Dry run: would install 5 roles: agents and skills in ~${path.sep}.claude, team files in p. Nothing was changed.`);
+  assert.equal(fs.existsSync(path.join(home, '.claude')), false);
+});

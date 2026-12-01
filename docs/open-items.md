@@ -16,7 +16,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## Windows, macOS and Linux (Step P)
 
-- [x] Windows CI: run 46751488743 (dde4508) passed `node --test` and `node scripts/validate.mjs` on `windows-latest` with Node 20 and 22, and on ubuntu with Node 20 and 22. macOS passed in runs 1 and 2; its run-3 jobs were still queued when checked. Earlier red runs: 46748439985 (an onPath test bug from different drives on Windows CI) and 46750426048 (the block writer's numeric truncate open, `EINVAL`), both fixed.
+- [x] Windows CI: run 46751488743 (dde4508) passed `node --test` and `node scripts/validate.mjs` on `windows-latest` with Node 20 and 22, and on ubuntu with Node 20 and 22. macOS passed in runs 1 and 2; its run-3 jobs were still queued when checked. Earlier red runs: 46748439985 failed 6 tests on Windows (the onPath test bug from different drives on Windows CI, and 5 block-writer tests whose cause was hidden there); 46750426048 still failed the block-writer tests, now with the visible cause (the numeric truncate open, `EINVAL`). Both causes are fixed.
 - [ ] Windows by hand: nothing has been tried on a real Windows machine (the installer in PowerShell or CMD, the `.cmd` launcher, `claude --agent` on Windows).
 - [ ] The PowerShell form of the board and lesson append (single-quoted here-string piped to `board-append.mjs`) has not been run.
 - [ ] `claude --agent <role>` through the `.cmd` launcher on Windows has not been run.
