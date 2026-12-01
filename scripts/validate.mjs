@@ -305,7 +305,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const probs = checkReadme(read('README.md'), P('README.md'), helpOptions(root));
     check(!probs.length, 'README.md passes check-readme (options, roles, links, 180 lines, no hype words)', probs.slice(0, 3).join('; '));
     const rm = read('README.md');
-    check(rm.includes('written and unit-tested with simulated paths; not yet run on Windows'), 'README.md Limits states that Windows is not yet run');
+    check(rm.includes('pass in GitHub Actions on `windows-latest` with Node 20 and 22') && rm.includes('Not yet tried by hand on a real Windows machine'), 'README.md Limits states the Windows CI result and that Windows is not tried by hand');
     // Honest-limits lines that must stay (a deleted line fails the build).
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('No recorded run shows this yet'), 'README.md Try it says no recorded run exists yet');
@@ -392,7 +392,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
 
   // ---- 5. repository text files: LF line endings, private-data scan ----------
   const all = listFiles(root);
-  // The tooling is Node only, written for Windows, macOS and Linux (not yet run on Windows).
+  // The tooling is Node only, for Windows, macOS and Linux (CI runs all three).
   const shFiles = all.filter((f) => /\.(sh|bash)$/.test(f));
   check(!shFiles.length, 'no shell script files (the tooling is Node only)', shFiles.join(' '));
   const oldRefs = [];

@@ -111,7 +111,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 - No measured comparison of this team against a single agent yet.
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role with `claude --agent <role>`, the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
-- Windows: written and unit-tested with simulated paths; not yet run on Windows. A CI job on `windows-latest` is configured, but no run result is known yet.
+- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher, `claude --agent` on Windows and junction handling are unverified.
 - Written rules, not enforcement. QA has Bash and PowerShell, which can still change files, so "QA never edits" is a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
 - The manager's allow-list (`Agent(...)` with the four other roles) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.

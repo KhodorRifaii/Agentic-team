@@ -51,7 +51,7 @@ copied, the skill step is skipped with a warning, and the exit code is 1.
 Safety: the installer refuses to write through a symlink (even with --force),
 refuses a symlinked target, and refuses if a needed folder path is an existing
 file. It changes nothing then. A real-path check is meant to catch Windows
-junctions too; that has not been run on Windows yet.
+junctions too; that is tested only with a simulated junction.
 
 Exit codes: 0 ok; 1 refused, or any skill install failed, or npx is missing
 under --yes; 2 usage error. Without --yes a missing npx prints the commands

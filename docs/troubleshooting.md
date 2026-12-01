@@ -22,7 +22,7 @@ The block writer found something it will not change on its own: a symlinked or n
 
 ## Windows
 
-These notes are unverified: the Windows CI job has not passed yet (see `docs/open-items.md`).
+The unit tests and the validator pass in GitHub Actions on `windows-latest`. These notes are still unverified, because nothing has been tried by hand on a real Windows machine (see `docs/open-items.md`).
 
 - Use the launcher `.agentic-team\bin\<role>.cmd`, or run `claude --agent <role>` from the project folder.
 - Without Git for Windows, Claude Code has no Bash tool; `ai-engineer` and `qa-engineer` can use the PowerShell tool instead.

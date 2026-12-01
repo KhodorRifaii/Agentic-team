@@ -161,8 +161,12 @@ test('the README rules are part of the validator', () => {
   assert.ok(f.some((x) => x.includes('README.md passes check-readme')));
   const root2 = repoCopy();
   const rd = path.join(root2, 'README.md');
-  fs.writeFileSync(rd, fs.readFileSync(rd, 'utf8').replace('written and unit-tested with simulated paths; not yet run on Windows', 'works on Windows'));
-  assert.ok(fails(validate(root2)).some((x) => x.includes('Windows is not yet run')));
+  fs.writeFileSync(rd, fs.readFileSync(rd, 'utf8').replace('Not yet tried by hand on a real Windows machine', 'Works on Windows'));
+  assert.ok(fails(validate(root2)).some((x) => x.includes('Windows is not tried by hand')));
+  const root4 = repoCopy();
+  const rd4 = path.join(root4, 'README.md');
+  fs.writeFileSync(rd4, fs.readFileSync(rd4, 'utf8').replace('pass in GitHub Actions on `windows-latest` with Node 20 and 22', 'pass everywhere'));
+  assert.ok(fails(validate(root4)).some((x) => x.includes('Windows CI result')));
   const root3 = repoCopy();
   const ex = path.join(root3, 'examples', 'brief.md');
   fs.writeFileSync(ex, fs.readFileSync(ex, 'utf8').replace('> Format example, not real output.', '> Real output.'));

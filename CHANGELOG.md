@@ -25,10 +25,10 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Fixed
 
-- The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check (fix pushed, not yet verified on Windows).
+- The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check (verified by GitHub Actions on `windows-latest` with Node 20 and 22: unit tests and validator only).
 - Scripts started through a symlinked folder (for example macOS `/tmp`) did nothing; they now compare real paths.
 
 ### Known limits
 
-- Windows: the GitHub Actions job on `windows-latest` has not passed yet. See `docs/open-items.md`.
+- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest`; nothing has been tried by hand on a real Windows machine. See `docs/open-items.md`.
 - No recorded demo run yet.

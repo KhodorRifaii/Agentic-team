@@ -50,7 +50,7 @@ function lstatOrNull(p, env) {
 // A path is a link if lstat says so, or if its real path differs from
 // realpath(parent)/name. The second test is meant to catch Windows junctions and
 // other reparse points even if lstat does not report them as links (tested with a
-// simulated junction only; not yet run on Windows).
+// simulated junction only; not tested with a real junction yet).
 export function isLink(p, env) {
   const st = lstatOrNull(p, env);
   if (!st) return false;

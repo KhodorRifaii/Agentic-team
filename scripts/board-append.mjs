@@ -10,7 +10,7 @@
 // Only the first line of stdin is used. Board text loses apostrophes, pipes and
 // backslashes and is cut to 120 characters; lesson text is cut to 300. It refuses a
 // symlinked file or folder (a real-path check is meant to catch Windows junctions too;
-// not yet run on Windows), refuses a missing file, and checks the file did not get shorter. Self-contained on purpose: the installer copies it alone.
+// not tested with a real junction yet), refuses a missing file, and checks the file did not get shorter. Self-contained on purpose: the installer copies it alone.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
