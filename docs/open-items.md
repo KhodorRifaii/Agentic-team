@@ -21,14 +21,15 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `claude --agent <role>` through the `.cmd` launcher on Windows has not been run.
 - [ ] Whether `fs.lstat` reports a Windows junction as a symbolic link is not documented; the guard also compares real paths, which is tested only with a simulated junction.
 - [ ] Long paths (over 260 characters) on Windows are not handled specially; untested.
-- [ ] On native Windows without Git for Windows, Claude Code has no Bash tool, only the PowerShell tool. `ai-engineer` and `qa-engineer` list `Bash`, not `PowerShell`, so in that setup they have no shell. Adding `PowerShell` to their tools is a decision for the maintainer.
-- [ ] The no-clobber flag on a newly created CLAUDE.md (`O_EXCL`) has no test that races a second writer.
+- [x] On native Windows without Git for Windows, Claude Code has no Bash tool, only the PowerShell tool. Decided: `ai-engineer` and `qa-engineer` also list `PowerShell` (validator: no other role). Not run on Windows.
+- [ ] The PowerShell recipe sets `$OutputEncoding` to UTF-8 before piping text; not run on Windows.
+- [ ] No test races a second writer against the no-clobber create. `createExclusive()` itself is tested against an existing file, folder and link (EEXIST, content unchanged), and a source check makes every create-new path use it.
 - [x] Parity with the bash tooling before it was deleted: nine installer fixtures gave the same stdout, stderr, exit code and files (only the new `.cmd` launchers and `board-append.mjs` differ, and a symlinked target is now refused instead of followed); SKILLS.md bytes and every validator check label matched at the commit that added the Node validator.
 
 ## Later steps, changed by Step P
 
 - Step 5a (README): install is `git clone` then `node install.mjs --all`, with bash or zsh and PowerShell examples, and the Windows line above in Limits.
-- Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on `ubuntu-latest`, `macos-latest` and `windows-latest`, with action versions checked first.
+- Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on a matrix of `ubuntu-latest`, `macos-latest` and `windows-latest` with Node 20 and Node 22, with action versions checked first. Until it passes, Node 18 and 20 are unrun (only Node 24 was run locally).
 - Step 7: `scripts/selftest.mjs [--release]` in Node, same job list as before; identity checks only with `--release`.
 
 ## For Step 3a

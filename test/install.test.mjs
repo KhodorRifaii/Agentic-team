@@ -18,6 +18,7 @@ async function run(args, over = {}) {
     spawn: () => { throw new Error('runner must not be called'); },
     execPath: process.execPath,
     stdin: Readable.from([]),
+    nodeVersion: '22.20.0',
     src: ROOT,
     ...over,
   };
@@ -52,7 +53,7 @@ test('win5: launchers only run claude --agent <role> from the project root', () 
   assert.equal(launcherSh('qa-engineer'), '#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent qa-engineer "$@"\n');
   const cmd = launcherCmd('qa-engineer');
   assert.ok(cmd.includes('\r\n'), 'cmd launcher uses CRLF');
-  assert.equal(cmd.split('\r\n').filter((l) => /claude/.test(l)).join(), 'claude --agent qa-engineer %*');
+  assert.equal(cmd.split('\r\n').filter((l) => /claude/.test(l)).join(), 'call claude --agent qa-engineer %*');
   assert.match(cmd, /pushd "%~dp0\.\.\\\.\." \|\| exit \/b 1/);
   assert.match(cmd, /popd/);
 });
@@ -219,4 +220,48 @@ test('usage errors: no role exits 2; unknown option and bad role exit 1', async 
   assert.equal((await run(['../x'])).code, 1);
   assert.equal((await run(['con'])).code, 1);
   assert.equal((await run(['nope-role'])).code, 1);
+});
+
+test('engines: on Node older than 22.20 the files are copied, the skill step is skipped with a warning, exit 1', async () => {
+  const t = tmpDir();
+  const r = await run(['qa-engineer', '--yes', '--target', t], { nodeVersion: '20.11.1' });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /declares Node 22\.20\.0 or later and this is Node 20\.11\.1/);
+  assert.ok(fs.existsSync(path.join(t, '.claude', 'agents', 'qa-engineer.md')));
+  const ok = await run(['qa-engineer', '--no-skills', '--target', tmpDir()], { nodeVersion: '18.0.0' });
+  assert.equal(ok.code, 0, ok.err);
+});
+
+test('win6: a relative CLAUDE_CONFIG_DIR is refused under --global and nothing is written', async () => {
+  const t = tmpDir();
+  const r = await run(['manager', '--global', '--no-skills', '--target', t], { env: { CLAUDE_CONFIG_DIR: 'rel/dir' } });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /must be an absolute path/);
+  assert.deepEqual(tree(t), []);
+});
+
+test('win1: without npx-cli.js on win32 the installer stops with a clear note and never spawns', async () => {
+  const t = tmpDir();
+  const r = await run(['qa-engineer', '--yes', '--target', t], { platform: 'win32', execPath: path.join(tmpDir(), 'node.exe') });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /npx-cli\.js was not found next to node\.exe/);
+});
+
+test('win1: without npx-cli.js off Windows, npx on PATH is run directly with an args array and no shell', { skip: process.platform === 'win32' }, async () => {
+  const t = tmpDir();
+  const bin = tmpDir('agentic-bin-');
+  fs.writeFileSync(path.join(bin, 'npx'), '');
+  const calls = [];
+  const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
+  const r = await run(['qa-engineer', '--yes', '--target', t], { platform: 'linux', execPath: path.join(tmpDir(), 'node'), env: { PATH: bin }, spawn });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(calls.length > 0);
+  for (const c of calls) {
+    assert.equal(c.file, 'npx');
+    assert.equal(c.args[0], '-y');
+    assert.equal(c.opts.shell, false);
+  }
+  const none = await run(['qa-engineer', '--target', tmpDir()], { platform: 'linux', execPath: path.join(tmpDir(), 'node'), env: { PATH: tmpDir() } });
+  assert.equal(none.code, 0);
+  assert.match(none.err, /npx was not found/);
 });

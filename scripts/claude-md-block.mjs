@@ -5,17 +5,31 @@
 // - Exactly one start line, then exactly one end line after it: replace that block.
 // - Neither marker: append the block after a blank line (create the file if missing).
 // - Any other marker state: print STOP, change nothing, exit 1.
-// - A symlinked (or junction) CLAUDE.md, or one that is not a regular file: STOP.
+// - A symlinked CLAUDE.md, or one that is not a regular file: STOP. A real-path check is
+//   meant to catch a Windows junction too (tested only with a simulated junction).
 // Every line outside the block stays byte for byte. CRLF files keep CRLF.
+// A file that is not valid UTF-8 (for example UTF-16, or Latin-1 text) or holds a
+// NUL byte is refused, because rewriting it could change bytes outside the block.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isLink, realEnv } from './lib/paths.mjs';
+import { createExclusive } from './lib/fsx.mjs';
 
 export const START = 'agentic-team:start';
 export const END = 'agentic-team:end';
 
 class Stop extends Error {}
+
+// Strict UTF-8: a NUL byte or any invalid sequence stops. A UTF-8 BOM is kept as is.
+export function decodeStrict(buf, label) {
+  if (buf.includes(0)) throw new Stop(`${label} has NUL bytes (UTF-16 or binary?); it must be UTF-8 text`);
+  try {
+    return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf);
+  } catch {
+    throw new Stop(`${label} is not valid UTF-8`);
+  }
+}
 
 // Split into lines that keep their own line ending, so they can be rejoined exactly.
 function rawLines(text) {
@@ -56,20 +70,23 @@ export function writeBlock(file, blockFile, env = realEnv()) {
   try {
     const st = fs.lstatSync(file);
     if (!st.isFile()) throw new Stop(`${file} exists but is not a regular file`);
-    current = fs.readFileSync(file, 'utf8');
+    current = decodeStrict(fs.readFileSync(file), file);
   } catch (e) {
     if (e instanceof Stop) throw e;
     if (e.code !== 'ENOENT') throw e;
   }
   let block;
-  try { block = fs.readFileSync(blockFile, 'utf8'); } catch { throw new Stop(`cannot read the block file ${blockFile}`); }
+  let raw;
+  try { raw = fs.readFileSync(blockFile); } catch { throw new Stop(`cannot read the block file ${blockFile}`); }
+  block = decodeStrict(raw, `the block file ${blockFile}`);
   const p = plan(current, block);
-  const NOFOLLOW = fs.constants.O_NOFOLLOW || 0;
-  // Created files must not exist yet; existing files are rewritten in place, so the mode stays.
-  const flags = current === null
-    ? fs.constants.O_WRONLY | fs.constants.O_CREAT | fs.constants.O_EXCL | NOFOLLOW
-    : fs.constants.O_WRONLY | fs.constants.O_TRUNC | NOFOLLOW;
-  const fd = fs.openSync(file, flags, 0o644);
+  if (current === null) {
+    // A new file must not exist yet (no clobber, not even a link that appeared meanwhile).
+    createExclusive(file, { data: p.text });
+    return p.action;
+  }
+  // An existing file is rewritten in place, so its mode stays.
+  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_TRUNC | (fs.constants.O_NOFOLLOW || 0));
   try { fs.writeFileSync(fd, p.text); } finally { fs.closeSync(fd); }
   return p.action;
 }

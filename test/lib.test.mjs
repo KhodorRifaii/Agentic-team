@@ -4,7 +4,8 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { CMD_RE, commandTokens, parseSkillsTsv, splitLines } from '../scripts/lib/commands.mjs';
 import { guard, checkTarget, isLink, badWin32Name, pathKey, Refusal } from '../scripts/lib/paths.mjs';
-import { runSkillCommand, npxCliCandidates, findNpxCli } from '../scripts/lib/npx.mjs';
+import { runSkillCommand, npxCliCandidates, findNpxCli, onPath } from '../scripts/lib/npx.mjs';
+import { createExclusive } from '../scripts/lib/fsx.mjs';
 import { badCommands, goodCommands, fakeFs, tmpDir, ROOT } from './helpers.mjs';
 
 // ---- commands ---------------------------------------------------------------
@@ -141,4 +142,61 @@ test('win3: real symlinks on this system are refused (POSIX check of the same co
   assert.equal(isLink(path.join(d, 'link'), env), true);
   assert.equal(isLink(path.join(d, 'real'), env), false);
   assert.throws(() => guard(path.join(d, 'link', 'x.md'), [d], env), /symlink/);
+});
+
+test('win1: without npx-cli.js the fallback runs npx with an args array off Windows, never on win32', () => {
+  const calls = [];
+  const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
+  assert.equal(runSkillCommand('npx -y skills add a/b -y', { cwd: '/p', execPath: '/n', npxCli: null, platform: 'linux', spawn }), 0);
+  assert.deepEqual(calls[0].args, ['-y', 'skills', 'add', 'a/b', '-y']);
+  assert.equal(calls[0].file, 'npx');
+  assert.equal(calls[0].opts.shell, false);
+  assert.throws(() => runSkillCommand('npx -y skills add a/b -y', { cwd: 'C:\\p', execPath: 'C:\\n\\node.exe', npxCli: null, platform: 'win32', spawn }));
+  for (const c of badCommands()) assert.throws(() => runSkillCommand(c, { cwd: '/p', execPath: '/n', npxCli: null, platform: 'linux', spawn }));
+  assert.equal(calls.length, 1);
+});
+
+test('onPath reads PATH folders itself, with PATHEXT on win32', () => {
+  const f = fakeFs({ 'C:\\bin': { type: 'dir' }, 'C:\\bin\\npx.CMD': { type: 'file' } });
+  assert.equal(onPath('npx', { env: { PATH: 'C:\\x;C:\\bin', PATHEXT: '.EXE;.CMD' }, path: path.win32, fs: f, platform: 'win32' }), true);
+  assert.equal(onPath('npx', { env: { PATH: 'C:\\x' }, path: path.win32, fs: f, platform: 'win32' }), false);
+});
+
+test('createExclusive never overwrites an existing file, folder or link (EEXIST, content unchanged)', () => {
+  const d = tmpDir();
+  const f = path.join(d, 'f.md');
+  fs.writeFileSync(f, 'mine');
+  assert.throws(() => createExclusive(f, { data: 'new' }), { code: 'EEXIST' });
+  const src = path.join(d, 'src.md');
+  fs.writeFileSync(src, 'from src');
+  assert.throws(() => createExclusive(f, { src }), { code: 'EEXIST' });
+  assert.equal(fs.readFileSync(f, 'utf8'), 'mine');
+  if (process.platform !== 'win32') {
+    const away = path.join(d, 'away.md');
+    fs.writeFileSync(away, 'away');
+    fs.symlinkSync(away, path.join(d, 'link.md'));
+    assert.throws(() => createExclusive(path.join(d, 'link.md'), { data: 'x' }), { code: 'EEXIST' });
+    assert.equal(fs.readFileSync(away, 'utf8'), 'away');
+  }
+  createExclusive(path.join(d, 'new.md'), { data: 'ok' });
+  assert.equal(fs.readFileSync(path.join(d, 'new.md'), 'utf8'), 'ok');
+});
+
+test('win2: superscript device names, CONIN$, CONOUT$ and forbidden characters are refused', () => {
+  for (const n of ['COM\u00b9', 'lpt\u00b3.txt', 'CONIN$', 'conout$.log', 'a:b', 'a?', 'a*b', 'a<b', 'a>b', 'a|b', 'a"b']) assert.ok(badWin32Name(n), n);
+  assert.throws(() => checkTarget('C:\\work\\a?b\\proj', W({})), Refusal);
+  assert.doesNotThrow(() => checkTarget('C:\\work\\proj', W({})));
+});
+
+test('every create-new path goes through createExclusive (source check: the race itself cannot be forced in a test)', () => {
+  const inst = fs.readFileSync(path.join(ROOT, 'install.mjs'), 'utf8');
+  const body = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
+  const seed = body(inst, 'const seedFile', 'const makeDir');
+  assert.ok(seed.includes('createExclusive(dst, { data:') && !seed.includes('writeFileSync('), 'seedFile');
+  const put = body(inst, 'const putFile', 'const seedFile');
+  assert.ok(put.includes('createExclusive(dst, { src })'), 'putFile new-file copy');
+  assert.equal((put.match(/copyFileSync\(/g) || []).length, 1, 'putFile copies without the helper only for --force overwrite');
+  const blk = fs.readFileSync(path.join(ROOT, 'scripts', 'claude-md-block.mjs'), 'utf8');
+  const create = body(blk, 'if (current === null) {\n    // A new file', 'return p.action;');
+  assert.ok(create.includes('createExclusive(file, { data: p.text })'), 'block writer create');
 });

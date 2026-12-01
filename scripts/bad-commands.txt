@@ -26,3 +26,9 @@ npx -y skills add .owner/repo
 npx -y skills add owner/.repo
 npx -y skills add a/b --skill .x
 npx -y skills add a/b 
+npx -y skills add a;id/b
+npx -y skills add a/b;id
+npx -y skills add a/b$x
+npx -y skills add a&b/c
+npx -y skills add a/b@-x
+npx -y skills add a/b@..

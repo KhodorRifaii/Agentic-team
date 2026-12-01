@@ -29,6 +29,7 @@
         "Edit",
         "Write",
         "Bash",
+        "PowerShell",
         "WebFetch",
         "Skill"
       ],
@@ -45,6 +46,7 @@
         "Grep",
         "Glob",
         "Bash",
+        "PowerShell",
         "Skill"
       ],
       "skills_file": "agents/qa-engineer/skills.tsv",

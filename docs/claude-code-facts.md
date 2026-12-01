@@ -105,11 +105,17 @@ Source: https://code.claude.com/docs/en/setup
 
 Source: https://code.claude.com/docs/en/tools-reference: "When the tool is enabled, Claude treats PowerShell as the primary shell. The Bash tool remains available for POSIX scripts when Git Bash is installed."
 
+Source: https://code.claude.com/docs/en/tools-reference: "The tool names are the exact strings you use in [...] subagent tool lists", and the tools table has the row "`PowerShell` | Executes PowerShell commands natively." Decision (the maintainer's): `ai-engineer` and `qa-engineer`, the two roles with `Bash`, also get `PowerShell`; no other role gets it, and the validator enforces that.
+
+Source: https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.core/about/about_preference_variables?view=powershell-5.1: `$OutputEncoding` "Determines the character encoding method that PowerShell uses when piping data into native applications", and its default in Windows PowerShell 5.1 is an "`ASCIIEncoding` object". So the PowerShell recipe sets `$OutputEncoding = [System.Text.UTF8Encoding]::new($false)` first; otherwise non-ASCII text (Arabic, accents) would reach `board-append.mjs` as `?`.
+
 Decision: the shell might be POSIX or PowerShell, so the board and lesson recipes no longer use shell built-ins. They call `.agentic-team/bin/board-append.mjs`, with the text on stdin (a quoted heredoc in POSIX shells, a single-quoted here-string in PowerShell). The PowerShell form has not been run: UNVERIFIED.
 
 ### 8.6 Node version
 
-`npm view skills engines` (2026-12-01) prints `{ node: '>=22.20.0' }` for skills 1.9.1. The docs say the npm package of Claude Code "requires Node.js 22 or later" (https://code.claude.com/docs/en/setup); the native installer does not need Node. `package.json` therefore sets `"engines": { "node": ">=22.20.0" }`, the higher of the two.
+`npm view skills engines` (2026-12-01) prints `{ node: '>=22.20.0' }` for skills 1.9.1. The docs say the npm package of Claude Code "requires Node.js 22 or later" (https://code.claude.com/docs/en/setup); the native installer does not need Node.
+
+Decision (the maintainer's): `package.json` sets `"engines": { "node": ">=20" }` for this repo's own code, which uses only long-standing Node APIs. Node 18 and 20 were not run locally (only Node 24); the Step 6 CI matrix runs Node 20 and 22. Before it runs any skill command, `install.mjs` checks the running Node against the skills CLI's `>=22.20.0`: on an older Node the files are still copied, the skill step is skipped with a warning, and the exit code is 1.
 
 ### 8.7 Long paths
 

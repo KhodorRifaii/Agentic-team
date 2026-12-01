@@ -115,3 +115,33 @@ test('block: no leftover temporary files', () => {
   run(s.proj, s.blk);
   assert.deepEqual(fs.readdirSync(s.proj), ['CLAUDE.md']);
 });
+
+test('block: a file with invalid UTF-8 (Latin-1 caf\\xe9 outside the block) is refused and stays byte-identical', () => {
+  const s = setup(null);
+  const bytes = Buffer.concat([Buffer.from('caf'), Buffer.from([0xe9]), Buffer.from('\n<!-- agentic-team:start -->\nOLD\n<!-- agentic-team:end -->\n')]);
+  fs.writeFileSync(s.file, bytes);
+  const r = run(s.proj, s.blk);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not valid UTF-8/);
+  assert.ok(fs.readFileSync(s.file).equals(bytes));
+});
+
+test('block: a UTF-16 file (NUL bytes) is refused and stays byte-identical', () => {
+  const s = setup(null);
+  const bytes = Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from('rules\n', 'utf16le')]);
+  fs.writeFileSync(s.file, bytes);
+  const r = run(s.proj, s.blk);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /NUL bytes/);
+  assert.ok(fs.readFileSync(s.file).equals(bytes));
+});
+
+test('block: a UTF-8 BOM and non-ASCII text outside the block are kept byte for byte', () => {
+  const head = Buffer.from('\ufeffcaf\u00e9 \u0645\u0631\u062d\u0628\u0627\n', 'utf8');
+  const s = setup(null);
+  fs.writeFileSync(s.file, Buffer.concat([head, Buffer.from('<!-- agentic-team:start -->\nOLD\n<!-- agentic-team:end -->\n')]));
+  assert.equal(run(s.proj, s.blk).status, 0);
+  const out = fs.readFileSync(s.file);
+  assert.ok(out.subarray(0, head.length).equals(head));
+  assert.ok(out.toString('utf8').endsWith(BLOCK));
+});

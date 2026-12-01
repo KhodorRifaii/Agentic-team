@@ -19,12 +19,14 @@ export function samePath(a, b, env) {
   return pathKey(a, env) === pathKey(b, env);
 }
 
-const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+const RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[1-9\u00b9\u00b2\u00b3]|lpt[1-9\u00b9\u00b2\u00b3])(\..*)?$/i;
+const BAD_CHARS = /[<>:"|?*\u0000-\u001f]/;
 
 // Windows refuses these names, and names ending in a dot or a space.
 export function badWin32Name(name) {
   if (name === '' || name === '.' || name === '..') return null;
   if (RESERVED.test(name)) return 'reserved name on Windows';
+  if (BAD_CHARS.test(name)) return 'character not allowed on Windows (< > : " | ? * or a control character)';
   if (/[. ]$/.test(name)) return 'name ends with a dot or a space';
   return null;
 }
@@ -46,8 +48,9 @@ function lstatOrNull(p, env) {
 }
 
 // A path is a link if lstat says so, or if its real path differs from
-// realpath(parent)/name. The second test catches Windows junctions and other
-// reparse points even if lstat does not report them as links.
+// realpath(parent)/name. The second test is meant to catch Windows junctions and
+// other reparse points even if lstat does not report them as links (tested with a
+// simulated junction only; not yet run on Windows).
 export function isLink(p, env) {
   const st = lstatOrNull(p, env);
   if (!st) return false;

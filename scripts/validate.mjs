@@ -76,7 +76,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
     'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
-    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs',
+    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -237,6 +237,11 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       needPhrase(`node .agentic-team/bin/board-append.mjs board`);
       needPhrase(`node .agentic-team/bin/board-append.mjs lesson ${role}`);
     }
+    // PowerShell (the Windows shell tool) only for the two roles that already have Bash.
+    const PS_ROLES = ['ai-engineer', 'qa-engineer'];
+    const hasPs = toks.some((t) => /^PowerShell(\(|$)/i.test(t));
+    if (PS_ROLES.includes(role)) check(hasPs && toks.includes('Bash'), `PowerShell next to Bash in ${role}`);
+    else check(!hasPs, `no PowerShell tool in ${role}`);
     if (role === 'qa-engineer') {
       const bad = toks.filter((t) => /^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)/i.test(t));
       check(!bad.length, 'qa-engineer has no Edit or Write tool', `found: ${bad.join(' ')}`);
@@ -253,6 +258,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   }
   check((rules.match(/board-append\.mjs (board|lesson) [^\n]*<<'EOF'/g) || []).length >= 2, 'agent-rules.md sends board and lesson text through a quoted heredoc');
   check(/^@'$/m.test(rules) && rules.includes("'@ | node .agentic-team/bin/board-append.mjs board"), 'agent-rules.md shows the single-quoted PowerShell here-string');
+  check(rules.includes('$OutputEncoding = [System.Text.UTF8Encoding]::new($false)'), 'agent-rules.md sets the PowerShell pipe encoding to UTF-8');
   check(!/(text|lesson)="/.test(rules), 'agent-rules.md never assigns free text with text="..."');
 
   // ---- 4c. skills.tsv: header, 5 columns, allowed install command pattern ----
@@ -286,7 +292,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
 
   // ---- 5. repository text files: LF line endings, private-data scan ----------
   const all = listFiles(root);
-  // The tooling is Node only, so it runs on Windows, macOS and Linux.
+  // The tooling is Node only, written for Windows, macOS and Linux (not yet run on Windows).
   const shFiles = all.filter((f) => /\.(sh|bash)$/.test(f));
   check(!shFiles.length, 'no shell script files (the tooling is Node only)', shFiles.join(' '));
   const oldRefs = [];

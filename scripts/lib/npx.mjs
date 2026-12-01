@@ -27,12 +27,29 @@ export function findNpxCli({ execPath, path, fs }) {
   return null;
 }
 
-// runSkillCommand(cmd, { cwd, execPath, npxCli, spawn }) -> exit status (number).
+// Is a program on PATH? Reads the folders itself (no `which`, no shell).
+export function onPath(name, { env, path, fs, platform }) {
+  const exts = platform === 'win32' ? (env.PATHEXT || '.EXE;.CMD;.BAT').split(';') : [''];
+  for (const dir of (env.PATH || '').split(path.delimiter).filter(Boolean)) {
+    for (const ext of exts) {
+      try { if (fs.statSync(path.join(dir, name + ext)).isFile()) return true; } catch { /* next */ }
+    }
+  }
+  return false;
+}
+
+// runSkillCommand(cmd, { cwd, execPath, npxCli, platform, spawn }) -> exit status (number).
 // The command is checked again here, token by token, before the runner is called.
-export function runSkillCommand(cmd, { cwd, execPath, npxCli, spawn = spawnSync }) {
+// With npx-cli.js: run Node with it. Without it, only off Windows: run `npx` itself,
+// still with an argument array and no shell (on Windows npx is a .cmd file, which
+// Node refuses to spawn without a shell, so there the installer stops instead).
+export function runSkillCommand(cmd, { cwd, execPath, npxCli, platform = process.platform, spawn = spawnSync }) {
   const tokens = commandTokens(cmd); // throws on anything unsafe
-  const args = [npxCli, ...tokens.slice(1)];
-  const r = spawn(execPath, args, { cwd, stdio: ['ignore', 'inherit', 'inherit'], shell: false, windowsHide: true });
+  const opts = { cwd, stdio: ['ignore', 'inherit', 'inherit'], shell: false, windowsHide: true };
+  let r;
+  if (npxCli) r = spawn(execPath, [npxCli, ...tokens.slice(1)], opts);
+  else if (platform !== 'win32') r = spawn('npx', tokens.slice(1), opts);
+  else throw new Error('npx-cli.js was not found next to node.exe; run the RUN commands yourself');
   if (r.error) return 1;
   return typeof r.status === 'number' ? r.status : 1;
 }

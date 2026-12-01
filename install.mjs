@@ -8,7 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
 import { guard, checkTarget, badWin32Name, Refusal } from './scripts/lib/paths.mjs';
-import { findNpxCli, runSkillCommand } from './scripts/lib/npx.mjs';
+import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
+import { createExclusive } from './scripts/lib/fsx.mjs';
 
 const USAGE = `Usage: node install.mjs <role> [options]
        node install.mjs --all [options]
@@ -19,8 +20,9 @@ Options:
   --all           install every role, plus the /assemble and /new-agent skills
   --target DIR    project to install into (default: .)
   --global        put agent files and skills in your user Claude folder
-                  (CLAUDE_CONFIG_DIR if set, otherwise ~/.claude) instead of
-                  DIR/.claude (team state in DIR/.agentic-team is still created)
+                  (CLAUDE_CONFIG_DIR if set to an absolute path, otherwise
+                  ~/.claude) instead of DIR/.claude (team state in
+                  DIR/.agentic-team is still created)
   --dry-run       print what would happen, change nothing
   --no-skills     copy files only; do not list or install third-party skills
   --force         overwrite agent, shared and skill files that differ
@@ -40,11 +42,14 @@ Installed layout (in the target project):
   drafts/                                  (only when marketing-specialist is installed)
 
 Skill commands run inside the target directory, without a shell. A row with -g
-installs globally for your user, and the installer says so before it runs.
+installs globally for your user, and the installer says so before it runs. The
+skills CLI declares Node 22.20 or later; on an older Node the files are still
+copied, the skill step is skipped with a warning, and the exit code is 1.
 
-Safety: the installer refuses to write through a symlink or junction (even with
---force), refuses a symlinked target, and refuses if a needed folder path is an
-existing file. It changes nothing then.
+Safety: the installer refuses to write through a symlink (even with --force),
+refuses a symlinked target, and refuses if a needed folder path is an existing
+file. It changes nothing then. A real-path check is meant to catch Windows
+junctions too; that has not been run on Windows yet.
 
 Exit codes: 0 ok; 1 refused, or any skill install failed, or npx is missing
 under --yes; 2 usage error. Without --yes a missing npx prints the commands
@@ -59,7 +64,7 @@ export function launcherSh(role) {
   return `#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent ${role} "$@"\n`;
 }
 export function launcherCmd(role) {
-  return ['@echo off', 'pushd "%~dp0..\\.." || exit /b 1', `claude --agent ${role} %*`, 'set "rc=%ERRORLEVEL%"', 'popd', 'exit /b %rc%', ''].join('\r\n');
+  return ['@echo off', 'pushd "%~dp0..\\.." || exit /b 1', `call claude --agent ${role} %*`, 'set "rc=%ERRORLEVEL%"', 'popd', 'exit /b %rc%', ''].join('\r\n');
 }
 
 class Exit extends Error {
@@ -106,7 +111,10 @@ export async function main(argv, io) {
     die(`cannot create ${TARGET}`);
   }
   if (fs.existsSync(TARGET) && fs.statSync(TARGET).isDirectory()) TARGET = fs.realpathSync(TARGET);
-  const configDir = env.CLAUDE_CONFIG_DIR && path.isAbsolute(env.CLAUDE_CONFIG_DIR) ? path.resolve(env.CLAUDE_CONFIG_DIR) : null;
+  if (o.global && env.CLAUDE_CONFIG_DIR && !path.isAbsolute(env.CLAUDE_CONFIG_DIR)) {
+    die(`CLAUDE_CONFIG_DIR must be an absolute path, got '${env.CLAUDE_CONFIG_DIR}' (nothing was changed)`);
+  }
+  const configDir = env.CLAUDE_CONFIG_DIR ? path.resolve(env.CLAUDE_CONFIG_DIR) : null;
   const CLAUDE_DIR = o.global ? (configDir || path.join(homedir, '.claude')) : path.join(TARGET, '.claude');
   const TEAM_DIR = path.join(TARGET, '.agentic-team');
   const stops = o.global ? [TARGET, path.dirname(CLAUDE_DIR)] : [TARGET];
@@ -156,7 +164,7 @@ export async function main(argv, io) {
     }
     if (mode === 'apply') {
       if (o.dry) out(`would copy ${dst}`);
-      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); out(`copied     ${dst}`); }
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); out(`copied     ${dst}`); }
     }
   };
   const seedFile = (src, dst, role) => {
@@ -167,7 +175,7 @@ export async function main(argv, io) {
     if (o.dry) { out(`would create ${dst}`); return; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const text = fs.readFileSync(src, 'utf8');
-    fs.writeFileSync(dst, role ? text.split('ROLE-NAME').join(role) : text, { flag: 'wx' });
+    createExclusive(dst, { data: role ? text.split('ROLE-NAME').join(role) : text });
     out(`created    ${dst}`);
   };
   const makeDir = (dir) => {
@@ -235,9 +243,15 @@ export async function main(argv, io) {
   for (const c of cmds) out(`RUN ${c}`);
   if (o.dry) { out('dry run: nothing was changed or installed'); return 0; }
 
+  if (olderThan(io.nodeVersion, SKILLS_NODE)) {
+    err(`warning: the skills CLI declares Node ${SKILLS_NODE.join('.')} or later and this is Node ${io.nodeVersion}. The files were copied; no skill was installed. Upgrade Node, then run the RUN commands above yourself (inside ${TARGET}).`);
+    return 1;
+  }
   const npxCli = findNpxCli({ execPath, path, fs });
-  if (!npxCli) {
-    err(`NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
+  if (!npxCli && (platform === 'win32' || !onPath('npx', { env, path, fs, platform }))) {
+    err(platform === 'win32'
+      ? `NOTE: npm's npx-cli.js was not found next to node.exe, so no skill was installed. Run the RUN commands above yourself in a terminal (inside ${TARGET}).`
+      : `NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
     return o.yes ? 1 : 0;
   }
   if (!o.yes) {
@@ -250,11 +264,19 @@ export async function main(argv, io) {
     if (/ -g( -y)?$/.test(c)) out(`NOTE: this command installs globally for your user, not into ${TARGET}: ${c}`);
     out(`+ (cd ${TARGET}) ${c}`);
     let status;
-    try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
+    try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, platform, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
     if (status !== 0) { err(`warning: command failed: ${c}`); failed++; }
   }
   if (failed) { err(`error: ${failed} skill install command(s) failed`); return 1; }
   return 0;
+}
+
+// The skills CLI's declared engine (npm view skills engines, 2026-12-01: node >=22.20.0).
+const SKILLS_NODE = [22, 20, 0];
+export function olderThan(version, min) {
+  const v = String(version).replace(/^v/, '').split('.').map((x) => parseInt(x, 10) || 0);
+  for (let i = 0; i < 3; i++) { if ((v[i] || 0) !== min[i]) return (v[i] || 0) < min[i]; }
+  return false;
 }
 
 function readLine(stdin) {
@@ -276,11 +298,14 @@ export function realIo() {
     spawn: undefined,
     execPath: process.execPath,
     stdin: process.stdin,
+    nodeVersion: process.versions.node,
     src: path.dirname(fileURLToPath(import.meta.url)),
   };
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  // Output piped to a program that stops reading early (head) is not an error.
+  process.stdout.on('error', (e) => { if (e.code === 'EPIPE') process.exit(process.exitCode || 0); throw e; });
   main(process.argv.slice(2), realIo()).then(
     (code) => { process.exitCode = code; },
     (e) => { if (e instanceof Exit) process.exitCode = e.code; else { process.stderr.write(`error: ${e.message}\n`); process.exitCode = 1; } },

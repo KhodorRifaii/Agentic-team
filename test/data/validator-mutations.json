@@ -267,5 +267,33 @@
   "file": "scripts/board-append.mjs",
   "delete": true,
   "expect": "required files exist"
+ },
+ {
+  "id": "PowerShell added to manager",
+  "file": "agents/manager/agent.md",
+  "old": "Write, Skill",
+  "new": "Write, PowerShell, Skill",
+  "expect": "no PowerShell tool in manager"
+ },
+ {
+  "id": "PowerShell added to project-manager",
+  "file": "agents/project-manager/agent.md",
+  "old": "tools: Read,",
+  "new": "tools: PowerShell, Read,",
+  "expect": "no PowerShell tool in project-manager"
+ },
+ {
+  "id": "PowerShell removed from qa-engineer",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "Bash, PowerShell, Skill",
+  "new": "Bash, Skill",
+  "expect": "PowerShell next to Bash in qa-engineer"
+ },
+ {
+  "id": "PowerShell encoding line removed",
+  "file": "shared/agent-rules.md",
+  "old": "$OutputEncoding = [System.Text.UTF8Encoding]::new($false)",
+  "new": "",
+  "expect": "pipe encoding to UTF-8"
  }
 ]

@@ -41,9 +41,10 @@ the one-line result goes here
 EOF
 ```
 
-In PowerShell, use a single-quoted here-string (the closing `'@` must start its line):
+In PowerShell, first set the pipe encoding to UTF-8 (Windows PowerShell 5.1 would otherwise turn non-ASCII text such as Arabic into `?`), then use a single-quoted here-string (the closing `'@` must start its line). Not yet run on Windows:
 
 ```powershell
+$OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 @'
 the one-line result goes here
 '@ | node .agentic-team/bin/board-append.mjs board T7 qa-engineer done 2026-12-01
@@ -59,7 +60,7 @@ the rule goes here (why: what happened)
 EOF
 ```
 
-In PowerShell: `@'` newline, the text, newline, `'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01`. The file is `lessons/<role>.md`.
+In PowerShell: the same `$OutputEncoding` line, then `@'` newline, the text, newline, `'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01`. The file is `lessons/<role>.md`.
 
 ## 6. Who must pass QA
 

@@ -1,7 +1,7 @@
 ---
 name: ai-engineer
 description: Builds working code and AI features (LLM apps, RAG, agents) and writes and tests prompts, with a short how-to-run. Use when the brief asks for code, an AI feature, or a prompt that must be tested.
-tools: Read, Grep, Glob, Edit, Write, Bash, WebFetch, Skill
+tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, Skill
 model: inherit
 ---
 
@@ -46,7 +46,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 - Never read, print or commit secrets such as `.env` files or keys.
 - No destructive commands (`rm -rf`, `git reset --hard`, force push, dropping data) without a human yes.
 - Never put project data, file contents or secrets in URLs or search queries. Fetch only URLs given in the brief or found by a search made for the task.
-- Honest note: Bash and Edit can change anything you can reach, so these limits are written rules, not enforced by the tool list.
+- Honest note: your tools are Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch and Skill. Bash, PowerShell, Edit and Write can change anything you can reach, so these limits are written rules, not enforced by the tool list.
 
 ## Skills
 
