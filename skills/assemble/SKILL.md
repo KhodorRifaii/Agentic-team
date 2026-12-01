@@ -34,10 +34,10 @@ Ask one short question at a time, at most 6, and skip any the human already answ
 Run the dry run and show its output unchanged. It lists every file it would write and every third-party skill command it would run, and it changes nothing:
 
 ```
-<clone>/install.sh <role ...> --dry-run --target <project>
+"<clone>/install.sh" <role ...> --dry-run --target "<project>"
 ```
 
-Use `--all` instead of role names when the human wants the whole roster. Run `install.sh` directly, by path, as shown.
+Use `--all` instead of role names when the human wants the whole roster. Run `install.sh` directly, by path, as shown. Keep the quotes: the paths may contain spaces.
 
 ## Install
 
@@ -48,21 +48,44 @@ Only after the human says yes to this plan:
 
 ## Write the team block into CLAUDE.md
 
-In the project's `CLAUDE.md`, keep one marked block. Replacing it must be safe to repeat:
+In the project's `CLAUDE.md`, keep one marked block. Replacing it must be safe to repeat. Stop and ask the human, changing nothing, when:
 
-- If `CLAUDE.md` has a line with `agentic-team:start`, replace everything from that line through the line with `agentic-team:end` with the new block.
-- Otherwise append the block after a blank line. Create the file if it is missing.
+- `CLAUDE.md` is a symlink (`[ -L CLAUDE.md ]`), or exists but is not a regular file. Never write through a link: its target may be outside the project.
+- The markers are malformed: a start line without an end line, an end line without a start line, the end before the start, or more than one block. Never guess which lines to drop.
+
+Otherwise:
+
+- If `CLAUDE.md` has exactly one `agentic-team:start` line and, after it, exactly one `agentic-team:end` line, replace that block, both lines included, with the new block.
+- If it has neither marker, append the block after a blank line. Create the file if it is missing.
 - Keep every other line of the file unchanged.
 
-When Bash is allowed you can do the replacement with this snippet (write the block to `$blk` first); otherwise use Read and Write:
+When Bash is allowed you can use this snippet (write the block to a file first and set `blk` to its path); otherwise do the same checks with Read and Write:
 
 ```sh
-if grep -q 'agentic-team:start' CLAUDE.md 2>/dev/null; then
-  awk -v blk="$blk" '/agentic-team:start/{while((getline l < blk)>0) print l; skip=1} !skip{print} /agentic-team:end/{skip=0}' CLAUDE.md > CLAUDE.md.new && mv CLAUDE.md.new CLAUDE.md
+f=CLAUDE.md
+if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then
+  echo "STOP: $f is a symlink or not a regular file; ask the human" >&2; false
+elif [ -z "${blk:-}" ] || [ ! -s "$blk" ] || [ "$(grep -c 'agentic-team:start' "$blk")" != 1 ] || [ "$(grep -c 'agentic-team:end' "$blk")" != 1 ]; then
+  echo "STOP: the block file is missing, empty or lacks its two markers" >&2; false
 else
-  { [ -s CLAUDE.md ] && echo; cat "$blk"; } >> CLAUDE.md
+  s=$(grep -c 'agentic-team:start' "$f" 2>/dev/null); e=$(grep -c 'agentic-team:end' "$f" 2>/dev/null)
+  sl=$(grep -n 'agentic-team:start' "$f" 2>/dev/null | cut -d: -f1); el=$(grep -n 'agentic-team:end' "$f" 2>/dev/null | cut -d: -f1)
+  if [ "${s:-0}" = 1 ] && [ "${e:-0}" = 1 ] && [ "$sl" -lt "$el" ]; then
+    tmp=$(mktemp "$f.XXXXXX") &&
+    BLK="$blk" awk 'BEGIN { b = ENVIRON["BLK"] }
+      /agentic-team:start/ { while ((getline l < b) > 0) print l; close(b); skip = 1; next }
+      skip && /agentic-team:end/ { skip = 0; next }
+      !skip { print }' "$f" > "$tmp" && mv "$tmp" "$f"
+  elif [ "${s:-0}" = 0 ] && [ "${e:-0}" = 0 ]; then
+    if [ -s "$f" ]; then echo >> "$f"; fi
+    cat "$blk" >> "$f"
+  else
+    echo "STOP: $f has $s start and $e end markers (or end before start); ask the human" >&2; false
+  fi
 fi
 ```
+
+If it prints a line starting with `STOP:` (and exits non-zero), show it to the human and wait. Do not work around it.
 
 The block (fill in the installed roles):
 

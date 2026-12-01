@@ -100,7 +100,7 @@ else
 fi
 
 roster_err=$(python3 -I - <<'PY'
-import json, os, sys
+import json, os, re, sys
 r = json.load(open("roster.json"))
 errs = []
 agents = r.get("agents")
@@ -118,6 +118,8 @@ for a in agents:
             errs.append("%s: missing key %s" % (n, k))
         elif not isinstance(a[k], t):
             errs.append("%s: key %s must be %s" % (n, k, t.__name__))
+    if not re.match(r"^[a-z][a-z0-9-]{1,30}$", n if isinstance(n, str) else "") or "\n" in str(n):
+        errs.append("%s: name must match ^[a-z][a-z0-9-]{1,30}$" % n)
     if a.get("external_actions") != "draft-only":
         errs.append("%s: external_actions must be draft-only" % n)
     sf = a.get("skills_file")
@@ -161,6 +163,37 @@ for f in skills/*/SKILL.md; do
   case "$(fm_get "$f" description)" in "Use when"*) pass "description starts with Use when: $f" ;; *) fail "description starts with Use when: $f" ;; esac
 done
 
+# ---- 3c. setup skills: safety content (a deleted safeguard fails the build) ---
+
+# need_text FILE LABEL FIXED-STRING [i]  (i = ignore case)
+need_text() {
+  ci=""; [ "${4:-}" = i ] && ci="-i"
+  if grep -F -q ${ci:+"$ci"} -- "$3" "$1" 2>/dev/null; then pass "$2"; else fail "$2" "missing in $1: $3"; fi
+}
+A=skills/assemble/SKILL.md
+need_text "$A" "assemble shows a --dry-run plan" "--dry-run"
+# the gate line of the Install step itself, case-sensitive (the intro sentence does not count)
+gate=$(awk '/^## Install$/ { on = 1; next } /^## / { on = 0 } on' "$A" | grep -c -x -F 'Only after the human says yes to this plan:')
+if [ "$gate" = 1 ]; then pass "assemble installs only after the human says yes (Install step gate)"; else fail "assemble installs only after the human says yes (Install step gate)" "the Install section must contain the line: Only after the human says yes to this plan:"; fi
+need_text "$A" "assemble needs a separate yes for third-party skills" "install only after a separate yes" i
+need_text "$A" "assemble has the start marker" "<!-- agentic-team:start -->"
+need_text "$A" "assemble has the end marker" "<!-- agentic-team:end -->"
+# shellcheck disable=SC2016 # literal text to find, not an expansion
+need_text "$A" "assemble refuses a symlinked CLAUDE.md" '[ -L "$f" ]'
+need_text "$A" "assemble stops on malformed markers" "STOP:"
+need_text "$A" "assemble passes the block path through ENVIRON" 'ENVIRON["BLK"]'
+N2=skills/new-agent/SKILL.md
+need_text "$N2" "new-agent states the role-name rule" '^[a-z][a-z0-9-]{1,30}$'
+need_text "$N2" "new-agent never commits" "never commit" i
+# The setup skills only search for skills; any "skills add" command in them fails.
+for f in "$A" "$N2"; do
+  if grep -E -i -q 'skills[[:space:]]+add' "$f" 2>/dev/null; then
+    fail "no skills add command in $f" "$(grep -E -i -n 'skills[[:space:]]+add' "$f" | head -2 | tr '\n' ' ')"
+  else
+    pass "no skills add command in $f"
+  fi
+done
+
 # ---- 4. tools line: Agent(a, b, c) is ONE token ----------------------------
 
 roster_tools=$(python3 -I - <<'PY'
@@ -182,6 +215,15 @@ for f in agents/*/agent.md; do
 done
 
 # ---- 4b. agent file rules (Step 2) -----------------------------------------
+
+# Placeholders taken from the template itself, so a new template placeholder is covered too.
+# Kept (used in finished agents on purpose): <role> <id> <rule> <what happened> <one line>.
+PH_FILE=$(mktemp "${TMPDIR:-/tmp}/agentic-ph.XXXXXX")
+trap 'rm -f "$PH_FILE"' EXIT
+grep -o -E '<[a-z][^<>]*>' templates/agent/agent.md 2>/dev/null | sort -u |
+  grep -v -x -F -e '<role>' -e '<id>' -e '<rule>' -e '<what happened>' -e '<one line>' > "$PH_FILE" || true
+PLACEHOLDERS=$(cat "$PH_FILE")
+if [ -n "$PLACEHOLDERS" ]; then pass "template placeholders read ($(wc -l < "$PH_FILE" | tr -d ' '))"; else fail "template placeholders read" "none found in templates/agent/agent.md"; fi
 
 SECTIONS="Job|Use when / Do not use when|Inputs it needs|Process|Output format|Approval and limits|Skills|Lessons|Untrusted input|Board|Direct chat mode"
 MANAGER_ALLOW="ai-engineer qa-engineer marketing-specialist project-manager"
@@ -220,6 +262,13 @@ for f in agents/*/agent.md; do
     *)
       if [ -z "$agent_toks" ]; then pass "no Agent or Task tool in $role"; else fail "no Agent or Task tool in $role" "found: $agent_toks"; fi ;;
   esac
+  # unfilled template placeholders: ROLE-NAME, the template's first sentence, or any
+  # <placeholder> from templates/agent/agent.md except the few that finished agents keep
+  left=$(grep -n -F -e 'ROLE-NAME' -e 'One sentence saying what this agent does' "$f" | head -2)
+  if [ -z "$left" ] && [ -n "$PLACEHOLDERS" ]; then
+    left=$(grep -n -F -f "$PH_FILE" "$f" | head -2)
+  fi
+  if [ -z "$left" ]; then pass "no unfilled template placeholders: $role"; else fail "no unfilled template placeholders: $role" "$(printf '%s\n' "$left" | tr '\n' ' ')"; fi
   # phrases that carry the rules (so a deleted rule fails the build)
   need_phrase() { # need_phrase PHRASE FILE LABEL
     if grep -F -q -- "$1" "$2"; then pass "phrase '$1' in $3"; else fail "phrase '$1' in $3"; fi

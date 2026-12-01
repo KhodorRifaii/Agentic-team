@@ -22,7 +22,12 @@ One short question at a time, at most 6, skipping what the human already said:
 5. Does it take any external action (post, send, publish, spend, deploy, contact)? If yes, it stays draft-only: it writes drafts and the human acts.
 6. Who reviews its work? Default: `qa-engineer`.
 
-Pick a role name in lowercase with hyphens, for example `data-analyst`. It must not match a folder in `agents/` or a name in `roster.json`.
+Pick a role name in lowercase with hyphens, for example `data-analyst`. Before writing any file, check it against this rule and refuse anything else (ask for another name):
+
+- It matches `^[a-z][a-z0-9-]{1,30}$`: a lowercase letter first, then 1 to 30 lowercase letters, digits or hyphens. No spaces, dots, slashes, `..` or capitals.
+- It does not match a folder in `agents/` or a name in `roster.json`.
+
+With Bash you can check the pattern with `printf '%s\n' "$name" | grep -E -x -q '[a-z][a-z0-9-]{1,30}' && [ "$(printf '%s' "$name" | wc -l)" -eq 0 ]`.
 
 ## Create the files
 
