@@ -1,0 +1,14 @@
+{
+  "name": "agentic-team-marketplace",
+  "description": "The Agentic-team plugin: five Claude Code agents with briefs, an independent QA check and human approval for anything external.",
+  "owner": {
+    "name": "Agentic-team contributors"
+  },
+  "plugins": [
+    {
+      "name": "agentic-team",
+      "source": "./",
+      "description": "A small team of Claude Code agents with briefs, an independent QA check and human approval for anything external."
+    }
+  ]
+}

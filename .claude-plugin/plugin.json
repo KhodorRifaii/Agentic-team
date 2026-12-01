@@ -1,0 +1,25 @@
+{
+  "name": "agentic-team",
+  "version": "0.1.0",
+  "description": "A small team of Claude Code agents with briefs, an independent QA check and human approval for anything external.",
+  "author": {
+    "name": "Agentic-team contributors"
+  },
+  "homepage": "https://github.com/KhodorRifaii/Agentic-team",
+  "repository": "https://github.com/KhodorRifaii/Agentic-team",
+  "license": "MIT",
+  "keywords": [
+    "claude-code",
+    "agents",
+    "subagents",
+    "multi-agent",
+    "qa"
+  ],
+  "agents": [
+    "./agents/manager/agent.md",
+    "./agents/ai-engineer/agent.md",
+    "./agents/qa-engineer/agent.md",
+    "./agents/marketing-specialist/agent.md",
+    "./agents/project-manager/agent.md"
+  ]
+}

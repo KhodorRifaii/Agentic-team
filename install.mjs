@@ -30,6 +30,8 @@ Options:
   --force         overwrite agent, shared and skill files that differ
                   (lessons, board.md and decisions.md are never overwritten)
   --yes           do not ask before installing third-party skills
+  --state-only    only the team files in DIR/.agentic-team (and drafts/): no
+                  .claude/ files and no skills step; for the plugin route
   --help          show this help
 
 Installed layout (in the target project):
@@ -62,12 +64,14 @@ Third-party skills are other people's code. Read a skill before you install it.`
 const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
 const SKILLS = ['assemble', 'new-agent'];
 
-export function launcherSh(role) {
-  return `#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent ${role} "$@"\n`;
+// agentName is the role, or agentic-team:<role> for the plugin route.
+export function launcherSh(agentName) {
+  return `#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent ${agentName} "$@"\n`;
 }
-export function launcherCmd(role) {
-  return ['@echo off', 'pushd "%~dp0..\\.." || exit /b 1', `call claude --agent ${role} %*`, 'set "rc=%ERRORLEVEL%"', 'popd', 'exit /b %rc%', ''].join('\r\n');
+export function launcherCmd(agentName) {
+  return ['@echo off', 'pushd "%~dp0..\\.." || exit /b 1', `call claude --agent ${agentName} %*`, 'set "rc=%ERRORLEVEL%"', 'popd', 'exit /b %rc%', ''].join('\r\n');
 }
+export const PLUGIN_NAME = 'agentic-team';
 
 class Exit extends Error {
   constructor(code) { super(`exit ${code}`); this.code = code; }
@@ -83,7 +87,7 @@ export async function main(argv, io) {
   const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -93,6 +97,7 @@ export async function main(argv, io) {
     else if (a === '--no-skills') o.noSkills = true;
     else if (a === '--force') o.force = true;
     else if (a === '--yes') o.yes = true;
+    else if (a === '--state-only') o.stateOnly = true;
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
     else roles.push(a);
@@ -108,6 +113,14 @@ export async function main(argv, io) {
   }
 
   let TARGET = path.resolve(o.target);
+  // The plugin route: the plugin folder is a cache that changes on update, so team
+  // state is never written inside it (or inside this repo).
+  const insideSrc = (t) => [SRC, fs.realpathSync(SRC)].some((root) => { const r = path.relative(root, t); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); });
+  if (o.stateOnly) {
+    if (o.global) die('--state-only and --global do not go together (state-only writes no .claude/ files)');
+    if (insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
+    o.noSkills = true;
+  }
   try {
     checkTarget(TARGET, pathEnv);
     if (!o.dry) fs.mkdirSync(TARGET, { recursive: true });
@@ -116,6 +129,7 @@ export async function main(argv, io) {
     die(`cannot create ${TARGET}`);
   }
   if (fs.existsSync(TARGET) && fs.statSync(TARGET).isDirectory()) TARGET = fs.realpathSync(TARGET);
+  if (o.stateOnly && insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
   if (o.global && env.CLAUDE_CONFIG_DIR && !path.isAbsolute(env.CLAUDE_CONFIG_DIR)) {
     die(`CLAUDE_CONFIG_DIR must be an absolute path, got '${env.CLAUDE_CONFIG_DIR}' (nothing was changed)`);
   }
@@ -216,10 +230,11 @@ export async function main(argv, io) {
 
   const installAllFiles = () => {
     for (const r of roles) {
-      putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
+      if (!o.stateOnly) putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
       seedFile(path.join(SRC, 'templates', 'agent', 'lessons.md'), path.join(TEAM_DIR, 'lessons', `${r}.md`), r);
-      writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(r), true);
-      writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(r), false);
+      const agentName = o.stateOnly ? `${PLUGIN_NAME}:${r}` : r;
+      writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(agentName), true);
+      writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(agentName), false);
     }
     for (const f of fs.readdirSync(path.join(SRC, 'shared')).sort()) {
       putFile(path.join(SRC, 'shared', f), path.join(TEAM_DIR, 'shared', f));
@@ -230,7 +245,7 @@ export async function main(argv, io) {
     makeDir(path.join(TEAM_DIR, 'briefs'));
     makeDir(path.join(TEAM_DIR, 'plans'));
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));
-    if (o.all) {
+    if (o.all && !o.stateOnly) {
       for (const sk of SKILLS) {
         const src = path.join(SRC, 'skills', sk, 'SKILL.md');
         if (fs.existsSync(src)) putFile(src, path.join(CLAUDE_DIR, 'skills', sk, 'SKILL.md'));
@@ -253,6 +268,16 @@ export async function main(argv, io) {
     const shown = show(TARGET);
     const where = shown === '.' ? 'the current folder' : shown;
     out('');
+    if (o.stateOnly) {
+      const n = `${roles.length} role${roles.length === 1 ? '' : 's'}`;
+      out(o.dry ? `Dry run: would create team files for ${n} in ${where}. Nothing was changed.` : `Created team files for ${n} in ${where}. Agents and skills come from the plugin.`);
+      if (!o.dry) {
+        const first = roles.includes('manager') ? 'manager' : roles[0];
+        out(`Next: claude --agent ${PLUGIN_NAME}:${first}${shown === '.' ? '' : ` (from ${shown})`} (UNVERIFIED: not yet tested in a live plugin install)`);
+        out('Add .agentic-team/ to .gitignore if you do not want it committed.');
+      }
+      return;
+    }
     if (o.dry) {
       out(o.global
         ? `Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'}: agents and skills in ${show(CLAUDE_DIR)}, team files in ${where}. Nothing was changed.`

@@ -321,3 +321,98 @@ test('a global dry run names both places: the user Claude folder and the team fi
   assert.equal(r.out.split('\n').at(-1), `Dry run: would install 5 roles: agents and skills in ~${path.sep}.claude, team files in p. Nothing was changed.`);
   assert.equal(fs.existsSync(path.join(home, '.claude')), false);
 });
+
+// ---- --state-only (the plugin route's init) -------------------------------------
+import crypto from 'node:crypto';
+function hashes(dir) {
+  const h = {};
+  for (const rel of tree(dir)) {
+    const p = path.join(dir, rel);
+    h[rel] = fs.lstatSync(p).isDirectory() ? 'dir' : crypto.createHash('sha256').update(fs.readFileSync(p)).digest('hex');
+  }
+  return h;
+}
+
+test('state-only: creates the team files and drafts/, no .claude/, plugin-scoped launchers, no skill command', async () => {
+  const t = tmpDir();
+  const spawn = () => { throw new Error('runner must not be called in state-only mode'); };
+  const r = await run(['--all', '--state-only', '--yes', '--target', t], { spawn });
+  assert.equal(r.code, 0, r.err);
+  const files = tree(t);
+  assert.ok(!files.some((f) => f.startsWith('.claude')), 'no .claude files');
+  for (const f of ['.agentic-team/board.md', '.agentic-team/decisions.md', '.agentic-team/shared/approvals.md', '.agentic-team/shared/agent-rules.md',
+    '.agentic-team/lessons/manager.md', '.agentic-team/lessons/project-manager.md', '.agentic-team/briefs', '.agentic-team/plans',
+    '.agentic-team/bin/manager', '.agentic-team/bin/manager.cmd', '.agentic-team/bin/board-append.mjs', 'drafts']) {
+    assert.ok(files.includes(path.join(...f.split('/'))), `missing ${f}`);
+  }
+  assert.ok(fs.readFileSync(path.join(t, '.agentic-team', 'bin', 'qa-engineer'), 'utf8').includes('exec claude --agent agentic-team:qa-engineer "$@"'));
+  assert.ok(fs.readFileSync(path.join(t, '.agentic-team', 'bin', 'qa-engineer.cmd'), 'utf8').includes('call claude --agent agentic-team:qa-engineer %*'));
+  assert.doesNotMatch(r.out, /^RUN /m);
+  assert.match(r.out, /UNVERIFIED: not yet tested in a live plugin install/);
+});
+
+test('state-only: a second run changes nothing; an existing board.md stays byte-identical', async () => {
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, '.agentic-team'), { recursive: true });
+  fs.writeFileSync(path.join(t, '.agentic-team', 'board.md'), 'my own board\n');
+  assert.equal((await run(['--all', '--state-only', '--target', t])).code, 0);
+  const first = hashes(t);
+  assert.equal(fs.readFileSync(path.join(t, '.agentic-team', 'board.md'), 'utf8'), 'my own board\n');
+  const again = await run(['--all', '--state-only', '--target', t]);
+  assert.equal(again.code, 0, again.err);
+  assert.deepEqual(hashes(t), first);
+});
+
+test('state-only: dry run lists the writes and changes nothing', async () => {
+  const base = tmpDir();
+  const t = path.join(base, 'p');
+  const r = await run(['--all', '--state-only', '--dry-run', '--target', t], { cwd: base });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /would create .*board\.md$/m);
+  assert.match(r.out, /would write launcher .*manager\.cmd$/m);
+  assert.equal(r.out.split('\n').at(-1), 'Dry run: would create team files for 5 roles in p. Nothing was changed.');
+  assert.equal(fs.existsSync(t), false);
+});
+
+test('state-only: an existing shared file that differs is a conflict without --force', async () => {
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, '.agentic-team', 'shared'), { recursive: true });
+  fs.writeFileSync(path.join(t, '.agentic-team', 'shared', 'approvals.md'), 'mine\n');
+  const r = await run(['--all', '--state-only', '--target', t]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /exist and differ; nothing was changed/);
+  assert.equal(fs.readFileSync(path.join(t, '.agentic-team', 'shared', 'approvals.md'), 'utf8'), 'mine\n');
+  assert.equal((await run(['--all', '--state-only', '--force', '--target', t])).code, 0);
+  assert.notEqual(fs.readFileSync(path.join(t, '.agentic-team', 'shared', 'approvals.md'), 'utf8'), 'mine\n');
+});
+
+test('state-only: refuses a target inside the plugin root, and --global', async () => {
+  const src = repoCopy();
+  for (const t of [src, path.join(src, 'scripts'), path.join(src, 'new-folder')]) {
+    const r = await run(['--all', '--state-only', '--target', t], { src });
+    assert.equal(r.code, 1, t);
+    assert.match(r.err, /inside the plugin or repo folder/);
+  }
+  assert.equal(fs.existsSync(path.join(src, 'new-folder')), false);
+  assert.equal(fs.existsSync(path.join(src, '.agentic-team')), false);
+  const g = await run(['--all', '--state-only', '--global', '--target', tmpDir()]);
+  assert.equal(g.code, 1);
+  assert.match(g.err, /do not go together/);
+});
+
+test('state-only: a symlinked board.md or .agentic-team folder is refused', { skip: process.platform === 'win32' && 'creating symlinks needs extra rights on Windows' }, async () => {
+  const t = tmpDir();
+  const away = tmpDir();
+  fs.writeFileSync(path.join(away, 'board.md'), 'away\n');
+  fs.mkdirSync(path.join(t, '.agentic-team'));
+  fs.symlinkSync(path.join(away, 'board.md'), path.join(t, '.agentic-team', 'board.md'));
+  let r = await run(['--all', '--state-only', '--force', '--target', t]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /symlink/);
+  assert.equal(fs.readFileSync(path.join(away, 'board.md'), 'utf8'), 'away\n');
+  const t2 = tmpDir();
+  fs.symlinkSync(away, path.join(t2, '.agentic-team'));
+  r = await run(['--all', '--state-only', '--target', t2]);
+  assert.equal(r.code, 1);
+  assert.deepEqual(fs.readdirSync(away), ['board.md']);
+});
