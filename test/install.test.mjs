@@ -1,0 +1,222 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { main, launcherSh, launcherCmd } from '../install.mjs';
+import { ROOT, tmpDir, repoCopy, badCommands } from './helpers.mjs';
+
+async function run(args, over = {}) {
+  const outLines = [];
+  const errLines = [];
+  const io = {
+    out: (s) => outLines.push(s),
+    err: (s) => errLines.push(s),
+    env: {},
+    platform: process.platform,
+    homedir: tmpDir('agentic-home-'),
+    spawn: () => { throw new Error('runner must not be called'); },
+    execPath: process.execPath,
+    stdin: Readable.from([]),
+    src: ROOT,
+    ...over,
+  };
+  let code;
+  try { code = await main(args, io); } catch (e) { if (typeof e.code === 'number') code = e.code; else throw e; }
+  return { code, out: outLines.join('\n'), err: errLines.join('\n'), io };
+}
+
+function tree(dir) {
+  const outList = [];
+  const walk = (d) => {
+    for (const e of fs.readdirSync(d, { withFileTypes: true })) {
+      const p = path.join(d, e.name);
+      outList.push(path.relative(dir, p));
+      if (e.isDirectory()) walk(p);
+    }
+  };
+  if (fs.existsSync(dir)) walk(dir);
+  return outList.sort();
+}
+
+function tsvRows(only) {
+  let n = 0;
+  for (const r of only ? [only] : fs.readdirSync(path.join(ROOT, 'agents'))) {
+    const t = path.join(ROOT, 'agents', r, 'skills.tsv');
+    if (fs.existsSync(t)) n += fs.readFileSync(t, 'utf8').split(/\r?\n/).slice(1).filter((l) => l.trim() !== '').length;
+  }
+  return n;
+}
+
+test('win5: launchers only run claude --agent <role> from the project root', () => {
+  assert.equal(launcherSh('qa-engineer'), '#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent qa-engineer "$@"\n');
+  const cmd = launcherCmd('qa-engineer');
+  assert.ok(cmd.includes('\r\n'), 'cmd launcher uses CRLF');
+  assert.equal(cmd.split('\r\n').filter((l) => /claude/.test(l)).join(), 'claude --agent qa-engineer %*');
+  assert.match(cmd, /pushd "%~dp0\.\.\\\.\." \|\| exit \/b 1/);
+  assert.match(cmd, /popd/);
+});
+
+test('install --all --no-skills writes agents, shared files, sh and cmd launchers', async () => {
+  const t = tmpDir();
+  const r = await run(['--all', '--no-skills', '--target', t]);
+  assert.equal(r.code, 0, r.err);
+  const files = tree(t);
+  for (const f of ['.claude/agents/manager.md', '.claude/skills/assemble/SKILL.md', '.agentic-team/board.md',
+    '.agentic-team/decisions.md', '.agentic-team/bin/qa-engineer', '.agentic-team/bin/qa-engineer.cmd',
+    '.agentic-team/lessons/qa-engineer.md', '.agentic-team/briefs', '.agentic-team/plans', 'drafts']) {
+    assert.ok(files.includes(path.join(...f.split('/'))), `missing ${f}`);
+  }
+  if (process.platform !== 'win32') assert.ok(fs.statSync(path.join(t, '.agentic-team', 'bin', 'manager')).mode & 0o111);
+  assert.ok(!fs.readFileSync(path.join(t, '.agentic-team', 'lessons', 'manager.md'), 'utf8').includes('ROLE-NAME'));
+});
+
+test('win5: chmod is skipped on win32 by platform check', { skip: process.platform === 'win32' }, async () => {
+  const t = tmpDir();
+  const r = await run(['manager', '--no-skills', '--target', t], { platform: 'win32' });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.statSync(path.join(t, '.agentic-team', 'bin', 'manager')).mode & 0o111, 0);
+});
+
+test('drafts/ only with marketing-specialist', async () => {
+  const t = tmpDir();
+  await run(['qa-engineer', '--no-skills', '--target', t]);
+  assert.equal(fs.existsSync(path.join(t, 'drafts')), false);
+});
+
+test('dry run names both launchers, prints one RUN line per tsv row and changes nothing', async () => {
+  const t = path.join(tmpDir(), 'new project');
+  const r = await run(['--all', '--dry-run', '--target', t]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /would write launcher .*bin[\\/]manager$/m);
+  assert.match(r.out, /would write launcher .*bin[\\/]manager\.cmd$/m);
+  assert.equal((r.out.match(/^RUN /gm) || []).length, tsvRows());
+  assert.equal(fs.existsSync(t), false);
+});
+
+test('conflict pre-check changes nothing; --force overwrites; lessons, board and decisions are never overwritten', async () => {
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, '.claude', 'agents'), { recursive: true });
+  fs.writeFileSync(path.join(t, '.claude', 'agents', 'manager.md'), 'mine');
+  fs.mkdirSync(path.join(t, '.agentic-team', 'lessons'), { recursive: true });
+  fs.writeFileSync(path.join(t, '.agentic-team', 'lessons', 'manager.md'), 'my lessons');
+  fs.writeFileSync(path.join(t, '.agentic-team', 'board.md'), 'my board');
+  const before = tree(t);
+  const r = await run(['manager', '--no-skills', '--target', t]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /exist and differ; nothing was changed/);
+  assert.deepEqual(tree(t), before);
+  const f = await run(['manager', '--no-skills', '--force', '--target', t]);
+  assert.equal(f.code, 0, f.err);
+  assert.notEqual(fs.readFileSync(path.join(t, '.claude', 'agents', 'manager.md'), 'utf8'), 'mine');
+  assert.equal(fs.readFileSync(path.join(t, '.agentic-team', 'lessons', 'manager.md'), 'utf8'), 'my lessons');
+  assert.equal(fs.readFileSync(path.join(t, '.agentic-team', 'board.md'), 'utf8'), 'my board');
+});
+
+test('win3: symlinked target, symlinked folder inside it and file-where-folder-needed are refused, even with --force', { skip: process.platform === 'win32' }, async () => {
+  const base = tmpDir();
+  fs.mkdirSync(path.join(base, 'real'));
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'link'));
+  let r = await run(['manager', '--no-skills', '--force', '--target', path.join(base, 'link')]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /symlinked target/);
+  assert.deepEqual(tree(path.join(base, 'real')), []);
+
+  const t = tmpDir();
+  const away = tmpDir();
+  fs.symlinkSync(away, path.join(t, '.agentic-team'));
+  r = await run(['manager', '--no-skills', '--force', '--target', t]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /refusing to write through a symlink/);
+  assert.deepEqual(tree(away), []);
+
+  const t2 = tmpDir();
+  fs.writeFileSync(path.join(t2, '.claude'), 'a file');
+  r = await run(['manager', '--no-skills', '--target', t2]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /not a folder/);
+  assert.deepEqual(tree(t2), ['.claude']);
+});
+
+test('win6: --global uses the injected home folder, never HOME, and honours CLAUDE_CONFIG_DIR', async () => {
+  const t = tmpDir();
+  const home = tmpDir('agentic-home-');
+  const bogus = tmpDir('agentic-bogus-');
+  let r = await run(['manager', '--global', '--no-skills', '--target', t], { homedir: home, env: { HOME: bogus, USERPROFILE: bogus } });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.existsSync(path.join(home, '.claude', 'agents', 'manager.md')));
+  assert.deepEqual(tree(bogus), []);
+  assert.ok(fs.existsSync(path.join(t, '.agentic-team', 'board.md')), 'team state stays in the target');
+  assert.equal(fs.existsSync(path.join(t, '.claude')), false);
+
+  const cfg = path.join(tmpDir('agentic-cfg-'), 'claude-work');
+  r = await run(['manager', '--global', '--no-skills', '--target', tmpDir()], { homedir: home, env: { CLAUDE_CONFIG_DIR: cfg } });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.existsSync(path.join(cfg, 'agents', 'manager.md')));
+});
+
+test('win3: a symlinked user Claude folder is refused under --global with the --force hint', { skip: process.platform === 'win32' }, async () => {
+  const home = tmpDir('agentic-home-');
+  const away = tmpDir();
+  fs.symlinkSync(away, path.join(home, '.claude'));
+  const r = await run(['manager', '--global', '--no-skills', '--force', '--target', tmpDir()], { homedir: home });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /--force will not help/);
+  assert.deepEqual(tree(away), []);
+});
+
+test('win4: a CRLF skills.tsv installs; a bad command in a tsv is refused before anything is written', async () => {
+  const src = repoCopy();
+  const tsv = path.join(src, 'agents', 'qa-engineer', 'skills.tsv');
+  fs.writeFileSync(tsv, fs.readFileSync(tsv, 'utf8').replace(/\n/g, '\r\n'));
+  const t = tmpDir();
+  let r = await run(['qa-engineer', '--dry-run', '--target', t], { src });
+  assert.equal(r.code, 0, r.err);
+  assert.equal((r.out.match(/^RUN npx -y skills add \S+ --skill \S+ -y$/gm) || []).length, tsvRows('qa-engineer'));
+
+  for (const bad of badCommands().slice(0, 12)) {
+    const lines = fs.readFileSync(tsv, 'utf8').split(/\r?\n/);
+    const cols = lines[1].split('\t');
+    cols[3] = bad;
+    const copy = repoCopy();
+    fs.writeFileSync(path.join(copy, 'agents', 'qa-engineer', 'skills.tsv'), [lines[0], cols.join('\t'), ''].join('\n'));
+    const t2 = tmpDir();
+    r = await run(['qa-engineer', '--yes', '--target', t2], { src: copy });
+    if (cols.length === 5 && !bad.includes('\t')) {
+      assert.equal(r.code, 1, bad);
+      assert.match(r.err, /refusing install command|expected 5/);
+      assert.deepEqual(tree(t2), [], `wrote files for: ${bad}`);
+    }
+  }
+});
+
+test('win1: skill commands go to the runner as an args array with cwd = target and stdin closed', async () => {
+  const t = tmpDir();
+  const calls = [];
+  const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
+  const r = await run(['qa-engineer', '--yes', '--target', t], { spawn });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(calls.length, tsvRows('qa-engineer'));
+  for (const c of calls) {
+    assert.equal(c.file, process.execPath);
+    assert.match(c.args[0], /npx-cli\.js$/);
+    assert.equal(c.opts.shell, false);
+    assert.equal(c.opts.cwd, t);
+    assert.equal(c.opts.stdio[0], 'ignore');
+  }
+});
+
+test('without --yes an empty answer skips skills', async () => {
+  const t = tmpDir();
+  const r = await run(['qa-engineer', '--target', t]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Skipped third-party skills\./);
+});
+
+test('usage errors: no role exits 2; unknown option and bad role exit 1', async () => {
+  assert.equal((await run([])).code, 2);
+  assert.equal((await run(['--bogus'])).code, 1);
+  assert.equal((await run(['../x'])).code, 1);
+  assert.equal((await run(['con'])).code, 1);
+  assert.equal((await run(['nope-role'])).code, 1);
+});

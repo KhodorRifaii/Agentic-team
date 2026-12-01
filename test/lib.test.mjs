@@ -1,0 +1,144 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import fs from 'node:fs';
+import { CMD_RE, commandTokens, parseSkillsTsv, splitLines } from '../scripts/lib/commands.mjs';
+import { guard, checkTarget, isLink, badWin32Name, pathKey, Refusal } from '../scripts/lib/paths.mjs';
+import { runSkillCommand, npxCliCandidates, findNpxCli } from '../scripts/lib/npx.mjs';
+import { badCommands, goodCommands, fakeFs, tmpDir, ROOT } from './helpers.mjs';
+
+// ---- commands ---------------------------------------------------------------
+
+test('CMD_RE refuses every line of bad-commands.txt and accepts good-commands.txt', () => {
+  const bad = badCommands();
+  assert.ok(bad.length >= 20);
+  for (const c of bad) assert.equal(CMD_RE.test(c), false, `accepted: ${c}`);
+  for (const c of goodCommands()) assert.equal(CMD_RE.test(c), true, `refused: ${c}`);
+});
+
+test('CMD_RE is defined once, in scripts/lib/commands.mjs', () => {
+  const files = ['install.mjs', ...fs.readdirSync(path.join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs')).map((f) => `scripts/${f}`)];
+  for (const f of files) {
+    const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
+    assert.equal(/skills add \[A-Za-z0-9\]/.test(text), false, `${f} has its own copy of the pattern`);
+  }
+});
+
+test('commandTokens returns an array and throws for bad commands', () => {
+  assert.deepEqual(commandTokens('npx -y skills add a/b --skill c -y'), ['npx', '-y', 'skills', 'add', 'a/b', '--skill', 'c', '-y']);
+  for (const c of badCommands()) assert.throws(() => commandTokens(c));
+});
+
+test('parseSkillsTsv accepts CRLF, skips blank lines, reports wrong column counts', () => {
+  const crlf = 'skill\tsource\tlicence\tinstall_command\twhy\r\na\tb\tMIT\tnpx -y skills add a/b\twhy\r\n\r\n';
+  const r = parseSkillsTsv(crlf);
+  assert.deepEqual(r.header, ['skill', 'source', 'licence', 'install_command', 'why']);
+  assert.equal(r.rows.length, 1);
+  assert.equal(r.rows[0].cols[3], 'npx -y skills add a/b');
+  assert.equal(r.rows[0].cols[4], 'why');
+  const four = parseSkillsTsv('h\na\tb\tc\td\n', 'x.tsv');
+  assert.match(four.errors[0], /x\.tsv line 2: expected 5 tab-separated columns, found 4/);
+  assert.deepEqual(parseSkillsTsv('').rows, []);
+  assert.deepEqual(splitLines('a\r\nb\nc'), ['a', 'b', 'c']);
+});
+
+// ---- npx runner (Windows item 1) ----------------------------------------------
+
+test('win1: runSkillCommand calls the runner with node, npx-cli.js and an args array, no shell', () => {
+  const calls = [];
+  const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
+  const st = runSkillCommand('npx -y skills add a/b --skill c -g -y', { cwd: 'C:\\proj', execPath: 'C:\\node\\node.exe', npxCli: 'C:\\node\\npx-cli.js', spawn });
+  assert.equal(st, 0);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].file, 'C:\\node\\node.exe');
+  assert.ok(Array.isArray(calls[0].args));
+  assert.deepEqual(calls[0].args, ['C:\\node\\npx-cli.js', '-y', 'skills', 'add', 'a/b', '--skill', 'c', '-g', '-y']);
+  assert.equal(calls[0].opts.shell, false);
+  assert.equal(calls[0].opts.cwd, 'C:\\proj');
+  assert.equal(calls[0].opts.stdio[0], 'ignore');
+});
+
+test('win1: every bad-commands.txt line is refused before the runner is reached', () => {
+  let called = 0;
+  const spawn = () => { called++; return { status: 0 }; };
+  for (const c of badCommands()) {
+    assert.throws(() => runSkillCommand(c, { cwd: '/p', execPath: '/n', npxCli: '/x', spawn }));
+  }
+  assert.equal(called, 0);
+});
+
+test('win1: npx-cli.js candidates cover the Windows and POSIX npm layouts', () => {
+  const w = npxCliCandidates('C:\\Program Files\\nodejs\\node.exe', path.win32);
+  assert.equal(w[0], 'C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npx-cli.js');
+  const u = npxCliCandidates('/usr/local/bin/node', path.posix);
+  assert.equal(u[1], '/usr/local/lib/node_modules/npm/bin/npx-cli.js');
+  const f = fakeFs({ 'C:\\n': { type: 'dir' }, 'C:\\n\\node_modules': { type: 'dir' }, 'C:\\n\\node_modules\\npm': { type: 'dir' }, 'C:\\n\\node_modules\\npm\\bin': { type: 'dir' }, 'C:\\n\\node_modules\\npm\\bin\\npx-cli.js': { type: 'file' } });
+  assert.equal(findNpxCli({ execPath: 'C:\\n\\node.exe', path: path.win32, fs: f }), 'C:\\n\\node_modules\\npm\\bin\\npx-cli.js');
+  assert.equal(findNpxCli({ execPath: 'C:\\m\\node.exe', path: path.win32, fs: f }), null);
+});
+
+// ---- paths (Windows items 2 and 3) -------------------------------------------
+
+const W = (entries) => ({ fs: fakeFs(entries), path: path.win32, platform: 'win32' });
+
+test('win2: reserved names and trailing dots or spaces are refused', () => {
+  for (const n of ['CON', 'con', 'nul.txt', 'PRN', 'aux', 'COM1', 'lpt9.md', 'x.', 'x ']) assert.ok(badWin32Name(n), n);
+  for (const n of ['console', 'com10', 'lpt', 'agents', 'a.b']) assert.equal(badWin32Name(n), null, n);
+  assert.throws(() => checkTarget('C:\\work\\CON\\proj', W({})), Refusal);
+  assert.throws(() => checkTarget('C:\\work\\proj.', W({})), Refusal);
+  assert.doesNotThrow(() => checkTarget('C:\\work\\proj', W({})));
+});
+
+test('win2: drive letters, UNC paths and case-insensitive keys', () => {
+  const env = W({});
+  assert.equal(pathKey('C:\\Work\\Proj\\', env), 'c:\\work\\proj');
+  assert.equal(pathKey('c:\\work\\proj', env), pathKey('C:\\WORK\\PROJ', env));
+  assert.equal(pathKey('\\\\Server\\Share\\P', env), '\\\\server\\share\\p');
+  // guard stops at the target even when the case differs
+  const env2 = W({ 'C:\\work': { type: 'dir' }, 'C:\\work\\proj': { type: 'dir' } });
+  assert.doesNotThrow(() => guard('C:\\Work\\Proj\\.claude\\agents\\x.md', ['C:\\work\\proj'], env2));
+  // UNC: walks up to the share root without error
+  const env3 = W({ '\\\\srv\\share\\p': { type: 'dir' } });
+  assert.doesNotThrow(() => guard('\\\\srv\\share\\p\\.claude\\a.md', ['\\\\srv\\share\\p'], env3));
+});
+
+test('win2: case-only difference on darwin is the same path', () => {
+  const env = { fs, path: path.posix, platform: 'darwin' };
+  assert.equal(pathKey('/x/Agents', env), pathKey('/x/agents', env));
+  const lin = { fs, path: path.posix, platform: 'linux' };
+  assert.notEqual(pathKey('/x/Agents', lin), pathKey('/x/agents', lin));
+});
+
+test('win3: a junction that lstat reports as a plain folder is still refused', () => {
+  const env = W({
+    'C:\\p': { type: 'dir' },
+    'C:\\elsewhere': { type: 'dir' },
+    'C:\\p\\.claude': { type: 'junction', to: 'C:\\elsewhere' },
+  });
+  assert.equal(isLink('C:\\p\\.claude', env), true);
+  assert.throws(() => guard('C:\\p\\.claude\\agents\\x.md', ['C:\\p'], env), /symlink/);
+});
+
+test('win3: a symlinked parent, a symlinked file and a file-where-folder-needed are refused', () => {
+  const env = W({
+    'C:\\p': { type: 'dir' },
+    'C:\\o': { type: 'dir' },
+    'C:\\p\\.agentic-team': { type: 'link', to: 'C:\\o' },
+    'C:\\p\\.claude': { type: 'file' },
+    'C:\\p\\f.md': { type: 'link', to: 'C:\\o\\f.md' },
+  });
+  assert.throws(() => guard('C:\\p\\.agentic-team\\board.md', ['C:\\p'], env), /symlink/);
+  assert.throws(() => guard('C:\\p\\.claude\\agents\\x.md', ['C:\\p'], env), /not a folder/);
+  assert.throws(() => guard('C:\\p\\f.md', ['C:\\p'], env), /symlink/);
+  assert.throws(() => checkTarget('C:\\p\\.agentic-team', env), /symlinked target/);
+});
+
+test('win3: real symlinks on this system are refused (POSIX check of the same code)', { skip: process.platform === 'win32' }, () => {
+  const d = tmpDir();
+  fs.mkdirSync(path.join(d, 'real'));
+  fs.symlinkSync(path.join(d, 'real'), path.join(d, 'link'));
+  const env = { fs, path, platform: process.platform };
+  assert.equal(isLink(path.join(d, 'link'), env), true);
+  assert.equal(isLink(path.join(d, 'real'), env), false);
+  assert.throws(() => guard(path.join(d, 'link', 'x.md'), [d], env), /symlink/);
+});

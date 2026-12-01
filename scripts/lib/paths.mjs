@@ -1,0 +1,99 @@
+// Path safety shared by the installer and the block writer.
+// Every function takes an "env" with fs, path and platform so the Windows
+// rules can be tested on any system with path.win32 and a fake fs.
+import nodeFs from 'node:fs';
+import nodePath from 'node:path';
+
+export function realEnv() {
+  return { fs: nodeFs, path: nodePath, platform: process.platform };
+}
+
+// win32 and darwin file systems are case-insensitive by default.
+export function pathKey(p, env) {
+  const n = env.path.normalize(env.path.resolve(p));
+  const t = n.length > 1 && /[\\/]$/.test(n) && env.path.dirname(n) !== n ? n.slice(0, -1) : n;
+  return env.platform === 'win32' || env.platform === 'darwin' ? t.toLowerCase() : t;
+}
+
+export function samePath(a, b, env) {
+  return pathKey(a, env) === pathKey(b, env);
+}
+
+const RESERVED = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i;
+
+// Windows refuses these names, and names ending in a dot or a space.
+export function badWin32Name(name) {
+  if (name === '' || name === '.' || name === '..') return null;
+  if (RESERVED.test(name)) return 'reserved name on Windows';
+  if (/[. ]$/.test(name)) return 'name ends with a dot or a space';
+  return null;
+}
+
+// Components of an absolute path, without the root (drive, UNC share or /).
+export function components(p, env) {
+  const abs = env.path.resolve(p);
+  const root = env.path.parse(abs).root;
+  return abs.slice(root.length).split(env.path.sep).filter(Boolean);
+}
+
+function lstatOrNull(p, env) {
+  try {
+    return env.fs.lstatSync(p);
+  } catch (e) {
+    if (e && (e.code === 'ENOENT' || e.code === 'ENOTDIR')) return null;
+    throw e;
+  }
+}
+
+// A path is a link if lstat says so, or if its real path differs from
+// realpath(parent)/name. The second test catches Windows junctions and other
+// reparse points even if lstat does not report them as links.
+export function isLink(p, env) {
+  const st = lstatOrNull(p, env);
+  if (!st) return false;
+  if (st.isSymbolicLink()) return true;
+  const parent = env.path.dirname(p);
+  if (parent === p) return false;
+  let real, realParent;
+  try {
+    real = env.fs.realpathSync.native ? env.fs.realpathSync.native(p) : env.fs.realpathSync(p);
+    realParent = env.fs.realpathSync.native ? env.fs.realpathSync.native(parent) : env.fs.realpathSync(parent);
+  } catch {
+    return true; // cannot resolve: treat as unsafe
+  }
+  return !samePath(real, env.path.join(realParent, env.path.basename(p)), env);
+}
+
+export class Refusal extends Error {}
+
+// guard(dst, stops, env): refuse if dst is a link, or if any parent up to the
+// first stop folder (or the root) is a link or exists but is not a folder.
+// stops: absolute folders where the walk ends (the target, the home folder).
+// onClaudeDirLink(dir) may return a longer message for a linked Claude folder.
+export function guard(dst, stops, env, onClaudeDirLink) {
+  if (isLink(dst, env)) throw new Refusal(`refusing to write through a symlink: ${dst}`);
+  let g = env.path.dirname(dst);
+  while (true) {
+    if (stops.some((s) => samePath(g, s, env))) break;
+    if (env.path.dirname(g) === g) break;
+    if (isLink(g, env)) {
+      const extra = onClaudeDirLink ? onClaudeDirLink(g) : null;
+      throw new Refusal(`refusing to write through a symlink: ${g}${extra ? '\n' + extra : ''}`);
+    }
+    const st = lstatOrNull(g, env);
+    if (st && !st.isDirectory()) throw new Refusal(`not a folder: ${g} (nothing was changed)`);
+    g = env.path.dirname(g);
+  }
+}
+
+// Refuse a target whose own name is a link, and on Windows any component with
+// a reserved name or a trailing dot or space.
+export function checkTarget(target, env) {
+  if (env.platform === 'win32') {
+    for (const c of components(target, env)) {
+      const why = badWin32Name(c);
+      if (why) throw new Refusal(`bad target path component '${c}': ${why}`);
+    }
+  }
+  if (isLink(target, env)) throw new Refusal(`refusing a symlinked target: ${target} (use the real folder)`);
+}

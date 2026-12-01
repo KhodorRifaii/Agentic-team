@@ -1,0 +1,286 @@
+#!/usr/bin/env node
+// Installs Agentic-team agents into a project (or your global Claude Code folder).
+// Node 22.20+, no dependencies. Never overwrites lessons, board.md or decisions.md.
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { fileURLToPath } from 'node:url';
+import { createInterface } from 'node:readline';
+import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
+import { guard, checkTarget, badWin32Name, Refusal } from './scripts/lib/paths.mjs';
+import { findNpxCli, runSkillCommand } from './scripts/lib/npx.mjs';
+
+const USAGE = `Usage: node install.mjs <role> [options]
+       node install.mjs --all [options]
+
+Roles: ROLES
+
+Options:
+  --all           install every role, plus the /assemble and /new-agent skills
+  --target DIR    project to install into (default: .)
+  --global        put agent files and skills in your user Claude folder
+                  (CLAUDE_CONFIG_DIR if set, otherwise ~/.claude) instead of
+                  DIR/.claude (team state in DIR/.agentic-team is still created)
+  --dry-run       print what would happen, change nothing
+  --no-skills     copy files only; do not list or install third-party skills
+  --force         overwrite agent, shared and skill files that differ
+                  (lessons, board.md and decisions.md are never overwritten)
+  --yes           do not ask before installing third-party skills
+  --help          show this help
+
+Installed layout (in the target project):
+  .claude/agents/<role>.md
+  .claude/skills/<skill>/SKILL.md          (with --all, for assemble and new-agent)
+  .agentic-team/shared/*
+  .agentic-team/lessons/<role>.md
+  .agentic-team/board.md, decisions.md
+  .agentic-team/briefs/, plans/
+  .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
+  drafts/                                  (only when marketing-specialist is installed)
+
+Skill commands run inside the target directory, without a shell. A row with -g
+installs globally for your user, and the installer says so before it runs.
+
+Safety: the installer refuses to write through a symlink or junction (even with
+--force), refuses a symlinked target, and refuses if a needed folder path is an
+existing file. It changes nothing then.
+
+Exit codes: 0 ok; 1 refused, or any skill install failed, or npx is missing
+under --yes; 2 usage error. Without --yes a missing npx prints the commands
+and exits 0.
+
+Third-party skills are other people's code. Read a skill before you install it.`;
+
+const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
+const SKILLS = ['assemble', 'new-agent'];
+
+export function launcherSh(role) {
+  return `#!/bin/sh\ncd "$(dirname "$0")/../.."\nexec claude --agent ${role} "$@"\n`;
+}
+export function launcherCmd(role) {
+  return ['@echo off', 'pushd "%~dp0..\\.." || exit /b 1', `claude --agent ${role} %*`, 'set "rc=%ERRORLEVEL%"', 'popd', 'exit /b %rc%', ''].join('\r\n');
+}
+
+class Exit extends Error {
+  constructor(code) { super(`exit ${code}`); this.code = code; }
+}
+
+export async function main(argv, io) {
+  const { out, err, env, platform, homedir, spawn, execPath, stdin } = io;
+  const pathEnv = { fs, path, platform };
+  const SRC = io.src;
+  const die = (msg) => { err(`error: ${msg}`); throw new Exit(1); };
+  const allRoles = fs.readdirSync(path.join(SRC, 'agents'), { withFileTypes: true })
+    .filter((d) => d.isDirectory()).map((d) => d.name).sort();
+  const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
+
+  let roles = [];
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--all') o.all = true;
+    else if (a === '--target') { if (i + 1 >= argv.length) die('--target needs a directory'); o.target = argv[++i]; }
+    else if (a === '--global') o.global = true;
+    else if (a === '--dry-run') o.dry = true;
+    else if (a === '--no-skills') o.noSkills = true;
+    else if (a === '--force') o.force = true;
+    else if (a === '--yes') o.yes = true;
+    else if (a === '--help' || a === '-h') { out(usage()); return 0; }
+    else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
+    else roles.push(a);
+  }
+  if (o.all) roles = allRoles;
+  if (!roles.length) { err(usage()); return 2; }
+  for (const r of roles) {
+    if (!ROLE_RE.test(r) || badWin32Name(r)) die(`bad role name: ${r}`);
+    if (!fs.existsSync(path.join(SRC, 'agents', r, 'agent.md'))) die(`unknown role: ${r} (no agents/${r}/agent.md)`);
+  }
+
+  let TARGET = path.resolve(o.target);
+  try {
+    checkTarget(TARGET, pathEnv);
+    if (!o.dry) fs.mkdirSync(TARGET, { recursive: true });
+  } catch (e) {
+    if (e instanceof Refusal) die(e.message);
+    die(`cannot create ${TARGET}`);
+  }
+  if (fs.existsSync(TARGET) && fs.statSync(TARGET).isDirectory()) TARGET = fs.realpathSync(TARGET);
+  const configDir = env.CLAUDE_CONFIG_DIR && path.isAbsolute(env.CLAUDE_CONFIG_DIR) ? path.resolve(env.CLAUDE_CONFIG_DIR) : null;
+  const CLAUDE_DIR = o.global ? (configDir || path.join(homedir, '.claude')) : path.join(TARGET, '.claude');
+  const TEAM_DIR = path.join(TARGET, '.agentic-team');
+  const stops = o.global ? [TARGET, path.dirname(CLAUDE_DIR)] : [TARGET];
+
+  // ---- validate every third-party command before doing anything ----------
+  const cmds = [];
+  if (!o.noSkills) {
+    for (const r of roles) {
+      const tsv = path.join(SRC, 'agents', r, 'skills.tsv');
+      if (!fs.existsSync(tsv)) continue;
+      const { rows, errors } = parseSkillsTsv(fs.readFileSync(tsv, 'utf8'), tsv);
+      if (errors.length) die(errors[0]);
+      for (const { line, cols } of rows) {
+        if (!CMD_RE.test(cols[3])) die(`refusing install command in ${tsv} line ${line}: '${cols[3]}' does not match the allowed pattern`);
+        cmds.push(cols[3]);
+      }
+    }
+  }
+
+  // ---- file operations (two passes: check conflicts, then apply) ----------
+  let mode = 'check';
+  const conflicts = [];
+  const say = (s) => { if (mode === 'apply') out(s); };
+  const g = (dst) => {
+    try {
+      guard(dst, stops, pathEnv, (dir) => (o.global && dir === CLAUDE_DIR
+        ? '       --force will not help. Point --target at the real folder, or install per project without --global.'
+        : null));
+    } catch (e) {
+      if (e instanceof Refusal) die(e.message);
+      throw e;
+    }
+  };
+  const isDir = (p) => { try { return fs.lstatSync(p).isDirectory(); } catch { return false; } };
+  const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
+
+  const putFile = (src, dst) => {
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    if (exists(dst)) {
+      if (fs.readFileSync(src).equals(fs.readFileSync(dst))) { say(`unchanged  ${dst}`); return; }
+      if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
+      if (mode === 'apply') {
+        if (o.dry) out(`would overwrite ${dst}`); else { fs.copyFileSync(src, dst); out(`overwrote  ${dst}`); }
+      }
+      return;
+    }
+    if (mode === 'apply') {
+      if (o.dry) out(`would copy ${dst}`);
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); fs.copyFileSync(src, dst, fs.constants.COPYFILE_EXCL); out(`copied     ${dst}`); }
+    }
+  };
+  const seedFile = (src, dst, role) => {
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    if (exists(dst)) { say(`kept      ${dst}`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would create ${dst}`); return; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const text = fs.readFileSync(src, 'utf8');
+    fs.writeFileSync(dst, role ? text.split('ROLE-NAME').join(role) : text, { flag: 'wx' });
+    out(`created    ${dst}`);
+  };
+  const makeDir = (dir) => {
+    g(dir);
+    if (exists(dir) && !isDir(dir)) die(`not a folder: ${dir} (nothing was changed)`);
+    if (mode !== 'apply' || isDir(dir)) return;
+    if (o.dry) out(`would create dir ${dir}`); else { fs.mkdirSync(dir, { recursive: true }); out(`created    ${dir}/`); }
+  };
+  const writeLauncher = (dst, want, executable) => {
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    if (exists(dst)) {
+      if (fs.readFileSync(dst, 'utf8').replace(/[\r\n]+$/, '') === want.replace(/[\r\n]+$/, '')) { say(`unchanged  ${dst}`); return; }
+      if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
+    }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would write launcher ${dst}`); return; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    fs.writeFileSync(dst, want);
+    if (executable && platform !== 'win32') fs.chmodSync(dst, 0o755);
+    out(`launcher   ${dst}`);
+  };
+
+  const installAllFiles = () => {
+    for (const r of roles) {
+      putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
+      seedFile(path.join(SRC, 'templates', 'agent', 'lessons.md'), path.join(TEAM_DIR, 'lessons', `${r}.md`), r);
+      writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(r), true);
+      writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(r), false);
+    }
+    for (const f of fs.readdirSync(path.join(SRC, 'shared')).sort()) {
+      putFile(path.join(SRC, 'shared', f), path.join(TEAM_DIR, 'shared', f));
+    }
+    seedFile(path.join(SRC, 'shared', 'board-template.md'), path.join(TEAM_DIR, 'board.md'));
+    seedFile(path.join(SRC, 'shared', 'decisions-template.md'), path.join(TEAM_DIR, 'decisions.md'));
+    makeDir(path.join(TEAM_DIR, 'briefs'));
+    makeDir(path.join(TEAM_DIR, 'plans'));
+    if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));
+    if (o.all) {
+      for (const sk of SKILLS) {
+        const src = path.join(SRC, 'skills', sk, 'SKILL.md');
+        if (fs.existsSync(src)) putFile(src, path.join(CLAUDE_DIR, 'skills', sk, 'SKILL.md'));
+      }
+    }
+  };
+
+  mode = 'check';
+  installAllFiles();
+  if (conflicts.length) {
+    err('error: these files exist and differ; nothing was changed. Re-run with --force to overwrite them:');
+    for (const c of conflicts) err(`  ${c}`);
+    return 1;
+  }
+  mode = 'apply';
+  installAllFiles();
+
+  // ---- third-party skills --------------------------------------------------
+  if (o.noSkills || !cmds.length) {
+    if (o.dry) out('dry run: nothing was changed');
+    return 0;
+  }
+  out('');
+  out("Third-party skills are other people's code. Read each one before you install it.");
+  for (const c of cmds) out(`RUN ${c}`);
+  if (o.dry) { out('dry run: nothing was changed or installed'); return 0; }
+
+  const npxCli = findNpxCli({ execPath, path, fs });
+  if (!npxCli) {
+    err(`NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
+    return o.yes ? 1 : 0;
+  }
+  if (!o.yes) {
+    out(`Install ${cmds.length} third-party skills into ${TARGET}? [y/N] `);
+    const answer = await readLine(stdin);
+    if (!['y', 'Y', 'yes', 'YES'].includes(answer.trim())) { out('Skipped third-party skills.'); return 0; }
+  }
+  let failed = 0;
+  for (const c of cmds) {
+    if (/ -g( -y)?$/.test(c)) out(`NOTE: this command installs globally for your user, not into ${TARGET}: ${c}`);
+    out(`+ (cd ${TARGET}) ${c}`);
+    let status;
+    try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
+    if (status !== 0) { err(`warning: command failed: ${c}`); failed++; }
+  }
+  if (failed) { err(`error: ${failed} skill install command(s) failed`); return 1; }
+  return 0;
+}
+
+function readLine(stdin) {
+  return new Promise((resolve) => {
+    const rl = createInterface({ input: stdin, terminal: false });
+    let done = false;
+    rl.once('line', (l) => { done = true; rl.close(); resolve(l); });
+    rl.once('close', () => { if (!done) resolve(''); });
+  });
+}
+
+export function realIo() {
+  return {
+    out: (s) => process.stdout.write(`${s}\n`),
+    err: (s) => process.stderr.write(`${s}\n`),
+    env: process.env,
+    platform: process.platform,
+    homedir: os.homedir(),
+    spawn: undefined,
+    execPath: process.execPath,
+    stdin: process.stdin,
+    src: path.dirname(fileURLToPath(import.meta.url)),
+  };
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main(process.argv.slice(2), realIo()).then(
+    (code) => { process.exitCode = code; },
+    (e) => { if (e instanceof Exit) process.exitCode = e.code; else { process.stderr.write(`error: ${e.message}\n`); process.exitCode = 1; } },
+  );
+}
