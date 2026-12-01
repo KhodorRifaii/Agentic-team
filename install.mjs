@@ -101,7 +101,10 @@ export async function main(argv, io) {
   if (!roles.length) { err(usage()); return 2; }
   for (const r of roles) {
     if (!ROLE_RE.test(r) || badWin32Name(r)) die(`bad role name: ${r}`);
-    if (!fs.existsSync(path.join(SRC, 'agents', r, 'agent.md'))) die(`unknown role: ${r} (no agents/${r}/agent.md)`);
+    if (!fs.existsSync(path.join(SRC, 'agents', r, 'agent.md'))) {
+      const near = closest(r, allRoles);
+      die(`unknown role: ${r} (no agents/${r}/agent.md)${near ? `. Did you mean ${near}?` : ''}`);
+    }
   }
 
   let TARGET = path.resolve(o.target);
@@ -150,6 +153,13 @@ export async function main(argv, io) {
       throw e;
     }
   };
+  const cwd = io.cwd || process.cwd();
+  // Paths in progress lines are shown relative to the current folder when they are inside it.
+  const show = (p) => {
+    const rel = path.relative(cwd, p);
+    if (rel === '') return '.';
+    return rel.startsWith('..') || path.isAbsolute(rel) ? p : rel;
+  };
   const isDir = (p) => { try { return fs.lstatSync(p).isDirectory(); } catch { return false; } };
   const exists = (p) => { try { fs.lstatSync(p); return true; } catch { return false; } };
 
@@ -157,48 +167,48 @@ export async function main(argv, io) {
     g(dst);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
     if (exists(dst)) {
-      if (fs.readFileSync(src).equals(fs.readFileSync(dst))) { say(`unchanged  ${dst}`); return; }
+      if (fs.readFileSync(src).equals(fs.readFileSync(dst))) { say(`unchanged  ${show(dst)}`); return; }
       if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
       if (mode === 'apply') {
-        if (o.dry) out(`would overwrite ${dst}`); else { fs.copyFileSync(src, dst); out(`overwrote  ${dst}`); }
+        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.copyFileSync(src, dst); out(`overwrote  ${show(dst)}`); }
       }
       return;
     }
     if (mode === 'apply') {
-      if (o.dry) out(`would copy ${dst}`);
-      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); out(`copied     ${dst}`); }
+      if (o.dry) out(`would copy ${show(dst)}`);
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); out(`copied     ${show(dst)}`); }
     }
   };
   const seedFile = (src, dst, role) => {
     g(dst);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
-    if (exists(dst)) { say(`kept      ${dst}`); return; }
+    if (exists(dst)) { say(`kept      ${show(dst)}`); return; }
     if (mode !== 'apply') return;
-    if (o.dry) { out(`would create ${dst}`); return; }
+    if (o.dry) { out(`would create ${show(dst)}`); return; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const text = fs.readFileSync(src, 'utf8');
     createExclusive(dst, { data: role ? text.split('ROLE-NAME').join(role) : text });
-    out(`created    ${dst}`);
+    out(`created    ${show(dst)}`);
   };
   const makeDir = (dir) => {
     g(dir);
     if (exists(dir) && !isDir(dir)) die(`not a folder: ${dir} (nothing was changed)`);
     if (mode !== 'apply' || isDir(dir)) return;
-    if (o.dry) out(`would create dir ${dir}`); else { fs.mkdirSync(dir, { recursive: true }); out(`created    ${dir}/`); }
+    if (o.dry) out(`would create dir ${show(dir)}`); else { fs.mkdirSync(dir, { recursive: true }); out(`created    ${show(dir)}/`); }
   };
   const writeLauncher = (dst, want, executable) => {
     g(dst);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
     if (exists(dst)) {
-      if (fs.readFileSync(dst, 'utf8').replace(/[\r\n]+$/, '') === want.replace(/[\r\n]+$/, '')) { say(`unchanged  ${dst}`); return; }
+      if (fs.readFileSync(dst, 'utf8').replace(/[\r\n]+$/, '') === want.replace(/[\r\n]+$/, '')) { say(`unchanged  ${show(dst)}`); return; }
       if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
     }
     if (mode !== 'apply') return;
-    if (o.dry) { out(`would write launcher ${dst}`); return; }
+    if (o.dry) { out(`would write launcher ${show(dst)}`); return; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.writeFileSync(dst, want);
     if (executable && platform !== 'win32') fs.chmodSync(dst, 0o755);
-    out(`launcher   ${dst}`);
+    out(`launcher   ${show(dst)}`);
   };
 
   const installAllFiles = () => {
@@ -235,42 +245,77 @@ export async function main(argv, io) {
   mode = 'apply';
   installAllFiles();
 
-  // ---- third-party skills --------------------------------------------------
-  if (o.noSkills || !cmds.length) {
-    if (o.dry) out('dry run: nothing was changed');
+  // ---- summary and next steps (printed last, after the skills step) ------------
+  const summary = () => {
+    const where = show(TARGET);
+    out('');
+    if (o.dry) { out(`Dry run: would install ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}. Nothing was changed.`); return; }
+    out(o.global
+      ? `Installed ${roles.length} role${roles.length === 1 ? '' : 's'}: agents and skills in ${show(CLAUDE_DIR)}, team files in ${where}.`
+      : `Installed ${roles.length} role${roles.length === 1 ? '' : 's'} into ${where}.`);
+    const first = roles.includes('manager') ? 'manager' : roles[0];
+    out(`Next: claude --agent ${first}${where === '.' ? '' : ` (from ${where})`}`);
+    out('Direct chat: .agentic-team/bin/<role> (.agentic-team\\bin\\<role>.cmd on Windows)');
+    out('Add .claude/ and .agentic-team/ to .gitignore if you do not want them committed.');
+  };
+  const code = await skillsStep();
+  summary();
+  return code;
+
+  async function skillsStep() {
+    // ---- third-party skills --------------------------------------------------
+    if (o.noSkills || !cmds.length) {
+      if (o.dry) out('dry run: nothing was changed');
+      return 0;
+    }
+    out('');
+    out("Third-party skills are other people's code. Read each one before you install it.");
+    for (const c of cmds) out(`RUN ${c}`);
+    if (o.dry) { out('dry run: nothing was changed or installed'); return 0; }
+
+    if (olderThan(io.nodeVersion, SKILLS_NODE)) {
+      err(`warning: the skills CLI declares Node ${SKILLS_NODE.join('.')} or later and this is Node ${io.nodeVersion}. The files were copied; no skill was installed. Upgrade Node, then run the RUN commands above yourself (inside ${TARGET}).`);
+      return 1;
+    }
+    const npxCli = findNpxCli({ execPath, path, fs });
+    if (!npxCli && (platform === 'win32' || !onPath('npx', { env, path, fs, platform }))) {
+      err(platform === 'win32'
+        ? `NOTE: npm's npx-cli.js was not found next to node.exe, so no skill was installed. Run the RUN commands above yourself in a terminal (inside ${TARGET}).`
+        : `NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
+      return o.yes ? 1 : 0;
+    }
+    if (!o.yes) {
+      out(`Install ${cmds.length} third-party skills into ${TARGET}? [y/N] `);
+      const answer = await readLine(stdin);
+      if (!['y', 'Y', 'yes', 'YES'].includes(answer.trim())) { out('Skipped third-party skills.'); return 0; }
+    }
+    let failed = 0;
+    for (const c of cmds) {
+      if (/ -g( -y)?$/.test(c)) out(`NOTE: this command installs globally for your user, not into ${TARGET}: ${c}`);
+      out(`+ (cd ${TARGET}) ${c}`);
+      let status;
+      try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, platform, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
+      if (status !== 0) { err(`warning: command failed: ${c}`); failed++; }
+    }
+    if (failed) { err(`error: ${failed} skill install command(s) failed`); return 1; }
     return 0;
   }
-  out('');
-  out("Third-party skills are other people's code. Read each one before you install it.");
-  for (const c of cmds) out(`RUN ${c}`);
-  if (o.dry) { out('dry run: nothing was changed or installed'); return 0; }
+}
 
-  if (olderThan(io.nodeVersion, SKILLS_NODE)) {
-    err(`warning: the skills CLI declares Node ${SKILLS_NODE.join('.')} or later and this is Node ${io.nodeVersion}. The files were copied; no skill was installed. Upgrade Node, then run the RUN commands above yourself (inside ${TARGET}).`);
-    return 1;
-  }
-  const npxCli = findNpxCli({ execPath, path, fs });
-  if (!npxCli && (platform === 'win32' || !onPath('npx', { env, path, fs, platform }))) {
-    err(platform === 'win32'
-      ? `NOTE: npm's npx-cli.js was not found next to node.exe, so no skill was installed. Run the RUN commands above yourself in a terminal (inside ${TARGET}).`
-      : `NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
-    return o.yes ? 1 : 0;
-  }
-  if (!o.yes) {
-    out(`Install ${cmds.length} third-party skills into ${TARGET}? [y/N] `);
-    const answer = await readLine(stdin);
-    if (!['y', 'Y', 'yes', 'YES'].includes(answer.trim())) { out('Skipped third-party skills.'); return 0; }
-  }
-  let failed = 0;
-  for (const c of cmds) {
-    if (/ -g( -y)?$/.test(c)) out(`NOTE: this command installs globally for your user, not into ${TARGET}: ${c}`);
-    out(`+ (cd ${TARGET}) ${c}`);
-    let status;
-    try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, platform, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
-    if (status !== 0) { err(`warning: command failed: ${c}`); failed++; }
-  }
-  if (failed) { err(`error: ${failed} skill install command(s) failed`); return 1; }
-  return 0;
+// Nearest role name by edit distance (at most 2), for a "did you mean" hint.
+export function closest(name, options) {
+  const dist = (a, b) => {
+    const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+    for (let j = 1; j <= b.length; j++) d[0][j] = j;
+    for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) {
+      d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+    return d[a.length][b.length];
+  };
+  let best = null;
+  let bestD = 3;
+  for (const o of options) { const k = dist(name, o); if (k < bestD) { best = o; bestD = k; } }
+  return best;
 }
 
 // The skills CLI's declared engine (npm view skills engines, 2026-12-01: node >=22.20.0).

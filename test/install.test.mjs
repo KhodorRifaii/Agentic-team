@@ -265,3 +265,39 @@ test('win1: without npx-cli.js off Windows, npx on PATH is run directly with an 
   assert.equal(none.code, 0);
   assert.match(none.err, /npx was not found/);
 });
+
+test('install ends with a summary and next steps, with paths relative to the current folder', async () => {
+  const base = tmpDir();
+  const t = path.join(base, 'proj');
+  const r = await run(['--all', '--no-skills', '--target', t], { cwd: base });
+  assert.equal(r.code, 0, r.err);
+  const tail = r.out.split('\n').slice(-4);
+  assert.deepEqual(tail, [
+    'Installed 5 roles into proj.',
+    'Next: claude --agent manager (from proj)',
+    'Direct chat: .agentic-team/bin/<role> (.agentic-team\\bin\\<role>.cmd on Windows)',
+    'Add .claude/ and .agentic-team/ to .gitignore if you do not want them committed.',
+  ]);
+  assert.match(r.out, new RegExp(`^copied     ${path.join('proj', '.claude', 'agents', 'manager.md').replace(/\\/g, '\\\\')}$`, 'm'));
+  const here = await run(['qa-engineer', '--no-skills', '--force', '--target', t], { cwd: t });
+  assert.ok(here.out.includes('Installed 1 role into .') && here.out.includes('Next: claude --agent qa-engineer\n'), here.out);
+});
+
+test('dry run ends with a one-line summary and changes nothing', async () => {
+  const base = tmpDir();
+  const r = await run(['manager', '--dry-run', '--target', path.join(base, 'p')], { cwd: base });
+  assert.equal(r.code, 0, r.err);
+  assert.equal(r.out.split('\n').at(-1), 'Dry run: would install 1 role into p. Nothing was changed.');
+  assert.equal(fs.existsSync(path.join(base, 'p')), false);
+});
+
+test('a mistyped role gets a did-you-mean hint; a far-off name gets none', async () => {
+  let r = await run(['managr']);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /unknown role: managr .*Did you mean manager\?$/);
+  r = await run(['qa-enginer']);
+  assert.match(r.err, /Did you mean qa-engineer\?$/);
+  r = await run(['wizard']);
+  assert.equal(r.code, 1);
+  assert.ok(!/Did you mean/.test(r.err), r.err);
+});
