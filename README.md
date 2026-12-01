@@ -1,6 +1,6 @@
 # Agentic-team
 
-Five Claude Code agents (a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager) written to work from briefs, send their work through an independent QA check, and wait for your yes before anything leaves your project.
+Five Claude Code agents (a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager) that work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
 
 ## Try it
 
@@ -16,7 +16,7 @@ The manager's instructions tell it to write a brief, hand it to the AI engineer,
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Clone this repo next to your project, then install all five roles into the project.
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Open a terminal in the folder that contains your project (here `my-project`), clone this repo there, then go into your project and install all five roles.
 
 bash or zsh:
 

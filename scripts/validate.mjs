@@ -295,6 +295,30 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(!probs.length, 'README.md passes check-readme (options, roles, links, 180 lines, no hype words)', probs.slice(0, 3).join('; '));
     const rm = read('README.md');
     check(rm.includes('written and unit-tested with simulated paths; not yet run on Windows'), 'README.md Limits states that Windows is not yet run');
+    // Honest-limits lines that must stay (a deleted line fails the build).
+    const tryIt = section(rm, 'Try it').join('\n');
+    check(tryIt.includes('No recorded run shows this yet'), 'README.md Try it says no recorded run exists yet');
+    const limits = section(rm, 'Limits').join('\n');
+    for (const [label, phrase] of [
+      ['Claude Code only', 'Claude Code only.'],
+      ['no measured comparison', 'No measured comparison of this team against a single agent yet.'],
+      ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
+      ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
+      ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],
+      ['allow-list only in main-session mode', 'only works when the manager runs as the main session'],
+      ['sync only through board.md', 'They sync only through `board.md`'],
+    ]) check(limits.includes(phrase), `README.md Limits keeps: ${label}`, `missing: ${phrase}`);
+    // No badges or star counts.
+    const badge = splitLines(rm).map((l, i) => [i + 1, l]).filter(([, l]) => /shields\.io/i.test(l) || /\bstars?\b/i.test(l));
+    check(!badge.length, 'README.md has no shields.io badge and no star count', badge.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));
+    // Node versions in the README match package.json engines and the installer's skills check.
+    let engMin = '';
+    try { engMin = (JSON.parse(read('package.json')).engines?.node || '').match(/(\d+(?:\.\d+)*)/)?.[1] || ''; } catch { engMin = ''; }
+    const sk = (read('install.mjs').match(/const SKILLS_NODE = \[(\d+), (\d+), (\d+)\];/) || []).slice(1, 3).join('.');
+    const nodeNums = [...rm.matchAll(/Node(?:\.js)? (\d+(?:\.\d+)?)/g)].map((m) => m[1]);
+    const strayNums = nodeNums.filter((v) => v !== engMin && v !== sk);
+    check(!!engMin && !!sk && rm.includes(`Node.js ${engMin} or later`) && rm.includes(`the installer needs Node ${engMin} or later`) && rm.includes(`the skills step needs Node ${sk} or later`) && !strayNums.length,
+      `README.md Node versions match package.json (${engMin}) and the installer's skills check (${sk})`, `found: ${nodeNums.join(', ')}`);
   }
   // Example files are labelled as format examples, never as real output.
   for (const f of ['examples/brief.md', 'examples/qa-verdict.md', 'examples/marketing-draft.md']) {

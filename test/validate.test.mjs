@@ -159,3 +159,35 @@ test('the README rules are part of the validator', () => {
   fs.writeFileSync(ex, fs.readFileSync(ex, 'utf8').replace('> Format example, not real output.', '> Real output.'));
   assert.ok(fails(validate(root3)).some((x) => x.includes('labelled as a format example')));
 });
+
+const readmeMutations = [
+  ['the no-recorded-run sentence is removed', (t) => t.replace('No recorded run shows this yet (see [Limits](#limits)).', ''), 'no recorded run exists yet'],
+  ['the Claude Code only line is removed', (t) => t.replace('- Claude Code only. The agent files use Claude Code\'s subagent format.\n', ''), 'Claude Code only'],
+  ['the measured-comparison line is removed', (t) => t.replace('- No measured comparison of this team against a single agent yet.\n', ''), 'no measured comparison'],
+  ['the SendMessage limit is removed', (t) => t.replace('the manager continuing a subagent with `SendMessage`, ', ''), 'SendMessage not tested'],
+  ['the QA-can-edit limit is removed', (t) => t.replace('QA has Bash and PowerShell, which can still change files, so', 'So'), 'QA can still change files'],
+  ['the allow-list limit is removed', (t) => t.replace('only works when the manager runs as the main session', 'works'), 'allow-list only in main-session mode'],
+  ['the board.md sync limit is removed', (t) => t.replace('They sync only through `board.md`', 'They sync'), 'sync only through board.md'],
+  ['a shields.io badge is added', (t) => t.replace('# Agentic-team\n', '# Agentic-team\n\n![tests](https://img.shields.io/badge/tests-passing-green)\n'), 'no shields.io badge'],
+  ['a star count is added', (t) => t + '\nOver 100 stars on GitHub.\n', 'no shields.io badge and no star count'],
+  ['the README Node version changes', (t) => t.replace('Node.js 20 or later', 'Node.js 18 or later'), 'README.md Node versions match'],
+  ['the skills Node version changes', (t) => t.replace('the skills step needs Node 22.20 or later', 'the skills step needs Node 22 or later'), 'README.md Node versions match'],
+];
+for (const [name, mutate, expect] of readmeMutations) {
+  test(`README rule bites: ${name}`, () => {
+    const root = repoCopy();
+    const rd = path.join(root, 'README.md');
+    const before = fs.readFileSync(rd, 'utf8');
+    const after = mutate(before);
+    assert.notEqual(after, before, 'mutation did not change the README');
+    fs.writeFileSync(rd, after);
+    assert.ok(fails(validate(root)).some((x) => x.includes(expect)), `no FAIL mentions '${expect}'`);
+  });
+}
+
+test('README rule bites: package.json engines change without a README update', () => {
+  const root = repoCopy();
+  const pj = path.join(root, 'package.json');
+  fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=20"', '">=22"'));
+  assert.ok(fails(validate(root)).some((x) => x.includes('README.md Node versions match')));
+});
