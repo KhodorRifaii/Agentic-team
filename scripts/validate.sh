@@ -76,7 +76,7 @@ for a in json.load(open("roster.json"))["agents"]: print(a["name"])'; }
 
 REQUIRED="LICENSE .gitignore roster.json docs/claude-code-facts.md
 shared/approvals.md shared/brief-template.md shared/report-template.md
-shared/lessons-template.md shared/board-template.md shared/decisions-template.md shared/agent-rules.md docs/folders.md install.sh scripts/build-skills-md.sh SKILLS.md scripts/bad-commands.txt scripts/good-commands.txt
+shared/lessons-template.md shared/board-template.md shared/decisions-template.md shared/agent-rules.md docs/folders.md install.sh scripts/build-skills-md.sh SKILLS.md scripts/bad-commands.txt scripts/good-commands.txt skills/assemble/SKILL.md skills/new-agent/SKILL.md
 templates/agent/agent.md templates/agent/skills.tsv templates/agent/lessons.md
 scripts/validate.sh"
 missing=""
@@ -150,6 +150,15 @@ check_frontmatter() {
 }
 for f in agents/*/agent.md skills/*/SKILL.md; do
   [ -f "$f" ] && check_frontmatter "$f"
+done
+
+# ---- 3b. setup skills: line cap (150) and a "Use when" description --------
+
+for f in skills/*/SKILL.md; do
+  [ -f "$f" ] || continue
+  lines=$(wc -l < "$f" | tr -d ' ')
+  if [ "$lines" -le 150 ]; then pass "line cap (150) for $f: $lines"; else fail "line cap (150) for $f" "$lines lines"; fi
+  case "$(fm_get "$f" description)" in "Use when"*) pass "description starts with Use when: $f" ;; *) fail "description starts with Use when: $f" ;; esac
 done
 
 # ---- 4. tools line: Agent(a, b, c) is ONE token ----------------------------
@@ -264,7 +273,12 @@ for tsv in agents/*/skills.tsv; do
   badcmd=$(awk -F'\t' 'FNR>1 && NF { print $4 }' "$tsv" | grep -v -E "$CMD_RE" | head -2 | tr '\n' ';')
   rows=$(awk 'FNR>1 && NF' "$tsv" | wc -l | tr -d ' ')
   badchars=$(awk -F'\t' 'FNR>1 && NF { for (i = 1; i <= 3; i++) if ($i ~ /[<>`|]/ || $i == "") printf "line %d column %d; ", FNR, i }' "$tsv")
-  if [ "$rows" = 0 ]; then fail "skills.tsv has at least one row: $tsv" "header only; add rows (or remove the role's skills file by decision)"
+  role_of=$(basename "$(dirname "$tsv")")
+  pack_of=$(python3 -I -c 'import json,sys
+for a in json.load(open("roster.json"))["agents"]:
+    if a["name"] == sys.argv[1]: print(a["pack"])' "$role_of")
+  # Decision: core agents must list at least one verified skill; custom agents (made with /new-agent) may have a header-only file.
+  if [ "$rows" = 0 ] && [ "$pack_of" = "core" ]; then fail "core skills.tsv has at least one row: $tsv" "header only; core agents need at least one verified row"
   elif [ -n "$badchars" ]; then fail "skills.tsv columns 1-3 are non-empty and free of < > backtick and pipe: $tsv" "$badchars"
   elif [ -n "$badcols" ]; then fail "skills.tsv has 5 columns per row: $tsv" "$badcols"
   elif [ -n "$badcmd" ]; then fail "skills.tsv install commands match the allowed pattern: $tsv" "$badcmd"
