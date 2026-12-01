@@ -29,7 +29,8 @@ export function checkReadme(text, file, { opts, roles }) {
   const dir = path.dirname(file);
   const lines = splitLines(text);
   if (lines.length > MAX_LINES) problems.push(`${lines.length} lines, more than ${MAX_LINES}`);
-  const roleOk = (r) => roles.includes(r) || r === '<role>' || r === '<role>.cmd' || roles.map((x) => `${x}.cmd`).includes(r);
+  // A plugin install names agents agentic-team:<role>.
+  const roleOk = (r0) => { const r = r0.replace(/^agentic-team:/, ''); return roles.includes(r) || r === '<role>' || r === '<role>.cmd' || roles.map((x) => `${x}.cmd`).includes(r); };
   lines.forEach((raw, i) => {
     const n = i + 1;
     if (HYPE_RE.test(raw)) problems.push(`line ${n}: hype word: ${raw.match(HYPE_RE)[0]}`);

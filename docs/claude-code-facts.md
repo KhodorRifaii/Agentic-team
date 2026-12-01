@@ -178,3 +178,43 @@ This plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts
 ### 9.6 Read-only plugin commands (confirmed in `claude plugin --help`, 2.1.333)
 
 `claude plugin validate [options] <path>` ("Validate a plugin or marketplace manifest, or the skills, agents, and commands in a directory"; options `--strict`, `--json`, `--profile directory`) and `claude plugin details <name>` ("Show a plugin's component inventory and projected token cost"; it needs an installed plugin).
+
+### 9.7 `claude plugin validate` on this repo (2026-12-02, Claude Code 2.1.333)
+
+`claude plugin validate .` and `claude plugin validate --strict .` from the repo root both exit 0. Full output of the `--strict` run (the repo path replaced with `<repo>`):
+
+```text
+Validating marketplace manifest: <repo>/.claude-plugin/marketplace.json
+
+Provides:
+
+  ❯ skills: agentic-team:agentic-team-init
+  ❯ skills: agentic-team:assemble
+  ❯ skills: agentic-team:new-agent
+  ❯ agents: agentic-team:ai-engineer
+  ❯ agents: agentic-team:manager
+  ❯ agents: agentic-team:marketing-specialist
+  ❯ agents: agentic-team:project-manager
+  ❯ agents: agentic-team:qa-engineer
+
+Hosts not read for: skills (3)
+
+Plugin directory checks for <repo>. The plugin directory is the catalog that plugins are submitted to; this is a subset of what it runs.
+
+⚠ Found 1 plugin directory warning:
+
+  ❯ .claude-plugin/plugin.json icon: No icon (ICON_MISSING). No icon found in the plugin. The validator looked for `icon` in plugin.json and for a file at .claude-plugin/icon.png or .svg, assets/icon.png or .svg, or a similar path.
+    Fix: Add a square PNG to the plugin folder at .claude-plugin/icon.png, or set `icon` in plugin.json to the path of a square PNG or JPEG in the plugin: 512 to 2048 px on each side, under 2 MB. SVG and WebP are not accepted. That file may become the listing icon only once: the first time the plugin is saved or submitted in the developer portal. Adding or changing it later does not change the icon.
+
+About these checks:
+
+  ❯ This folder also holds a marketplace manifest. The plugin directory treats such a folder as a plugin, so these checks cover only the plugin in this folder. To check another plugin that the marketplace lists, run validate on that plugin's folder.
+
+These plugin directory checks do not change the result below.
+
+The directory also runs a safety scan and a policy review that this command does not.
+
+✔ Validation passed
+```
+
+The icon warning is one of the checks for Anthropic's directory listing ("These plugin directory checks do not change the result below"). No icon was added: the listing is not planned, and the docs say the first icon becomes the listing icon only once. An earlier run also printed advice that the README had no marketplace install line; the README plugin section now has one.

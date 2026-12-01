@@ -51,6 +51,19 @@ At the end the installer lists the third-party skills for the installed roles an
 
 If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
+## Install as a plugin (experimental)
+
+A second route, inside a Claude Code session:
+
+```text
+/plugin marketplace add KhodorRifaii/Agentic-team
+/plugin install agentic-team@agentic-team-marketplace
+```
+
+On Claude Code 2.1.275 or later one step also works: `/plugin install agentic-team --marketplace KhodorRifaii/Agentic-team`. Then run `/agentic-team:agentic-team-init` in your project to create the team files.
+
+Not tested by us: nobody has installed this plugin in a real Claude Code yet. `claude --agent agentic-team:manager` and the manager's allow-list with plugin-scoped agent names are UNVERIFIED and need a live test. The plugin docs say: "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." ([plugin security](https://code.claude.com/docs/en/plugins/security.md)) This plugin ships no hooks, MCP servers or `bin/`.
+
 ## Try it
 
 Open your project and start the manager:

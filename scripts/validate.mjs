@@ -365,6 +365,13 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['allow-list only in main-session mode', 'only works when the manager runs as the main session'],
       ['sync only through board.md', 'They sync only through `board.md`'],
     ]) check(limits.includes(phrase), `README.md Limits keeps: ${label}`, `missing: ${phrase}`);
+    // The plugin section stays honest: untested, unverified names, the docs' security sentence.
+    const plug = section(rm, 'Install as a plugin (experimental)').join('\n');
+    for (const [label, phrase] of [
+      ['plugin route not tested', 'Not tested by us: nobody has installed this plugin in a real Claude Code yet.'],
+      ['plugin agent names unverified', 'are UNVERIFIED and need a live test'],
+      ['plugin security sentence', '"A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges."'],
+    ]) check(plug.includes(phrase), `README.md plugin section keeps: ${label}`, `missing: ${phrase}`);
     // No badges or star counts.
     const badge = splitLines(rm).map((l, i) => [i + 1, l]).filter(([, l]) => /shields\.io/i.test(l) || /\bstars?\b/i.test(l));
     check(!badge.length, 'README.md has no shields.io badge and no star count', badge.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));

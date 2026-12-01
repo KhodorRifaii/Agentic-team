@@ -20,6 +20,12 @@ The skills CLI that installs third-party skills declares Node 22.20 or later. On
 
 The block writer found something it will not change on its own: a symlinked or non-UTF-8 `CLAUDE.md`, or markers in an odd state (start without end, two blocks). Fix the file by hand and run `/assemble` again.
 
+## Plugin agents do not show up (plugin route, experimental)
+
+- In your shell, run `claude plugin validate .` in the repo folder (it checks the manifests and lists the agents and skills) and, after installing, `claude plugin details agentic-team` (it lists what the installed plugin provides). Both commands only read.
+- Plugin agents are named `agentic-team:<role>`, for example `claude --agent agentic-team:manager`. This form is documented for plugin agents but not yet tested with this plugin.
+- The plugin does not create the project files on its own: run `/agentic-team:agentic-team-init` first.
+
 ## Windows
 
 The unit tests and the validator pass in GitHub Actions on `windows-latest`. These notes are still unverified, because nothing has been tried by hand on a real Windows machine (see `docs/open-items.md`).

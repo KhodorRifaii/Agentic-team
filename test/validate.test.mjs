@@ -362,3 +362,26 @@ for (const [name, mutate, expect] of pluginMutations) {
     assert.ok(f.some((x) => x.includes(expect)), `no FAIL mentions '${expect}': ${f.join(' | ')}`);
   });
 }
+
+const readmePluginMutations = [
+  ['the untested line is removed', 'Not tested by us: nobody has installed this plugin in a real Claude Code yet. ', '', 'plugin route not tested'],
+  ['the unverified names line is weakened', 'are UNVERIFIED and need a live test', 'work', 'plugin agent names unverified'],
+  ['the security quote is removed', '"A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges."', 'plugins are safe.', 'plugin security sentence'],
+];
+for (const [name, from, to, expect] of readmePluginMutations) {
+  test(`README plugin rule bites: ${name}`, () => {
+    const root = repoCopy();
+    const rd = path.join(root, 'README.md');
+    const t = fs.readFileSync(rd, 'utf8');
+    assert.ok(t.includes(from));
+    fs.writeFileSync(rd, t.replace(from, to));
+    assert.ok(fails(validate(root)).some((x) => x.includes(expect)), expect);
+  });
+}
+
+test('check-readme accepts plugin-scoped role names and still refuses unknown ones', () => {
+  const h = helpOptions();
+  const file = path.join(ROOT, 'README.md');
+  assert.deepEqual(checkReadme('Run `claude --agent agentic-team:manager`.\n', file, h), []);
+  assert.equal(checkReadme('Run `claude --agent agentic-team:wizard`.\n', file, h).length, 1);
+});

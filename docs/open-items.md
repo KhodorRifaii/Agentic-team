@@ -28,6 +28,16 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] No test races a second writer against the no-clobber create. `createExclusive()` itself is tested against an existing file, folder and link (EEXIST, content unchanged), and a source check makes every create-new path use it.
 - [x] Parity with the bash tooling before it was deleted: nine installer fixtures gave the same stdout, stderr, exit code and files (only the new `.cmd` launchers and `board-append.mjs` differ, and a symlinked target is now refused instead of followed); SKILLS.md bytes and every validator check label matched at the commit that added the Node validator.
 
+## Plugin route (experimental)
+
+- [x] `claude plugin validate .` and `claude plugin validate --strict .` pass (Claude Code 2.1.333, 2026-12-02); output in `docs/claude-code-facts.md` section 9.7. Its one plugin-directory warning (no icon) is for Anthropic's directory listing only and was not acted on.
+- [ ] A live install of the plugin from the marketplace (`/plugin marketplace add`, `/plugin install`) has not been done.
+- [ ] Whether the manager's `Agent(...)` allow-list matches plugin-scoped names (`agentic-team:ai-engineer`) is unknown; needs a live test.
+- [ ] `claude --agent agentic-team:<role>` (and the plugin-mode launchers) has not been run.
+- [ ] `/agentic-team:agentic-team-init` has not been run in a real session (its installer path is covered by `node --test`).
+- [ ] The scoped skill names (`/agentic-team:assemble`, `/agentic-team:new-agent`, `/agentic-team:agentic-team-init`) were listed by `claude plugin validate`, not used in a session.
+- [ ] Follow-up: add `claude plugin validate --strict .` to CI once the runner can install Claude Code; not done, because the CI runner may not have it.
+
 ## Later steps, changed by Step P
 
 - Step 5a (README): install is `git clone` then `node install.mjs --all`, with bash or zsh and PowerShell examples, and the Windows line above in Limits.

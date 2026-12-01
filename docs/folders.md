@@ -10,3 +10,5 @@
 | `.agentic-team/lessons/<role>.md` | manager (subagent runs) | One dated line per lesson |
 
 The installer (`node install.mjs`) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the installer only when `marketing-specialist` is installed. The rules behind this table are in `shared/agent-rules.md`.
+
+In the plugin route, `/agentic-team:agentic-team-init` creates the same `.agentic-team/` folders and `drafts/` (through `install.mjs --state-only`); the agents and skills stay in the plugin, so no `.claude/` files are written.

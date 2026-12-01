@@ -17,6 +17,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 - Docs: README, how it works, design decisions with quoted sources, open items, troubleshooting, and format examples for every role.
 - Community files: contributing and security guides, issue and pull request templates.
 - CI: `node --test` and the validator on Linux, macOS and Windows with Node 20 and 22.
+- Plugin route (experimental): the repo is also a Claude Code plugin and marketplace, with `/agentic-team:agentic-team-init` to create the project files through `install.mjs --state-only`. `claude plugin validate` passes; nobody has installed it live yet.
 
 ### Changed
 
