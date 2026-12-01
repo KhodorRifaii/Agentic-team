@@ -191,3 +191,42 @@ test('README rule bites: package.json engines change without a README update', (
   fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=20"', '">=22"'));
   assert.ok(fails(validate(root)).some((x) => x.includes('README.md Node versions match')));
 });
+
+const ciMutations = [
+  ['CONTRIBUTING.md deleted', 'CONTRIBUTING.md', null, 'required files exist'],
+  ['an issue template deleted', '.github/ISSUE_TEMPLATE/skill_suggestion.yml', null, 'required files exist'],
+  ['an email in SECURITY.md', 'SECURITY.md', (t) => t + `\nWrite to ${['security', 'example.org'].join('@')}.\n`, 'SECURITY.md has no email address'],
+  ['SECURITY.md loses private reporting', 'SECURITY.md', (t) => t.split('private vulnerability reporting').join('issues'), 'private vulnerability reporting'],
+  ['windows dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('[ubuntu-latest, macos-latest, windows-latest]', '[ubuntu-latest, macos-latest]'), 'ubuntu, macos and windows'],
+  ['Node 20 dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('node: [20, 22]', 'node: [22]'), 'Node 20 and 22'],
+  ['permissions widened', '.github/workflows/validate.yml', (t) => t.replace('  contents: read', '  contents: write'), 'contents: read only'],
+  ['pull_request_target added', '.github/workflows/validate.yml', (t) => t.replace('  pull_request:\n', '  pull_request_target:\n'), 'never uses pull_request_target'],
+  ['a secret used', '.github/workflows/validate.yml', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          TOKEN: ${{ secrets.TOKEN }}'), 'no secrets'],
+  ['--release passed in CI', '.github/workflows/validate.yml', (t) => t.replace('run: node scripts/validate.mjs', 'run: node scripts/validate.mjs --release'), 'never passes --release'],
+  ['a skill install in CI', '.github/workflows/validate.yml', (t) => t.replace('run: node --test', 'run: npx -y skills add a/b -y'), 'installs no skills'],
+  ['an action pinned to a tag', '.github/workflows/validate.yml', (t) => t.replace(/actions\/checkout@[0-9a-f]{40} # v[0-9.]+/, 'actions/checkout@v7'), 'pinned to a full commit SHA'],
+  ['a tab in a YAML file', '.github/ISSUE_TEMPLATE/config.yml', (t) => t.replace('  - name:', '\t- name:'), 'YAML shape ok'],
+];
+for (const [name, rel, mutate, expect] of ciMutations) {
+  test(`community and CI rule bites: ${name}`, () => {
+    const root = repoCopy();
+    const p = path.join(root, ...rel.split('/'));
+    if (mutate === null) fs.rmSync(p);
+    else {
+      const before = fs.readFileSync(p, 'utf8');
+      const after = mutate(before);
+      assert.notEqual(after, before, 'mutation did not change the file');
+      fs.writeFileSync(p, after);
+    }
+    assert.ok(fails(validate(root)).some((x) => x.includes(expect)), `no FAIL mentions '${expect}': ${fails(validate(root)).join(' | ')}`);
+  });
+}
+
+test('CI behaviour: without .private-words the scan is skipped (not failed) and no git check runs without --release', () => {
+  const root = repoCopy();
+  fs.rmSync(path.join(root, '.private-words'), { force: true });
+  const r = validate(root, { privateWordsFile: path.join(root, 'no-such-file') });
+  assert.equal(r.failed, 0, fails(r).join(' | '));
+  assert.ok(r.lines.includes('SKIP private-word scan (no .private-words file)'));
+  assert.ok(!r.lines.some((l) => l.includes('release:')));
+});

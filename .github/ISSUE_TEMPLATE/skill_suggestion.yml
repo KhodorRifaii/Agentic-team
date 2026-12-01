@@ -1,0 +1,40 @@
+name: Skill suggestion
+description: Suggest a third-party skill for a role's list in SKILLS.md.
+labels: [skill-suggestion]
+body:
+  - type: markdown
+    attributes:
+      value: Skills are linked, never copied. A skill is listed only when its source repository exists, its licence permits commercial use and is not copyleft, and the install command matches the installer's pattern.
+  - type: input
+    id: role
+    attributes:
+      label: Role
+    validations:
+      required: true
+  - type: input
+    id: source
+    attributes:
+      label: Source (owner/repo and skill name)
+      description: For example `owner/repo@skill-name`.
+    validations:
+      required: true
+  - type: input
+    id: licence
+    attributes:
+      label: Licence, and where you read it
+      description: Link to the licence file.
+    validations:
+      required: true
+  - type: input
+    id: command
+    attributes:
+      label: Install command
+      description: The form `npx -y skills add owner/repo --skill name -y`.
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why it fits the role
+    validations:
+      required: true

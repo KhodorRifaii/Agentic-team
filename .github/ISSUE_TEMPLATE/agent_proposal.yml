@@ -1,0 +1,39 @@
+name: Agent proposal
+description: Propose a new role for the team.
+labels: [agent-proposal]
+body:
+  - type: markdown
+    attributes:
+      value: A new role is made with the `/new-agent` skill and must pass `node scripts/validate.mjs`. New roles are draft-only for external actions and never get the `Agent` tool.
+  - type: input
+    id: role
+    attributes:
+      label: Role name
+      description: Lowercase letters, digits and hyphens, 2 to 31 characters, starting with a letter (for example `data-analyst`).
+    validations:
+      required: true
+  - type: textarea
+    id: job
+    attributes:
+      label: Job in one sentence
+    validations:
+      required: true
+  - type: textarea
+    id: io
+    attributes:
+      label: Inputs and outputs
+      description: What a brief must contain, and what the role returns.
+    validations:
+      required: true
+  - type: input
+    id: tools
+    attributes:
+      label: Tools it needs, and why
+      description: Start from Read, Grep, Glob, Skill. Explain each extra tool.
+    validations:
+      required: true
+  - type: textarea
+    id: external
+    attributes:
+      label: External actions
+      description: Anything that posts, sends, publishes, spends, deploys or contacts someone. These stay drafts for the human.

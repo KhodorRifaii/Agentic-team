@@ -1,0 +1,41 @@
+name: Bug report
+description: Something in the installer, the validator, an agent file or a setup skill does not work as written.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not paste secrets, tokens or private project files. For a security problem, use private vulnerability reporting instead (see SECURITY.md).
+  - type: input
+    id: version
+    attributes:
+      label: Commit or version
+      description: The commit hash of your clone (`git rev-parse --short HEAD`).
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, Windows (PowerShell), Windows (Git Bash), WSL, Other]
+    validations:
+      required: true
+  - type: input
+    id: node
+    attributes:
+      label: Node version
+      description: Output of `node --version`.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The exact commands you ran.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What you expected and what happened
+    validations:
+      required: true

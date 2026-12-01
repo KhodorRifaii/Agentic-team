@@ -45,6 +45,12 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [ ] The README has no demo transcript yet. Step 5b adds one from a real run, or leaves the section out if the run fails.
 
+## Community files and CI (Step 6)
+
+- [ ] `.github/workflows/validate.yml` is configured (ubuntu, macos and windows with Node 20 and 22; actions pinned to `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.1.0 `949feb2413d6458794dcd2491c4babbbce0c15c1`, checked 2026-12-01 with the GitHub tags API and `git ls-remote`). It has not run yet; the Windows and Node 20 items above stay open until it passes.
+- [ ] The workflow was not linted with `actionlint` (not installed). The YAML files parse with Ruby's YAML loader, and the validator checks their shape and the workflow's rules.
+- [ ] No code of conduct file: the maintainer decides.
+
 ## The maintainer does personally
 
 - [ ] Push the repository.

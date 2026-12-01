@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/KhodorRifaii/Agentic-team/security/advisories/new
+    about: Use GitHub's private vulnerability reporting, not a public issue.

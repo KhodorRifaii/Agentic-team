@@ -81,7 +81,10 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
-    'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md'];
+    'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
+    'CONTRIBUTING.md', 'SECURITY.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
+    '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
+    '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));
   check(!missing.length, 'required files exist', `missing: ${missing.join(' ')}`);
 
@@ -323,6 +326,34 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   // Example files are labelled as format examples, never as real output.
   for (const f of ['examples/brief.md', 'examples/qa-verdict.md', 'examples/marketing-draft.md']) {
     if (exists(f)) check(read(f).startsWith('> Format example, not real output.'), `${f} is labelled as a format example`);
+  }
+  // ---- community files and CI ---------------------------------------------------
+  if (exists('SECURITY.md')) {
+    const sec = read('SECURITY.md');
+    check(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.test(sec), 'SECURITY.md has no email address');
+    check(sec.includes('private vulnerability reporting'), 'SECURITY.md points to private vulnerability reporting');
+    check(sec.includes('## Third-party skills') && sec.includes('written instructions'), 'SECURITY.md covers third-party skills and the written draft-only rule');
+  }
+  const WF = '.github/workflows/validate.yml';
+  if (exists(WF)) {
+    const wf = read(WF);
+    const wl = splitLines(wf);
+    check(/^permissions:\n  contents: read$/m.test(wf) && !/write/.test(wl.filter((l) => /^\s*[a-z-]+: (write|read)/.test(l)).join('\n')), 'workflow permissions are contents: read only');
+    check(wl.some((l) => /^\s+os: \[ubuntu-latest, macos-latest, windows-latest\]$/.test(l)), 'workflow matrix runs ubuntu, macos and windows');
+    check(wl.some((l) => /^\s+node: \[20, 22\]$/.test(l)), 'workflow matrix runs Node 20 and 22');
+    check(!/pull_request_target/.test(wf), 'workflow never uses pull_request_target');
+    check(!/secrets\./.test(wf) && !/--release/.test(wl.filter((l) => !/^\s*#/.test(l)).join('\n')), 'workflow uses no secrets and never passes --release');
+    check(!/skills\s+(add|a|i|install)(\s|$)/i.test(wf), 'workflow installs no skills');
+    check(wl.some((l) => l.trim() === 'run: node --test') && wl.some((l) => l.trim() === 'run: node scripts/validate.mjs'), 'workflow runs node --test and node scripts/validate.mjs');
+    const uses = wl.filter((l) => /^\s*-?\s*uses:/.test(l));
+    check(uses.length >= 2 && uses.every((l) => /uses: [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/.test(l)), 'workflow actions are pinned to a full commit SHA with the tag in a comment', uses.join(' | '));
+  }
+  // Small structural YAML check for the .github files (no YAML library): no tabs,
+  // indentation in steps of two spaces, no trailing spaces, and a final newline.
+  for (const rel of listFiles(root).filter((f) => f.startsWith('.github/') && /\.ya?ml$/.test(f))) {
+    const t = read(rel);
+    const bad = splitLines(t).map((l, i) => [i + 1, l]).filter(([, l]) => /\t/.test(l) || /\s+$/.test(l) || (l.match(/^ */)[0].length % 2 === 1));
+    check(!bad.length && t.endsWith('\n'), `YAML shape ok (no tabs, 2-space indents, no trailing spaces): ${rel}`, bad.slice(0, 2).map(([i]) => `line ${i}`).join(' '));
   }
   const g = generate(root);
   const cur = exists('SKILLS.md') ? read('SKILLS.md') : null;
