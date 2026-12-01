@@ -27,8 +27,10 @@ export function decodeStrict(buf, label) {
   if (buf.includes(0)) throw new Stop(`${label} has NUL bytes (UTF-16 or binary?); it must be UTF-8 text`);
   try {
     return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(buf);
-  } catch {
-    throw new Stop(`${label} is not valid UTF-8`);
+  } catch (e) {
+    // Only an invalid byte sequence means "not UTF-8"; any other error is reported as it is.
+    if (e && e.code === 'ERR_ENCODING_INVALID_ENCODED_DATA') throw new Stop(`${label} is not valid UTF-8`);
+    throw e;
   }
 }
 
@@ -78,7 +80,7 @@ export function writeBlock(file, blockFile, env = realEnv()) {
   }
   let block;
   let raw;
-  try { raw = fs.readFileSync(blockFile); } catch { throw new Stop(`cannot read the block file ${blockFile}`); }
+  try { raw = fs.readFileSync(blockFile); } catch (e) { throw new Stop(`cannot read the block file ${blockFile} (${e.code || e.message})`); }
   block = decodeStrict(raw, `the block file ${blockFile}`);
   const p = plan(current, block);
   if (current === null) {

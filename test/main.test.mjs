@@ -42,12 +42,21 @@ test('isMain compares real paths and is false for another file or no argv', { sk
   assert.equal(isMain(url, undefined), false);
 });
 
+// The relative entry is made from a temp working folder: on Windows CI the repo and
+// the temp folder sit on different drives, where path.relative() returns an absolute path.
 test('onPath skips relative PATH entries (they would resolve from the target folder)', () => {
-  const bin = tmpDir('agentic-relbin-');
+  const work = tmpDir('agentic-relbin-');
+  const bin = path.join(work, 'bin');
+  fs.mkdirSync(bin);
   fs.writeFileSync(path.join(bin, 'npx'), '');
   const env = (p) => ({ env: { PATH: p, PATHEXT: '' }, path, fs, platform: 'linux' });
-  assert.equal(onPath('npx', env(bin)), true);
-  const rel = path.relative(process.cwd(), bin);
-  assert.ok(!path.isAbsolute(rel));
-  assert.equal(onPath('npx', env(rel)), false);
+  const before = process.cwd();
+  process.chdir(work);
+  try {
+    assert.ok(fs.existsSync(path.join('bin', 'npx')), 'the relative entry would resolve from here');
+    assert.equal(onPath('npx', env('bin')), false);
+    assert.equal(onPath('npx', env(bin)), true);
+  } finally {
+    process.chdir(before);
+  }
 });
