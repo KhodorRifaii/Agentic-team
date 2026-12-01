@@ -1,0 +1,109 @@
+# Agentic-team
+
+Five Claude Code agents (a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager) written to work from briefs, send their work through an independent QA check, and wait for your yes before anything leaves your project.
+
+## Try it
+
+After installing (below), open your project and start the manager:
+
+```sh
+claude --agent manager
+```
+
+Then give it a goal in one line, for example: `Add a /health endpoint to the API and draft a short changelog note for it.`
+
+The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)).
+
+## Install
+
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Clone this repo next to your project, then install all five roles into the project.
+
+bash or zsh:
+
+```sh
+git clone https://github.com/KhodorRifaii/Agentic-team.git
+cd my-project
+node ../Agentic-team/install.mjs --all --dry-run
+node ../Agentic-team/install.mjs --all
+```
+
+PowerShell:
+
+```powershell
+git clone https://github.com/KhodorRifaii/Agentic-team.git
+cd my-project
+node ..\Agentic-team\install.mjs --all --dry-run
+node ..\Agentic-team\install.mjs --all
+```
+
+`--dry-run` prints every file it would write and every skill command it would run, and changes nothing. Pick single roles with `node ../Agentic-team/install.mjs manager qa-engineer`. Other options: `--target DIR`, `--global`, `--no-skills`, `--force`, `--yes`; see `node install.mjs --help`.
+
+At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later.
+
+To pick roles by answering a few questions instead, install with `--all` once and run `/assemble` in Claude Code.
+
+## The team
+
+| Role | Job | Never does alone |
+|---|---|---|
+| `manager` | Turns your goal into briefs, picks the agent, sends work through QA, reports to you. The only agent that talks to you. | Edit the builders' work; run external actions itself |
+| `ai-engineer` | Builds code and AI features (LLM apps, RAG, agents) and writes and tests prompts. | Push, deploy, publish, install or send anything; run destructive commands |
+| `qa-engineer` | Tests and reviews work against the brief. Verdict: READY, NEEDS FIXES or BLOCKED. | Edit the work it reviews |
+| `marketing-specialist` | Marketing plans, SEO audits, content briefs, search-ads plans and copy, all as drafts in `drafts/`. | Post, send, publish, spend money, or change an ad account or website |
+| `project-manager` | Specs, task lists, sprint plans and status reports from files in the repo. | Contact anyone (status reports are drafts for you); change code |
+
+## Two ways to work
+
+- Through the manager: `claude --agent manager`. It briefs the others, applies the QA gate and reports to you.
+- Directly with one role: `claude --agent <role>`, or the launcher `.agentic-team/bin/<role>` (`.agentic-team\bin\<role>.cmd` on Windows).
+- In a direct chat there is no QA, so the role reports DONE, not ready.
+- Both modes read and write `.agentic-team/board.md`; the manager reads it before every report.
+- The approval rules are the same in both.
+
+## How it works
+
+- Brief: the manager writes goal, context, what done means, limits and output format into `.agentic-team/briefs/`.
+- Agent: one role does the work, more only when the task splits into independent parts.
+- QA gate: `qa-engineer` gets the original brief and the work, never the builder's summary.
+- Your approval: posting, sending, spending, deploying, installing, deleting or contacting anyone waits for your yes in the chat.
+- Lessons: after a reviewed task the manager adds one dated line to that role's lessons file, which the role reads next time.
+
+More detail: [docs/how-it-works.md](docs/how-it-works.md). Why it is built this way, with sources: [docs/design-decisions.md](docs/design-decisions.md). Format examples (not real output): [examples/](examples/README.md).
+
+## Why a small team
+
+Claude Code's docs on agent teams suggest starting with 3 to 5 teammates. Anthropic reported that multi-agent systems in its research setup used about 15 times the tokens of a chat. One study found results ranging from +80.8% to -70.0% against a single agent, depending on the task, and found that central verification limited error spread. So the manager starts with one agent and adds more only when the work splits cleanly. Quotes and links: [docs/design-decisions.md](docs/design-decisions.md).
+
+## Skills
+
+Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exact install command, source and licence. This repo links to skills and never copies them. A skill is someone else's code: read it before you install it. Every role works without its skills.
+
+## Add a role
+
+Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job, inputs, outputs, tools and external actions, creates `agents/<role>/` from `templates/agent/`, adds the role to `roster.json`, suggests skills (search only, never installs) and runs `node scripts/validate.mjs`. It never commits. A new role is draft-only for external actions and never gets the `Agent` tool.
+
+## Limits
+
+- Claude Code only. The agent files use Claude Code's subagent format.
+- No measured comparison of this team against a single agent yet.
+- Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
+- Not yet tested end to end: a live skill install, starting each role with `claude --agent <role>`, the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
+- Windows: written and unit-tested with simulated paths; not yet run on Windows.
+- Written rules, not enforcement. QA has Bash and PowerShell, which can still change files, so "QA never edits" is a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
+- The manager's allow-list (`Agent(...)` with the four other roles) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
+- Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
+- Direct chats and manager chats are separate sessions. They sync only through `board.md`, and that sync is a convention an agent could skip.
+- Node: the installer needs Node 20 or later; the skills step needs Node 22.20 or later.
+
+## Contributing
+
+Add roles with `/new-agent`. Keep text original, link skills instead of copying them, keep external actions draft-only, and put no private data in the repo. Before a pull request, run:
+
+```sh
+node --test
+node scripts/validate.mjs
+```
+
+## Licence
+
+[MIT](LICENSE).

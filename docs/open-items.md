@@ -41,6 +41,10 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [ ] The unfilled-placeholder check in `scripts/validate.mjs` reads its list from `templates/agent/agent.md` (angle-bracket placeholders such as `<step>` and `<situations>`, the "One sentence" lines, whole-line notes in parentheses, and the Bash swap note). A finished agent that uses one of those exact tokens on purpose, for example the literal text `<step>`, fails too and must be reworded. Five tokens are allowed because finished agents use them: `<role>`, `<id>`, `<rule>`, `<what happened>`, `<one line>`.
 
+## README (Step 5a)
+
+- [ ] The README has no demo transcript yet. Step 5b adds one from a real run, or leaves the section out if the run fails.
+
 ## The maintainer does personally
 
 - [ ] Push the repository.
