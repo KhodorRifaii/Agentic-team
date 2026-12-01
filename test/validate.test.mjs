@@ -29,11 +29,13 @@ for (const m of mutations) {
   test(`mutation fails the validator: ${m.id}`, () => {
     const root = repoCopy();
     const p = path.join(root, ...m.file.split('/'));
+    if (m.delete) { fs.rmSync(p); } else if (m.create !== undefined) { fs.writeFileSync(p, m.create); } else {
     let s = fs.readFileSync(p, 'utf8');
     if (m.append) s += m.append;
     else if (m.crlf) s = s.replace(/\n/g, '\r\n');
     else { assert.ok(s.includes(m.old), `fixture text not found: ${m.old}`); s = m.all ? s.split(m.old).join(m.new) : s.replace(m.old, m.new); }
     fs.writeFileSync(p, s);
+    }
     const r = validate(root);
     assert.ok(r.failed >= 1, `validator passed after: ${m.id}`);
     assert.ok(fails(r).some((f) => f.includes(m.expect)), `no FAIL mentions '${m.expect}': ${fails(r).join(' | ')}`);
@@ -85,6 +87,14 @@ test('a clean copy of a real agent as a custom role passes (control)', () => {
   addAgent(root, 'data-analyst', pm, tools);
   const r = validate(root);
   assert.equal(r.failed, 0, fails(r).join(' | '));
+});
+
+test('a Windows device name as a role fails', () => {
+  const root = repoCopy();
+  const pm = fs.readFileSync(path.join(root, 'agents', 'project-manager', 'agent.md'), 'utf8').replace('name: project-manager', 'name: con');
+  const tools = JSON.parse(fs.readFileSync(path.join(root, 'roster.json'), 'utf8')).agents.find((a) => a.name === 'project-manager').tools;
+  addAgent(root, 'con', pm, tools);
+  assert.ok(fails(validate(root)).some((f) => f.includes('roster.json matches agents/ folders')));
 });
 
 test('roster name outside the role-name rule fails', () => {

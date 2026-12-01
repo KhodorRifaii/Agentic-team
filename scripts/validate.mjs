@@ -11,10 +11,11 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { CMD_RE, TSV_HEADER, parseSkillsTsv, splitLines } from './lib/commands.mjs';
 import { generate } from './build-skills-md.mjs';
+import { badWin32Name } from './lib/paths.mjs';
 
 const SELF = fileURLToPath(import.meta.url);
-// Files that hold the identity on purpose and are never scanned (as the bash validator skipped itself).
-const SCAN_SKIP = new Set(['scripts/validate.mjs', 'scripts/validate.sh']);
+// The validator holds the identity on purpose and is never scanned.
+const SCAN_SKIP = new Set(['scripts/validate.mjs']);
 const NOREPLY_NAME = 'KhodorRifaii';
 const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
 const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
@@ -75,7 +76,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
     'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
-    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs',
+    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -105,7 +106,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       if (!(k in a)) errs.push(`${nm}: missing key ${k}`);
       else if (t === 'array' ? !Array.isArray(a[k]) : typeof a[k] !== t) errs.push(`${nm}: key ${k} must be ${t === 'array' ? 'list' : t === 'boolean' ? 'bool' : 'str'}`);
     }
-    if (typeof nm !== 'string' || !ROLE_RE.test(nm)) errs.push(`${nm}: name must match ^[a-z][a-z0-9-]{1,30}$`);
+    if (typeof nm !== 'string' || !ROLE_RE.test(nm) || badWin32Name(nm)) errs.push(`${nm}: name must match ^[a-z][a-z0-9-]{1,30}$`);
     if (a.external_actions !== 'draft-only') errs.push(`${nm}: external_actions must be draft-only`);
     if (typeof a.skills_file === 'string' && !(exists(a.skills_file) && fs.statSync(P(a.skills_file)).isFile())) errs.push(`${nm}: skills_file ${a.skills_file} not found`);
   }
@@ -149,16 +150,16 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(whole ? sec.includes(s) : sec.some((l) => l.includes(s)), label, `the '${heading}' section of ${file} must contain: ${s}`);
   };
   // The checks are scoped to their own section, so the same words elsewhere (the intro) do not count.
-  needInSection(aText, A, 'Show the plan', 'assemble shows a --dry-run plan (Show the plan section)', '/install.sh" <role ...> --dry-run');
+  needInSection(aText, A, 'Show the plan', 'assemble shows a --dry-run plan (Show the plan section)', 'node "<clone>/install.mjs" <role ...> --dry-run');
   needInSection(aText, A, 'Install', 'assemble installs only after the human says yes (Install step gate)', 'Only after the human says yes to this plan:', true);
   needInSection(aText, A, 'Install', 'assemble installs with --no-skills (Install step)', 'with `--no-skills`');
   needInSection(aText, A, 'Install', 'assemble never passes --force or --yes on its own (Install step)', 'Never pass `--force` or `--yes` unless the human asks for it in this chat.');
   needText(aText, A, 'assemble needs a separate yes for third-party skills', 'install only after a separate yes', true);
   needText(aText, A, 'assemble has the start marker', '<!-- agentic-team:start -->');
   needText(aText, A, 'assemble has the end marker', '<!-- agentic-team:end -->');
-  needText(aText, A, 'assemble refuses a symlinked CLAUDE.md', '[ -L "$f" ]');
+  needText(aText, A, 'assemble refuses a symlinked CLAUDE.md', 'is a symlink or a Windows junction');
   needText(aText, A, 'assemble stops on malformed markers', 'STOP:');
-  needText(aText, A, 'assemble passes the block path through ENVIRON', 'ENVIRON["BLK"]');
+  needInSection(aText, A, 'Write the team block into CLAUDE.md', 'assemble writes the block with scripts/claude-md-block.mjs', 'node "<clone>/scripts/claude-md-block.mjs" --block "<block file>" --file CLAUDE.md', true);
   needText(nText, N2, 'new-agent states the role-name rule', '^[a-z][a-z0-9-]{1,30}$');
   needText(nText, N2, 'new-agent never commits', 'never commit', true);
   // The setup skills only search for skills; any install command (skills add, a, i, install) fails.
@@ -232,6 +233,10 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     needPhrase('does not count');
     if (role !== 'manager' && role !== 'qa-engineer') needPhrase('DONE, not ready');
     if (role === 'manager') needPhrase('5 pipe-separated fields');
+    if (toks.includes('Bash')) {
+      needPhrase(`node .agentic-team/bin/board-append.mjs board`);
+      needPhrase(`node .agentic-team/bin/board-append.mjs lesson ${role}`);
+    }
     if (role === 'qa-engineer') {
       const bad = toks.filter((t) => /^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)/i.test(t));
       check(!bad.length, 'qa-engineer has no Edit or Write tool', `found: ${bad.join(' ')}`);
@@ -240,11 +245,14 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
 
   // agent-rules.md must carry the safe board-append recipe
   const rules = exists('shared/agent-rules.md') ? read('shared/agent-rules.md') : '';
-  check(rules.includes("printf '%s\\n'"), 'agent-rules.md has the safe printf board recipe');
+  check(rules.includes('node .agentic-team/bin/board-append.mjs board'), 'agent-rules.md has the board-append board command');
+  check(rules.includes('node .agentic-team/bin/board-append.mjs lesson'), 'agent-rules.md has the board-append lesson command');
+  check(rules.includes("never append with `>>` yourself"), 'agent-rules.md forbids appending with >> by hand');
   for (const p of ['first line only', 'Board row:', 'does not count', 'DONE, not ready', 'Manager exception', 'quoted heredoc', 'lessons/<role>.md']) {
     check(rules.includes(p), `phrase '${p}' in shared/agent-rules.md`);
   }
-  check(rules.includes("IFS= read -r text <<'EOF'") && rules.includes("IFS= read -r lesson <<'EOF'"), 'agent-rules.md uses the quoted-heredoc form for board text and lesson text');
+  check((rules.match(/board-append\.mjs (board|lesson) [^\n]*<<'EOF'/g) || []).length >= 2, 'agent-rules.md sends board and lesson text through a quoted heredoc');
+  check(/^@'$/m.test(rules) && rules.includes("'@ | node .agentic-team/bin/board-append.mjs board"), 'agent-rules.md shows the single-quoted PowerShell here-string');
   check(!/(text|lesson)="/.test(rules), 'agent-rules.md never assigns free text with text="..."');
 
   // ---- 4c. skills.tsv: header, 5 columns, allowed install command pattern ----
@@ -278,6 +286,14 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
 
   // ---- 5. repository text files: LF line endings, private-data scan ----------
   const all = listFiles(root);
+  // The tooling is Node only, so it runs on Windows, macOS and Linux.
+  const shFiles = all.filter((f) => /\.(sh|bash)$/.test(f));
+  check(!shFiles.length, 'no shell script files (the tooling is Node only)', shFiles.join(' '));
+  const oldRefs = [];
+  for (const rel of all.filter((f) => /^(skills|agents|shared|templates)\//.test(f) || f === 'SKILLS.md')) {
+    splitLines(read(rel)).forEach((l, i) => { if (/\b(install|validate|build-skills-md|check-readme)\.sh\b|\bawk\b/.test(l)) oldRefs.push(`${rel}:${i + 1}`); });
+  }
+  check(!oldRefs.length, 'skills, agents, shared files and SKILLS.md name only the Node tools', oldRefs.slice(0, 3).join(' '));
   const texts = [];
   for (const rel of all) {
     const buf = fs.readFileSync(P(rel));

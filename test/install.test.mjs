@@ -64,7 +64,7 @@ test('install --all --no-skills writes agents, shared files, sh and cmd launcher
   const files = tree(t);
   for (const f of ['.claude/agents/manager.md', '.claude/skills/assemble/SKILL.md', '.agentic-team/board.md',
     '.agentic-team/decisions.md', '.agentic-team/bin/qa-engineer', '.agentic-team/bin/qa-engineer.cmd',
-    '.agentic-team/lessons/qa-engineer.md', '.agentic-team/briefs', '.agentic-team/plans', 'drafts']) {
+    '.agentic-team/lessons/qa-engineer.md', '.agentic-team/bin/board-append.mjs', '.agentic-team/briefs', '.agentic-team/plans', 'drafts']) {
     assert.ok(files.includes(path.join(...f.split('/'))), `missing ${f}`);
   }
   if (process.platform !== 'win32') assert.ok(fs.statSync(path.join(t, '.agentic-team', 'bin', 'manager')).mode & 0o111);

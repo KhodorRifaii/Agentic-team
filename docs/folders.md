@@ -9,4 +9,4 @@
 | `.agentic-team/decisions.md` | manager | Dated one-line decisions with reasons |
 | `.agentic-team/lessons/<role>.md` | manager (subagent runs) | One dated line per lesson |
 
-The installer (Step 3a) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the installer only when `marketing-specialist` is installed. The rules behind this table are in `shared/agent-rules.md`.
+The installer (`node install.mjs`) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the installer only when `marketing-specialist` is installed. The rules behind this table are in `shared/agent-rules.md`.

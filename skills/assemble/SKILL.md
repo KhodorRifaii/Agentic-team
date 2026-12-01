@@ -10,7 +10,7 @@ Sets up a small team of Claude Code agents in the human's project. You ask a few
 ## Find the clone
 
 1. Ask for the path of the Agentic-team clone. Default: `../Agentic-team`.
-2. Check that `<clone>/roster.json` and `<clone>/install.sh` exist. If not, ask again. Do not guess a path.
+2. Check that `<clone>/roster.json` and `<clone>/install.mjs` exist, and that `node --version` prints a version. If not, ask again. Do not guess a path.
 3. The project is the current folder unless the human names another one.
 
 ## Interview
@@ -34,10 +34,10 @@ Ask one short question at a time, at most 6, and skip any the human already answ
 Run the dry run and show its output unchanged. It lists every file it would write and every third-party skill command it would run, and it changes nothing:
 
 ```
-"<clone>/install.sh" <role ...> --dry-run --target "<project>"
+node "<clone>/install.mjs" <role ...> --dry-run --target "<project>"
 ```
 
-Use `--all` instead of role names when the human wants the whole roster. Run `install.sh` directly, by path, as shown. Keep the quotes: the paths may contain spaces.
+Use `--all` instead of role names when the human wants the whole roster. Run `install.mjs` with `node`, by path, as shown. It works the same in POSIX shells, PowerShell and CMD. Keep the quotes: the paths may contain spaces.
 
 ## Install
 
@@ -50,7 +50,7 @@ Only after the human says yes to this plan:
 
 In the project's `CLAUDE.md`, keep one marked block. Replacing it must be safe to repeat. Stop and ask the human, changing nothing, when:
 
-- `CLAUDE.md` is a symlink (`[ -L CLAUDE.md ]`), or exists but is not a regular file. Never write through a link: its target may be outside the project.
+- `CLAUDE.md` is a symlink or a Windows junction, or exists but is not a regular file. Never write through a link: its target may be outside the project.
 - The markers are malformed: a start line without an end line, an end line without a start line, the end before the start, or more than one block. Never guess which lines to drop.
 
 Otherwise:
@@ -59,34 +59,13 @@ Otherwise:
 - If it has neither marker, append the block after a blank line. Create the file if it is missing.
 - Keep every other line of the file unchanged.
 
-When Bash is allowed you can use this snippet (write the block to a file first and set `blk` to its path); otherwise do the same checks with Read and Write:
+Use the block writer from the clone. It makes exactly these checks and changes nothing when one fails. Write the block (below) to a file first, for example with the Write tool, then run:
 
-```sh
-f=CLAUDE.md
-if [ -L "$f" ] || { [ -e "$f" ] && [ ! -f "$f" ]; }; then
-  echo "STOP: $f is a symlink or not a regular file; ask the human" >&2; false
-elif [ -z "${blk:-}" ] || [ ! -s "$blk" ] || [ "$(grep -c 'agentic-team:start' "$blk")" != 1 ] || [ "$(grep -c 'agentic-team:end' "$blk")" != 1 ]; then
-  echo "STOP: the block file is missing, empty or lacks its two markers" >&2; false
-else
-  s=$(grep -c 'agentic-team:start' "$f" 2>/dev/null); e=$(grep -c 'agentic-team:end' "$f" 2>/dev/null)
-  sl=$(grep -n 'agentic-team:start' "$f" 2>/dev/null | cut -d: -f1); el=$(grep -n 'agentic-team:end' "$f" 2>/dev/null | cut -d: -f1)
-  if [ "${s:-0}" = 1 ] && [ "${e:-0}" = 1 ] && [ "$sl" -lt "$el" ]; then
-    tmp=$(mktemp "$f.XXXXXX") &&
-    BLK="$blk" awk 'BEGIN { b = ENVIRON["BLK"] }
-      /agentic-team:start/ { while ((getline l < b) > 0) print l; close(b); skip = 1; next }
-      skip && /agentic-team:end/ { skip = 0; next }
-      !skip { print }' "$f" > "$tmp" && cat "$tmp" > "$f"
-    rm -f "$tmp"
-  elif [ "${s:-0}" = 0 ] && [ "${e:-0}" = 0 ]; then
-    if [ -s "$f" ]; then echo >> "$f"; fi
-    cat "$blk" >> "$f"
-  else
-    echo "STOP: $f has $s start and $e end markers (or end before start); ask the human" >&2; false
-  fi
-fi
+```
+node "<clone>/scripts/claude-md-block.mjs" --block "<block file>" --file CLAUDE.md
 ```
 
-If it prints a line starting with `STOP:` (and exits non-zero), show it to the human and wait. Do not work around it.
+It prints `replaced`, `appended` or `created` on success. If it prints a line starting with `STOP:` (and exits non-zero), show it to the human and wait. Do not work around it. Without a shell, make the same checks with Read and Write.
 
 The block (fill in the installed roles):
 

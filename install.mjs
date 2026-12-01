@@ -36,6 +36,7 @@ Installed layout (in the target project):
   .agentic-team/board.md, decisions.md
   .agentic-team/briefs/, plans/
   .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
+  .agentic-team/bin/board-append.mjs       (safe one-line board and lesson append)
   drafts/                                  (only when marketing-specialist is installed)
 
 Skill commands run inside the target directory, without a shell. A row with -g
@@ -202,6 +203,7 @@ export async function main(argv, io) {
     }
     seedFile(path.join(SRC, 'shared', 'board-template.md'), path.join(TEAM_DIR, 'board.md'));
     seedFile(path.join(SRC, 'shared', 'decisions-template.md'), path.join(TEAM_DIR, 'decisions.md'));
+    putFile(path.join(SRC, 'scripts', 'board-append.mjs'), path.join(TEAM_DIR, 'bin', 'board-append.mjs'));
     makeDir(path.join(TEAM_DIR, 'briefs'));
     makeDir(path.join(TEAM_DIR, 'plans'));
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));

@@ -29,31 +29,37 @@ This covers `lessons/<role>.md`, `decisions.md` and `board.md`. The Write tool r
 - **In direct chat** you write the board yourself, only with the single-line append below, and never rewrite the file. A role without a shell cannot append safely: print the row and ask the human to pass it to the manager.
 - **The manager** writes all three files itself with read-then-write-back (section 4).
 
-Both recipes need a shell. `id`, `owner`, `status` and `date` are plain words and dates you set yourself. Free text always goes in through a quoted heredoc (`<<'EOF'`) read with `read -r`, so the shell never runs or expands it. Do not wrap the heredoc in `$(...)`: bash 3.2 mis-parses an apostrophe inside it. Never assign it as a plain quoted string, because the shell would expand `$(...)` and backticks in it.
+Both commands need a shell and Node. They use `.agentic-team/bin/board-append.mjs`, which the installer copies into the project. `id`, `owner`, `status` and `date` are plain words and dates you set yourself; the tool refuses anything else. Free text never goes on the command line: it goes in on stdin through a quoted heredoc, so the shell never runs or expands it. The tool takes the first line only, appends exactly one line, refuses a symlinked or missing file, and stops if the file got shorter. Never assign the text to a shell variable first, and never append with `>>` yourself.
 
-### Single-line board append (roles with Bash)
+### Single-line board append (roles with a shell)
 
-`read -r` takes the first line only, so the text is one line. Strip apostrophes, pipes and backslashes and keep it under 120 characters. The row is an argument to `printf`, never part of the format string:
+Board text loses apostrophes, pipes and backslashes and is cut to 120 characters. In sh, bash, zsh or Git Bash:
 
 ```sh
-IFS= read -r text <<'EOF'
+node .agentic-team/bin/board-append.mjs board T7 qa-engineer done 2026-12-01 <<'EOF'
 the one-line result goes here
 EOF
-text=$(printf '%s' "$text" | tr '\r' ' ' | tr -d "'|\\" | cut -c1-120)
-printf '%s\n' "| $id | $owner | $status | $text | $date |" >> .agentic-team/board.md
 ```
 
-### Single-line lesson append (roles with Bash)
+In PowerShell, use a single-quoted here-string (the closing `'@` must start its line):
 
-Same safety: first line only, so keep it one line. No pipe stripping, at most 300 characters. Use your own role name in the path:
+```powershell
+@'
+the one-line result goes here
+'@ | node .agentic-team/bin/board-append.mjs board T7 qa-engineer done 2026-12-01
+```
+
+### Single-line lesson append (roles with a shell)
+
+Same safety, first line only, at most 300 characters. Use your own role name:
 
 ```sh
-IFS= read -r lesson <<'EOF'
+node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01 <<'EOF'
 the rule goes here (why: what happened)
 EOF
-lesson=$(printf '%s' "$lesson" | tr '\r' ' ' | cut -c1-300)
-printf '%s\n' "- $date: $lesson" >> .agentic-team/lessons/<role>.md
 ```
+
+In PowerShell: `@'` newline, the text, newline, `'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01`. The file is `lessons/<role>.md`.
 
 ## 6. Who must pass QA
 

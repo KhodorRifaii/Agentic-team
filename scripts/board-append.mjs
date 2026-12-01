@@ -1,0 +1,96 @@
+#!/usr/bin/env node
+// Appends ONE line to .agentic-team/board.md or to a lessons file. Works the same
+// from sh, bash, zsh, Git Bash and PowerShell, because the free text comes in on
+// stdin (never as an argument) and only plain words are arguments.
+//
+//   node .agentic-team/bin/board-append.mjs board <id> <owner> <status> <YYYY-MM-DD>   < text
+//   node .agentic-team/bin/board-append.mjs lesson <role> <YYYY-MM-DD>                  < text
+//
+// Only the first line of stdin is used. Board text loses apostrophes, pipes and
+// backslashes and is cut to 120 characters; lesson text is cut to 300. It refuses a
+// symlinked or junctioned file or folder, refuses a missing file, and checks the file
+// did not get shorter. Self-contained on purpose: the installer copies it alone.
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const WORD = /^[A-Za-z0-9._-]{1,40}$/;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const ROLE = /^[a-z][a-z0-9-]{1,30}$/;
+
+class Refuse extends Error {}
+
+function same(a, b) {
+  const ci = process.platform === 'win32' || process.platform === 'darwin';
+  return ci ? a.toLowerCase() === b.toLowerCase() : a === b;
+}
+
+// lstat plus a realpath check, so a junction that lstat does not report is still caught.
+function refuseLink(p) {
+  const st = fs.lstatSync(p);
+  if (st.isSymbolicLink()) throw new Refuse(`refusing a symlink: ${p}`);
+  const real = fs.realpathSync.native(p);
+  const expect = path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p));
+  if (!same(path.normalize(real), path.normalize(expect))) throw new Refuse(`refusing a link or junction: ${p}`);
+  return st;
+}
+
+export function firstLine(input) {
+  return (input.split(/\r?\n/)[0] || '').replace(/\r/g, ' ');
+}
+
+// teamDir: the .agentic-team folder. Returns the appended line.
+export function append(teamDir, args, input) {
+  const [kind, ...rest] = args;
+  let file;
+  let line;
+  let text = firstLine(input).trim();
+  if (kind === 'board') {
+    const [id, owner, status, date] = rest;
+    if (rest.length !== 4 || ![id, owner, status].every((w) => WORD.test(w)) || !DATE.test(date)) {
+      throw new Refuse('usage: board <id> <owner> <status> <YYYY-MM-DD>, plain words only, text on stdin');
+    }
+    text = text.replace(/['|\\]/g, '').slice(0, 120).trim();
+    file = path.join(teamDir, 'board.md');
+    line = `| ${id} | ${owner} | ${status} | ${text} | ${date} |`;
+  } else if (kind === 'lesson') {
+    const [role, date] = rest;
+    if (rest.length !== 2 || !ROLE.test(role) || !DATE.test(date)) {
+      throw new Refuse('usage: lesson <role> <YYYY-MM-DD>, text on stdin');
+    }
+    text = text.slice(0, 300).trim();
+    file = path.join(teamDir, 'lessons', `${role}.md`);
+    for (const d of [teamDir, path.dirname(file)]) refuseLink(d);
+    line = `- ${date}: ${text}`;
+  } else {
+    throw new Refuse('first argument must be board or lesson');
+  }
+  if (!text) throw new Refuse('the text on stdin is empty');
+  refuseLink(teamDir);
+  let st;
+  try { st = refuseLink(file); } catch (e) {
+    if (e instanceof Refuse) throw e;
+    throw new Refuse(`missing file: ${file} (run the installer first)`);
+  }
+  if (!st.isFile()) throw new Refuse(`not a regular file: ${file}`);
+  const before = st.size;
+  const current = fs.readFileSync(file, 'utf8');
+  const lead = current.length && !current.endsWith('\n') ? '\n' : '';
+  const fd = fs.openSync(file, fs.constants.O_WRONLY | fs.constants.O_APPEND | (fs.constants.O_NOFOLLOW || 0));
+  try { fs.writeSync(fd, `${lead}${line}\n`); } finally { fs.closeSync(fd); }
+  if (fs.statSync(file).size < before) throw new Refuse(`${file} got shorter; stop and report`);
+  return line;
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const teamDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  let input = '';
+  try { input = fs.readFileSync(0, 'utf8'); } catch { input = ''; }
+  try {
+    const line = append(teamDir, process.argv.slice(2), input);
+    process.stdout.write(`appended: ${line}\n`);
+  } catch (e) {
+    process.stderr.write(`error: ${e.message}\n`);
+    process.exitCode = 1;
+  }
+}

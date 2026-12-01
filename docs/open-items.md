@@ -9,20 +9,36 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `claude --agent <role>` starts each of the five roles with its own tools (live check; all five now list `Skill` in `tools`).
 - [ ] The manager continues a subagent with `SendMessage` end to end.
 - [ ] Agent behaviour is untested live: no eval set yet (does a subagent really return Board row lines, does QA ignore a builder's self-report, does the manager write the board without shrinking it).
-- [ ] `/new-agent` with the Write-based roster step, run headless. The first headless run created a valid agent file but its roster edit was refused (Edit was not allowed). The roster entry, `build-skills-md.sh` and `validate.sh` were then done by hand in a scratch copy. The fixed skill text, including the role-name rule, has not been run.
-- [ ] `/assemble` real install after a yes, and the CLAUDE.md block write, run headless. The one headless run loaded the skill and printed the dry-run plan, then stopped for the yes. The block-writing snippet was later rewritten (symlink refusal, stop on malformed or duplicate markers, block path through ENVIRON) and run by hand in scratch folders only: twice on a fresh file (one start marker), and once each on start-without-end, end-without-start, end-before-start, two blocks, a symlinked CLAUDE.md, a CLAUDE.md directory and a block path with a backslash and a space. The rewritten text has not been run headless.
+- [ ] `/new-agent` with the Write-based roster step, run headless. The first headless run created a valid agent file but its roster edit was refused (Edit was not allowed). The roster entry, the SKILLS.md build and the validator run were then done by hand in a scratch copy (with the bash tools that Step P replaced). The fixed skill text, including the role-name rule, has not been run.
+- [ ] `/assemble` real install after a yes, and the CLAUDE.md block write, run headless. The one headless run loaded the skill and printed the dry-run plan, then stopped for the yes. Step P replaced the shell snippet with `scripts/claude-md-block.mjs`, which `test/block.test.mjs` covers (fresh file run twice, one block, start only, end only, end before start, two blocks, both markers on one line, symlinked CLAUDE.md, a folder named CLAUDE.md, a CRLF file, a block path with a backslash and a space). The skill text that calls it has not been run headless.
 - [ ] `--max-turns` cap enforcement. The flag is documented and was accepted by `claude -p --max-turns 3`, but the cap was never reached, so enforcement is not shown.
-- [ ] Live install of a third-party skill with `install.sh`.
+- [ ] Live install of a third-party skill with `node install.mjs` (the runner is tested only with a fake spawn).
+
+## Windows, macOS and Linux (Step P)
+
+- [ ] Windows support is written and unit-tested with simulated paths; not yet run on Windows. It stays unchecked until the Step 6 CI matrix (`windows-latest`) passes.
+- [ ] The PowerShell form of the board and lesson append (single-quoted here-string piped to `board-append.mjs`) has not been run.
+- [ ] `claude --agent <role>` through the `.cmd` launcher on Windows has not been run.
+- [ ] Whether `fs.lstat` reports a Windows junction as a symbolic link is not documented; the guard also compares real paths, which is tested only with a simulated junction.
+- [ ] Long paths (over 260 characters) on Windows are not handled specially; untested.
+- [ ] On native Windows without Git for Windows, Claude Code has no Bash tool, only the PowerShell tool. `ai-engineer` and `qa-engineer` list `Bash`, not `PowerShell`, so in that setup they have no shell. Adding `PowerShell` to their tools is a decision for the maintainer.
+- [ ] The no-clobber flag on a newly created CLAUDE.md (`O_EXCL`) has no test that races a second writer.
+- [x] Parity with the bash tooling before it was deleted: nine installer fixtures gave the same stdout, stderr, exit code and files (only the new `.cmd` launchers and `board-append.mjs` differ, and a symlinked target is now refused instead of followed); SKILLS.md bytes and every validator check label matched at the commit that added the Node validator.
+
+## Later steps, changed by Step P
+
+- Step 5a (README): install is `git clone` then `node install.mjs --all`, with bash or zsh and PowerShell examples, and the Windows line above in Limits.
+- Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on `ubuntu-latest`, `macos-latest` and `windows-latest`, with action versions checked first.
+- Step 7: `scripts/selftest.mjs [--release]` in Node, same job list as before; identity checks only with `--release`.
 
 ## For Step 3a
 
-- [x] `install.sh` creates `.agentic-team/briefs/` and `.agentic-team/plans/`, creates `drafts/` only with `marketing-specialist`, and installs `shared/agent-rules.md`.
-- [x] `shellcheck install.sh scripts/*.sh` (0.11.0) is clean. Plan: run it in `scripts/selftest.sh` (Step 7, skipped with a notice if shellcheck is absent) and as a CI step in the workflow (Step 6).
+- [x] The installer creates `.agentic-team/briefs/` and `.agentic-team/plans/`, creates `drafts/` only with `marketing-specialist`, and installs `shared/agent-rules.md` (now covered by `test/install.test.mjs`).
 - [ ] `affaan-m/ecc@dmux-workflows` exists at `skills/dmux-workflows` (canonical) and as copies under `.agents/skills/` and `docs/*/skills/`; which copy `npx skills add` picks is untested until one approved live install.
 
 ## Known validator limits
 
-- [ ] The unfilled-placeholder check in `scripts/validate.sh` reads its list from `templates/agent/agent.md` (angle-bracket placeholders such as `<step>` and `<situations>`, the "One sentence" lines, whole-line notes in parentheses, and the Bash swap note). A finished agent that uses one of those exact tokens on purpose, for example the literal text `<step>`, fails too and must be reworded. Five tokens are allowed because finished agents use them: `<role>`, `<id>`, `<rule>`, `<what happened>`, `<one line>`.
+- [ ] The unfilled-placeholder check in `scripts/validate.mjs` reads its list from `templates/agent/agent.md` (angle-bracket placeholders such as `<step>` and `<situations>`, the "One sentence" lines, whole-line notes in parentheses, and the Bash swap note). A finished agent that uses one of those exact tokens on purpose, for example the literal text `<step>`, fails too and must be reworded. Five tokens are allowed because finished agents use them: `<role>`, `<id>`, `<rule>`, `<what happened>`, `<one line>`.
 
 ## The maintainer does personally
 

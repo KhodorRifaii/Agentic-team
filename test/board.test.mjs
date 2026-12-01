@@ -1,0 +1,72 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { ROOT, tmpDir } from './helpers.mjs';
+
+// The tool runs from an installed copy: <project>/.agentic-team/bin/board-append.mjs
+function project() {
+  const p = tmpDir('agentic-board-');
+  const team = path.join(p, '.agentic-team');
+  fs.mkdirSync(path.join(team, 'bin'), { recursive: true });
+  fs.mkdirSync(path.join(team, 'lessons'));
+  fs.copyFileSync(path.join(ROOT, 'scripts', 'board-append.mjs'), path.join(team, 'bin', 'board-append.mjs'));
+  fs.writeFileSync(path.join(team, 'board.md'), '| id | owner | status | one-line result | date |\n|---|---|---|---|---|\n');
+  fs.writeFileSync(path.join(team, 'lessons', 'qa-engineer.md'), '# Lessons\n');
+  return { p, team };
+}
+const run = (team, args, input) => spawnSync(process.execPath, [path.join(team, 'bin', 'board-append.mjs'), ...args], { input, encoding: 'utf8', cwd: path.dirname(team) });
+
+test('win7: board append takes the first stdin line, strips quote, pipe and backslash, never shrinks', () => {
+  const { team } = project();
+  const before = fs.readFileSync(path.join(team, 'board.md'), 'utf8');
+  const r = run(team, ['board', 'T1', 'qa-engineer', 'done', '2026-12-01'], "it's | done \\ $(id) `id`\r\nsecond line ignored\n");
+  assert.equal(r.status, 0, r.stderr);
+  const after = fs.readFileSync(path.join(team, 'board.md'), 'utf8');
+  assert.ok(after.startsWith(before));
+  assert.equal(after.slice(before.length), '| T1 | qa-engineer | done | its  done  $(id) `id` | 2026-12-01 |\n');
+  assert.ok(after.split('\n').length > before.split('\n').length);
+});
+
+test('win7: lesson append writes one dated line to the role file', () => {
+  const { team } = project();
+  const r = run(team, ['lesson', 'qa-engineer', '2026-12-01'], 'check the exit code (why: it was ignored)\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(fs.readFileSync(path.join(team, 'lessons', 'qa-engineer.md'), 'utf8'), '# Lessons\n- 2026-12-01: check the exit code (why: it was ignored)\n');
+});
+
+test('win7: bad fields, empty text, a missing board and a symlinked board are refused', () => {
+  const { team } = project();
+  const board = path.join(team, 'board.md');
+  const before = fs.readFileSync(board, 'utf8');
+  for (const args of [['board', 'T1', 'qa engineer', 'done', '2026-12-01'], ['board', 'T1;id', 'x', 'done', '2026-12-01'], ['board', 'T1', 'x', 'done', 'today'], ['lesson', '../x', '2026-12-01'], ['wipe']]) {
+    assert.equal(run(team, args, 'text\n').status, 1, args.join(' '));
+  }
+  assert.equal(run(team, ['board', 'T1', 'x', 'done', '2026-12-01'], '\n').status, 1);
+  assert.equal(fs.readFileSync(board, 'utf8'), before);
+  if (process.platform !== 'win32') {
+    const away = path.join(tmpDir(), 'away.md');
+    fs.writeFileSync(away, 'away\n');
+    fs.rmSync(board);
+    fs.symlinkSync(away, board);
+    const r = run(team, ['board', 'T1', 'x', 'done', '2026-12-01'], 'text\n');
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /symlink/);
+    assert.equal(fs.readFileSync(away, 'utf8'), 'away\n');
+  }
+  fs.rmSync(board, { force: true });
+  assert.match(run(team, ['board', 'T1', 'x', 'done', '2026-12-01'], 'text\n').stderr, /missing file/);
+});
+
+test('win7: two appends in a row only ever grow the board', () => {
+  const { team } = project();
+  const board = path.join(team, 'board.md');
+  let n = fs.readFileSync(board, 'utf8').split('\n').length;
+  for (const id of ['T1', 'T2']) {
+    assert.equal(run(team, ['board', id, 'manager', 'done', '2026-12-01'], 'ok\n').status, 0);
+    const m = fs.readFileSync(board, 'utf8').split('\n').length;
+    assert.equal(m, n + 1);
+    n = m;
+  }
+});

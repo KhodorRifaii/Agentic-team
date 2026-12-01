@@ -9,7 +9,7 @@ Adds one agent folder and one roster entry to the Agentic-team repo, then checks
 
 ## Where to run
 
-Run from a clone (or a copy) of the repo. Check that `templates/agent/agent.md`, `roster.json` and `scripts/validate.sh` exist in the current folder. If they do not, ask for the clone path; do not guess.
+Run from a clone (or a copy) of the repo. Check that `templates/agent/agent.md`, `roster.json` and `scripts/validate.mjs` exist in the current folder. If they do not, ask for the clone path; do not guess.
 
 ## Interview
 
@@ -27,7 +27,7 @@ Pick a role name in lowercase with hyphens, for example `data-analyst`. Before w
 - It matches `^[a-z][a-z0-9-]{1,30}$`: a lowercase letter first, then 1 to 30 lowercase letters, digits or hyphens. No spaces, dots, slashes, `..` or capitals.
 - It does not match a folder in `agents/` or a name in `roster.json`.
 
-With Bash you can check the pattern with `printf '%s\n' "$name" | grep -E -x -q '[a-z][a-z0-9-]{1,30}' && [ "$(printf '%s' "$name" | wc -l)" -eq 0 ]`.
+Also refuse the Windows device names `con`, `prn`, `aux`, `nul`, `com1` to `com9` and `lpt1` to `lpt9`. The installer and the validator refuse them too.
 
 ## Create the files
 
@@ -43,12 +43,12 @@ With Bash you can check the pattern with `printf '%s\n' "$name" | grep -E -x -q 
 
 ## Check
 
-1. Run `bash scripts/build-skills-md.sh` so `SKILLS.md` matches the skills files.
-2. Run `bash scripts/validate.sh` and show the last lines. If it fails, fix the file the message names and run it again. Do not weaken the validator.
+1. Run `node scripts/build-skills-md.mjs` so `SKILLS.md` matches the skills files.
+2. Run `node scripts/validate.mjs` and show the last lines. If it fails, fix the file the message names and run it again. Do not weaken the validator.
 
 ## Finish
 
-Say what was created (paths), the validator result, and that nothing was committed. Tell the human the agent is untested and should go through `qa-engineer` before use. The installer will pick the agent up on the next `install.sh` run.
+Say what was created (paths), the validator result, and that nothing was committed. Tell the human the agent is untested and should go through `qa-engineer` before use. The installer will pick the agent up on the next `node install.mjs` run.
 
 ## Limits
 
