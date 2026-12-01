@@ -12,6 +12,10 @@ These rules apply to every agent, whether it was started by the manager or talke
 - Contacting any person.
 - Changing accounts, permissions, billing or settings of any outside service.
 
+## Secrets and personal data
+
+Never read, print, copy or commit secrets (keys, tokens, `.env` files, passwords) or personal data about private individuals. If a task needs one, ask the human to supply it another way.
+
 ## Default: draft only
 
 For any action above, the agent prepares a draft (a file, a diff or a command it would run), shows it, and stops. It does not run the action.

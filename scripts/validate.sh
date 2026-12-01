@@ -172,6 +172,48 @@ for f in agents/*/agent.md; do
   if [ "$got" = "$want" ]; then pass "tools of $role match roster.json"; else fail "tools of $role match roster.json" "agent.md: $got | roster: $want"; fi
 done
 
+# ---- 4b. agent file rules (Step 2) -----------------------------------------
+
+SECTIONS="Job|Use when / Do not use when|Inputs it needs|Process|Output format|Approval and limits|Skills|Lessons|Untrusted input|Board|Direct chat mode"
+MANAGER_ALLOW="ai-engineer qa-engineer marketing-specialist project-manager"
+for f in agents/*/agent.md; do
+  [ -f "$f" ] || continue
+  role=$(basename "$(dirname "$f")")
+  # sections present, in order
+  got=$(grep -E '^## ' "$f" | sed 's/^## //' | join_lines)
+  if [ "$got" = "$SECTIONS" ]; then pass "sections present and in order: $role"; else fail "sections present and in order: $role" "found: $got"; fi
+  # line cap
+  lines=$(wc -l < "$f" | tr -d ' ')
+  if [ "$lines" -le 140 ]; then pass "line cap (140) for $role: $lines"; else fail "line cap (140) for $role" "$lines lines"; fi
+  # description: under 300 characters and contains "Use when"
+  desc=$(fm_get "$f" description)
+  if [ "${#desc}" -lt 300 ]; then pass "description under 300 chars: $role (${#desc})"; else fail "description under 300 chars: $role" "${#desc} chars"; fi
+  case "$desc" in *"Use when"*) pass "description says Use when: $role" ;; *) fail "description says Use when: $role" ;; esac
+  # references
+  if grep -q 'approvals\.md' "$f"; then pass "references approvals.md: $role"; else fail "references approvals.md: $role"; fi
+  if grep -q 'board\.md' "$f"; then pass "references board.md: $role"; else fail "references board.md: $role"; fi
+  # tools rules
+  toks=$(split_tools "$(fm_get "$f" tools)")
+  agent_toks=$(printf '%s\n' "$toks" | grep -E '^(Agent|Task)(\(|$)' || true)
+  case "$role" in
+    manager)
+      n=$(printf '%s\n' "$agent_toks" | grep -c '^Agent(' || true)
+      names=$(printf '%s\n' "$agent_toks" | sed -n 's/^Agent(\(.*\))$/\1/p' | tr ',' '\n' | sed 's/^ *//;s/ *$//' | sort | tr '\n' ' ')
+      want=$(printf '%s\n' $MANAGER_ALLOW | sort | tr '\n' ' ')
+      if [ "$n" = 1 ] && [ "$names" = "$want" ] && [ "$(printf '%s\n' "$agent_toks" | wc -l | tr -d ' ')" = 1 ]; then
+        pass "manager tools: Agent( with exactly the four allowed names"
+      else
+        fail "manager tools: Agent( with exactly the four allowed names" "got: $agent_toks"
+      fi ;;
+    *)
+      if [ -z "$agent_toks" ]; then pass "no Agent or Task tool in $role"; else fail "no Agent or Task tool in $role" "found: $agent_toks"; fi ;;
+  esac
+  if [ "$role" = "qa-engineer" ]; then
+    bad=$(printf '%s\n' "$toks" | grep -E '^(Edit|Write|NotebookEdit)(\(|$)' | tr '\n' ' ')
+    if [ -z "$bad" ]; then pass "qa-engineer has no Edit or Write tool"; else fail "qa-engineer has no Edit or Write tool" "found: $bad"; fi
+  fi
+done
+
 # ---- 5. private-data scan --------------------------------------------------
 
 FILES=$(list_files)
@@ -185,7 +227,7 @@ scan() { # scan DESCRIPTION EXTENDED-REGEX [grep flags]
 scan "scan: no /Users/ paths" '/Users/'
 scan "scan: no /home/<name> paths" '/home/[A-Za-z0-9_.-]+'
 scan "scan: no email addresses" '[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}'
-scan "scan: no key or token shapes" 'sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|://[^/@ ]+:[^/@ ]+@'
+scan "scan: no key or token shapes" '(^|[^A-Za-z0-9_-])sk-[A-Za-z0-9_-]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|gho_[A-Za-z0-9]{20,}|AKIA[0-9A-Z]{16}|xox[abprs]-[A-Za-z0-9-]{10,}|AIza[0-9A-Za-z_-]{30,}|-----BEGIN [A-Z ]*PRIVATE KEY|://[^/@ ]+:[^/@ ]+@'
 scan "scan: no Telegram bot token or chat id shapes" '[0-9]{8,10}:[A-Za-z0-9_-]{35}|chat_?id["'"'"' :=]+-?[0-9]{6,}'
 # Private words come from a gitignored local file (.private-words, one word per line,
 # case-insensitive, whole word), or from AGENTIC_TEAM_PRIVATE_WORDS_FILE. The list itself
