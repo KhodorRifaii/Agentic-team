@@ -281,3 +281,15 @@ test('package.json rules bite: devDependencies, not private, another licence', (
     assert.ok(fails(validate(root)).some((x) => x.includes(expect)), name);
   }
 });
+
+test('example rules bite: an unlabelled new example, an unlisted example, a deleted example', () => {
+  let root = repoCopy();
+  fs.writeFileSync(path.join(root, 'examples', 'extra.md'), '# Real run\n');
+  let f = fails(validate(root));
+  assert.ok(f.some((x) => x.includes('examples/extra.md is labelled as a format example')));
+  assert.ok(f.some((x) => x.includes('examples/README.md lists every example file')));
+  root = repoCopy();
+  fs.rmSync(path.join(root, 'examples', 'project-manager-status.md'));
+  f = fails(validate(root));
+  assert.ok(f.some((x) => x.includes('required files exist')));
+});

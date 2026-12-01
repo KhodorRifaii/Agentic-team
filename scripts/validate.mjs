@@ -82,6 +82,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
     'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
+    'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/project-manager-status.md',
     'CONTRIBUTING.md', 'SECURITY.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
@@ -327,8 +328,13 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       `README.md Node versions match package.json (${engMin}) and the installer's skills check (${sk})`, `found: ${nodeNums.join(', ')}`);
   }
   // Example files are labelled as format examples, never as real output.
-  for (const f of ['examples/brief.md', 'examples/qa-verdict.md', 'examples/marketing-draft.md']) {
-    if (exists(f)) check(read(f).startsWith('> Format example, not real output.'), `${f} is labelled as a format example`);
+  const exFiles = listFiles(root).filter((f) => /^examples\/[^/]+\.md$/.test(f) && f !== 'examples/README.md');
+  check(exFiles.length >= 6, 'examples cover the brief, every role\'s output and a walkthrough', `found ${exFiles.length}`);
+  for (const f of exFiles) check(read(f).startsWith('> Format example, not real output.'), `${f} is labelled as a format example`);
+  if (exists('examples/README.md')) {
+    const er = read('examples/README.md');
+    const unlisted = exFiles.filter((f) => !er.includes(`](${f.slice('examples/'.length)})`));
+    check(!unlisted.length, 'examples/README.md lists every example file', unlisted.join(' '));
   }
   // ---- community files and CI ---------------------------------------------------
   if (exists('SECURITY.md')) {
