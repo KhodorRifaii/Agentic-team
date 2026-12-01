@@ -16,7 +16,11 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## Windows, macOS and Linux (Step P)
 
-- [ ] Windows support is written and unit-tested with simulated paths; not yet run on Windows. It stays unchecked until the Step 6 CI matrix (`windows-latest`) passes.
+- [ ] Windows: not green yet. Status from the real GitHub Actions runs:
+  - Run 46748439985 (eac9863): ubuntu and macos passed on Node 20 and 22; windows-latest failed 6 tests on both Node versions (5 block-writer tests, 1 onPath test).
+  - Run 46750426048 (b8a3695): onPath fixed (a test bug: the repo and temp folders are on different drives on Windows CI); the block writer still failed with `EINVAL` from its in-place rewrite open.
+  - 609c5e5 replaces that open (string flag `r+` on Windows, then a same-file check and truncate). Its CI result is not known yet.
+  - `node scripts/validate.mjs` has not run on Windows CI yet, because the unit-test step failed first; the in-process validator test passed on Windows.
 - [ ] The PowerShell form of the board and lesson append (single-quoted here-string piped to `board-append.mjs`) has not been run.
 - [ ] `claude --agent <role>` through the `.cmd` launcher on Windows has not been run.
 - [ ] Whether `fs.lstat` reports a Windows junction as a symbolic link is not documented; the guard also compares real paths, which is tested only with a simulated junction.
@@ -29,7 +33,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 ## Later steps, changed by Step P
 
 - Step 5a (README): install is `git clone` then `node install.mjs --all`, with bash or zsh and PowerShell examples, and the Windows line above in Limits.
-- Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on a matrix of `ubuntu-latest`, `macos-latest` and `windows-latest` with Node 20 and Node 22, with action versions checked first. Until it passes, Node 18 and 20 are unrun (only Node 24 was run locally).
+- Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on a matrix of `ubuntu-latest`, `macos-latest` and `windows-latest` with Node 20 and Node 22, with action versions checked first. Node 20 and 22 ran on ubuntu and macos and passed; Node 18 is not tested and not supported (`engines` is `>=20`).
 - Step 7 (done): `node scripts/selftest.mjs [--release]` clones the repo into a temp folder, runs the validator and the unit tests there, checks a dry run and a copy-only install, the expected files, the launchers, the board rules and the commit messages. `--release` adds the noreply-identity check and `validate.mjs --release`. It makes no network call and installs nothing. It tests the last commit, not uncommitted changes.
 
 ## For Step 3a
@@ -47,7 +51,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## Community files and CI (Step 6)
 
-- [ ] `.github/workflows/validate.yml` is configured (ubuntu, macos and windows with Node 20 and 22; actions pinned to `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.1.0 `949feb2413d6458794dcd2491c4babbbce0c15c1`, checked 2026-12-01 with the GitHub tags API and `git ls-remote`). It has not run yet; the Windows and Node 20 items above stay open until it passes.
+- [ ] `.github/workflows/validate.yml` is configured (ubuntu, macos and windows with Node 20 and 22; actions pinned to `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.1.0 `949feb2413d6458794dcd2491c4babbbce0c15c1`, checked 2026-12-01 with the GitHub tags API and `git ls-remote`). It has run on GitHub: ubuntu and macos pass on Node 20 and 22; for windows-latest see the Windows item above.
 - [ ] The workflow was not linted with `actionlint` (not installed). The YAML files parse with Ruby's YAML loader, and the validator checks their shape and the workflow's rules.
 - [ ] No code of conduct file: the maintainer decides.
 
@@ -56,7 +60,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [x] Push the repository.
 - [ ] Set the repository description and topics.
 - [ ] Enable private vulnerability reporting (SECURITY.md points to it).
-- [ ] Check the first GitHub Actions results, especially `windows-latest` and Node 20; then update the Windows line in the README Limits and the Windows items above.
+- [ ] When `windows-latest` passes on Node 20 and 22, update the Windows line in the README Limits and the Windows items above.
 - [ ] Decide whether to approve the demo run (Step 5b). It uses the maintainer's plan; without it the README keeps "No recorded run".
 - [ ] Record a GIF of a real run (after Step 5b).
 - [ ] Approve and run one live skill install test.

@@ -26,7 +26,7 @@ test('the repo itself validates (normal mode, as CI runs it)', () => {
 
 // Release mode checks the git history identities, which differ in a contributor's
 // clone, so this test only asserts that the release checks run, not that they pass.
-test('release mode adds the git identity and .git/config checks', () => {
+test('release mode adds the git identity and .git/config checks', { skip: !fs.existsSync(path.join(ROOT, '.git')) && 'no .git folder (for example a ZIP download)' }, () => {
   const rel = validate(ROOT, { release: true });
   const relLines = rel.lines.filter((l) => / release: /.test(l));
   assert.ok(relLines.length >= 2, rel.lines.join('\n'));

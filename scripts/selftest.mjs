@@ -18,6 +18,25 @@ const NOREPLY = `${NOREPLY_NAME} <${NOREPLY_EMAIL}>`;
 
 class StepFailed extends Error {}
 
+// Credit trailers and AI credit lines that must never be in a commit message.
+// Only these exact shapes count, so a subject such as "Fix the claude --agent
+// launcher" is fine.
+const CREDIT_RES = [
+  /^\s*co-authored-by:/i,
+  /^\s*claude-session:/i,
+  /generated with \[?claude code/i,
+  /^\s*🤖\s*generated with/i,
+];
+export function creditLines(messages) {
+  return messages.split(/\r?\n/).filter((l) => CREDIT_RES.some((re) => re.test(l)));
+}
+
+// Summary counts from the spec reporter ("ℹ pass 12", "ℹ fail 0").
+export function testCounts(output) {
+  const n = (k) => { const m = output.match(new RegExp(`^ℹ ${k} (\\d+)`, 'm')); return m ? Number(m[1]) : null; };
+  return { pass: n('pass'), fail: n('fail') };
+}
+
 export function selftest({ root = ROOT, release = false, log = (s) => process.stdout.write(`${s}\n`) } = {}) {
   const tmp = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'agentic-selftest-')));
   const clone = path.join(tmp, 'clone');
@@ -49,8 +68,11 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
     });
     step('validator passes in the clone', () => lastLine(must(node(['scripts/validate.mjs'], clone), 'node scripts/validate.mjs').stdout));
     step('unit tests pass in the clone', () => {
-      const r = must(node(['--test'], clone), 'node --test');
-      return (r.stdout.match(/^ℹ pass \d+/m) || ['?'])[0].replace('ℹ ', '');
+      // The spec reporter is named explicitly: without a TTY, Node 20 and 22 default to TAP.
+      const r = must(node(['--test', '--test-reporter=spec'], clone), 'node --test');
+      const c = testCounts(r.stdout);
+      if (c.pass === null || c.fail !== 0) throw new Error(`could not read the test summary (pass ${c.pass}, fail ${c.fail})`);
+      return `pass ${c.pass}`;
     });
     step('SKILLS.md is up to date', () => lastLine(must(node(['scripts/build-skills-md.mjs', '--check'], clone), 'build-skills-md --check').stdout));
     step('README check passes', () => lastLine(must(node(['scripts/check-readme.mjs'], clone), 'check-readme').stdout));
@@ -95,27 +117,24 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
       });
       if (bad.length) throw new Error(bad.join(', '));
     });
-    step('board never shrinks: read-and-write-back twice, then board-append twice', () => {
+    step('installed board-append adds one line each time and refuses bad input', () => {
       const board = path.join(target, '.agentic-team', 'board.md');
+      const tool = path.join(target, '.agentic-team', 'bin', 'board-append.mjs');
       const count = () => fs.readFileSync(board, 'utf8').split('\n').length;
       let n = count();
-      for (const id of ['S1', 'S2']) { // the Write-tool rule: read all, write all back plus one line
-        fs.writeFileSync(board, `${fs.readFileSync(board, 'utf8')}| ${id} | manager | done | selftest row | 2026-01-01 |\n`);
-        const m = count();
-        if (m < n + 1) throw new Error(`line count went from ${n} to ${m}`);
-        n = m;
-      }
+      const before = fs.readFileSync(board, 'utf8');
+      const bad = run(process.execPath, [tool, 'board', 'S0;x', 'qa-engineer', 'done', '2026-01-01'], target, { input: 'x\n' });
+      if (bad.status === 0 || fs.readFileSync(board, 'utf8') !== before) throw new Error('board-append accepted a bad id or changed the board');
       for (const id of ['S3', 'S4']) {
-        must(run(process.execPath, [path.join(target, '.agentic-team', 'bin', 'board-append.mjs'), 'board', id, 'qa-engineer', 'done', '2026-01-01'], target, { input: 'selftest append\n' }), 'board-append');
+        must(run(process.execPath, [tool, 'board', id, 'qa-engineer', 'done', '2026-01-01'], target, { input: 'selftest append\n' }), 'board-append');
         const m = count();
         if (m !== n + 1) throw new Error(`board-append: line count went from ${n} to ${m}`);
         n = m;
       }
       return `${n} lines`;
     });
-    step('git log has no credit trailers or banned words', () => {
-      const msgs = must(run('git', ['log', '--format=%B'], clone), 'git log').stdout;
-      const hit = msgs.split(/\r?\n/).filter((l) => /co-authored-by|generated with|claude/i.test(l));
+    step('git log has no credit trailers', () => {
+      const hit = creditLines(must(run('git', ['log', '--format=%B'], clone), 'git log').stdout);
       if (hit.length) throw new Error(hit.slice(0, 2).join(' | '));
     });
     if (release) {
