@@ -34,7 +34,7 @@ Pick a role name in lowercase with hyphens, for example `data-analyst`. It must 
 2. If the tools include `Bash`, swap the template's no-shell Board sentences for the Bash sentence it shows in brackets. If the tools include `Write` but not `Bash`, keep the default.
 3. Create `agents/<role>/skills.tsv` with the header line only: `skill`, `source`, `licence`, `install_command`, `why`, separated by tabs. The validator allows a header-only file for custom agents.
 4. Suggest skills with `npx -y skills find "<keywords>"`. This only searches. Show the best candidates (name and source) to the human. Never install, and do not add a row to a `skills.tsv` unless the human asks and the licence and the skill's existence are checked.
-5. Add an entry to `roster.json`: `name`, `pack` set to `custom`, `job`, `tools` (an array, same as the frontmatter), `skills_file`, `edits_code` (true only if it has Edit), `external_actions` set to `draft-only`. Keep the file valid JSON.
+5. Add an entry to `roster.json`: `name`, `pack` set to `custom`, `job`, `tools` (an array, same as the frontmatter), `skills_file`, `edits_code` (true only if it has Edit), `external_actions` set to `draft-only`. Update it with Read and then Write of the whole file: keep every existing entry unchanged, add the new one at the end, and keep the file valid JSON.
 
 ## Check
 
