@@ -1,10 +1,57 @@
 # Agentic-team
 
-Five Claude Code agents (a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager) that work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
+Five Claude Code agents: a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager. They work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
+
+## What you get
+
+- Five agent files for Claude Code, one per role, with shared approval rules, templates, a task board and a lessons file per role.
+- Two ways to work: through the manager, which briefs the others and sends work through QA, or in a direct chat with one role.
+- A Node installer with a dry run and no dependencies, plus two setup skills: `/assemble` (pick and install a team) and `/new-agent` (add a role).
+
+## Install
+
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Run these from any folder; `my-project` is the path to your project.
+
+bash or zsh:
+
+```sh
+git clone https://github.com/KhodorRifaii/Agentic-team.git
+node Agentic-team/install.mjs --all --target my-project --dry-run
+node Agentic-team/install.mjs --all --target my-project
+```
+
+PowerShell:
+
+```powershell
+git clone https://github.com/KhodorRifaii/Agentic-team.git
+node Agentic-team\install.mjs --all --target my-project --dry-run
+node Agentic-team\install.mjs --all --target my-project
+```
+
+`--dry-run` prints every file it would write and every skill command it would run, and changes nothing. Pick single roles with `node Agentic-team/install.mjs manager qa-engineer --target my-project`. Other options: `--global`, `--no-skills`, `--force`, `--yes`; see `node install.mjs --help`.
+
+What lands in your project:
+
+```text
+my-project/
+├── .claude/
+│   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
+│   └── skills/          assemble and new-agent
+├── .agentic-team/
+│   ├── shared/          approval rules, agent rules, templates
+│   ├── lessons/         one lessons file per role
+│   ├── board.md         one line per finished task
+│   ├── decisions.md     dated decisions
+│   ├── briefs/, plans/
+│   └── bin/             a launcher per role (sh and .cmd) and board-append.mjs
+└── drafts/              marketing drafts (only with marketing-specialist)
+```
+
+At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later.
 
 ## Try it
 
-After installing (below), open your project and start the manager:
+Open your project and start the manager:
 
 ```sh
 claude --agent manager
@@ -12,33 +59,7 @@ claude --agent manager
 
 Then give it a goal in one line, for example: `Add a /health endpoint to the API and draft a short changelog note for it.`
 
-The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)).
-
-## Install
-
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Open a terminal in the folder that contains your project (here `my-project`), clone this repo there, then go into your project and install all five roles.
-
-bash or zsh:
-
-```sh
-git clone https://github.com/KhodorRifaii/Agentic-team.git
-cd my-project
-node ../Agentic-team/install.mjs --all --dry-run
-node ../Agentic-team/install.mjs --all
-```
-
-PowerShell:
-
-```powershell
-git clone https://github.com/KhodorRifaii/Agentic-team.git
-cd my-project
-node ..\Agentic-team\install.mjs --all --dry-run
-node ..\Agentic-team\install.mjs --all
-```
-
-`--dry-run` prints every file it would write and every skill command it would run, and changes nothing. Pick single roles with `node ../Agentic-team/install.mjs manager qa-engineer`. Other options: `--target DIR`, `--global`, `--no-skills`, `--force`, `--yes`; see `node install.mjs --help`.
-
-At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later.
+The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples.
 
 To pick roles by answering a few questions instead, install with `--all` once and run `/assemble` in Claude Code.
 
