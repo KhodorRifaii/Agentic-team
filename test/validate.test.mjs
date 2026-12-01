@@ -22,6 +22,9 @@ test('the repo itself validates, in normal and release mode', () => {
   const r = validate(ROOT);
   assert.equal(r.failed, 0, r.lines.join('\n'));
   assert.match(r.lines.at(-1), /^OK \d+ checks$/);
+  const rel = validate(ROOT, { release: true });
+  assert.equal(rel.failed, 0, rel.lines.filter((l) => l.startsWith('FAIL')).join('\n'));
+  assert.ok(rel.lines.some((l) => l.startsWith('ok   release:')), 'release checks ran');
 });
 
 const mutations = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'data', 'validator-mutations.json'), 'utf8'));
@@ -229,4 +232,33 @@ test('CI behaviour: without .private-words the scan is skipped (not failed) and 
   assert.equal(r.failed, 0, fails(r).join(' | '));
   assert.ok(r.lines.includes('SKIP private-word scan (no .private-words file)'));
   assert.ok(!r.lines.some((l) => l.includes('release:')));
+});
+
+const ciMutations2 = [
+  ['continue-on-error added', (t) => t.replace('    timeout-minutes: 10', '    timeout-minutes: 10\n    continue-on-error: true'), 'no continue-on-error'],
+  ['github.token used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          T: ${{ github.token }}'), 'no secrets or token'],
+  ['GITHUB_TOKEN used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          GITHUB_TOKEN: x'), 'no secrets or token'],
+  ['persist-credentials removed', (t) => t.replace('        with:\n          persist-credentials: false\n', ''), 'persist-credentials: false'],
+  ['matrix reordered (must still pass)', (t) => t.replace('node: [20, 22]', 'node: [22, 20]').replace('[ubuntu-latest, macos-latest, windows-latest]', '[windows-latest, ubuntu-latest, macos-latest]'), null],
+  ['matrix gains an extra node', (t) => t.replace('node: [20, 22]', 'node: [20, 22, 18]'), 'Node 20 and 22'],
+];
+for (const [name, mutate, expect] of ciMutations2) {
+  test(`workflow rule: ${name}`, () => {
+    const root = repoCopy();
+    const p = path.join(root, '.github', 'workflows', 'validate.yml');
+    const before = fs.readFileSync(p, 'utf8');
+    const after = mutate(before);
+    assert.notEqual(after, before, 'mutation did not change the file');
+    fs.writeFileSync(p, after);
+    const f = fails(validate(root));
+    if (expect === null) assert.deepEqual(f, []);
+    else assert.ok(f.some((x) => x.includes(expect)), `no FAIL mentions '${expect}': ${f.join(' | ')}`);
+  });
+}
+
+test('issue config rule: blank issues enabled fails', () => {
+  const root = repoCopy();
+  const p = path.join(root, '.github', 'ISSUE_TEMPLATE', 'config.yml');
+  fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('blank_issues_enabled: false', 'blank_issues_enabled: true'));
+  assert.ok(fails(validate(root)).some((x) => x.includes('disables blank issues')));
 });

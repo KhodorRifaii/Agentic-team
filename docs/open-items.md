@@ -30,7 +30,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - Step 5a (README): install is `git clone` then `node install.mjs --all`, with bash or zsh and PowerShell examples, and the Windows line above in Limits.
 - Step 6: `.github/workflows/validate.yml` runs `node --test` and `node scripts/validate.mjs` (no `--release`) on a matrix of `ubuntu-latest`, `macos-latest` and `windows-latest` with Node 20 and Node 22, with action versions checked first. Until it passes, Node 18 and 20 are unrun (only Node 24 was run locally).
-- Step 7: `scripts/selftest.mjs [--release]` in Node, same job list as before; identity checks only with `--release`.
+- Step 7 (done): `node scripts/selftest.mjs [--release]` clones the repo into a temp folder, runs the validator and the unit tests there, checks a dry run and a copy-only install, the expected files, the launchers, the board rules and the commit messages. `--release` adds the noreply-identity check and `validate.mjs --release`. It makes no network call and installs nothing. It tests the last commit, not uncommitted changes.
 
 ## For Step 3a
 
@@ -53,10 +53,12 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## The maintainer does personally
 
-- [ ] Push the repository.
+- [x] Push the repository.
 - [ ] Set the repository description and topics.
-- [ ] Enable private vulnerability reporting.
-- [ ] Record a GIF of a real run.
+- [ ] Enable private vulnerability reporting (SECURITY.md points to it).
+- [ ] Check the first GitHub Actions results, especially `windows-latest` and Node 20; then update the Windows line in the README Limits and the Windows items above.
+- [ ] Decide whether to approve the demo run (Step 5b). It uses the maintainer's plan; without it the README keeps "No recorded run".
+- [ ] Record a GIF of a real run (after Step 5b).
 - [ ] Approve and run one live skill install test.
 - [ ] Decide whether to add a code of conduct.
 - [ ] Decide whether to publish through a plugin marketplace.

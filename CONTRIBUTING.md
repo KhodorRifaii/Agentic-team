@@ -11,7 +11,7 @@ node --test
 node scripts/validate.mjs
 ```
 
-Both must pass before you open a pull request. CI runs the same two commands on Linux, macOS and Windows with Node 20 and 22. If you add files, also run `node scripts/build-skills-md.mjs --check` and `node scripts/check-readme.mjs`.
+Both must pass before you open a pull request. CI runs the same two commands on Linux, macOS and Windows with Node 20 and 22. If you add files, also run `node scripts/build-skills-md.mjs --check` and `node scripts/check-readme.mjs`. After you commit, `node scripts/selftest.mjs` checks a clean clone of your last commit end to end.
 
 ## Add a role
 

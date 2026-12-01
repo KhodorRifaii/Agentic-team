@@ -18,8 +18,8 @@ import { checkReadme, helpOptions } from './check-readme.mjs';
 const SELF = fileURLToPath(import.meta.url);
 // The validator holds the identity on purpose and is never scanned.
 const SCAN_SKIP = new Set(['scripts/validate.mjs']);
-const NOREPLY_NAME = 'KhodorRifaii';
-const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
+export const NOREPLY_NAME = 'KhodorRifaii';
+export const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
 const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
 
 export function validate(root, { release = false, privateWordsFile } = {}) {
@@ -78,7 +78,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
     'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'docs/folders.md',
-    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
+    'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/selftest.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
     'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
@@ -339,14 +339,24 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const wf = read(WF);
     const wl = splitLines(wf);
     check(/^permissions:\n  contents: read$/m.test(wf) && !/write/.test(wl.filter((l) => /^\s*[a-z-]+: (write|read)/.test(l)).join('\n')), 'workflow permissions are contents: read only');
-    check(wl.some((l) => /^\s+os: \[ubuntu-latest, macos-latest, windows-latest\]$/.test(l)), 'workflow matrix runs ubuntu, macos and windows');
-    check(wl.some((l) => /^\s+node: \[20, 22\]$/.test(l)), 'workflow matrix runs Node 20 and 22');
+    // Matrix lists compared as sets, so the order inside [ ] does not matter.
+    const listOf = (key) => {
+      const m = wl.map((l) => l.match(new RegExp(`^\\s+${key}: \\[(.*)\\]$`))).find(Boolean);
+      return m ? m[1].split(',').map((x) => x.trim()).filter(Boolean).sort().join(',') : '';
+    };
+    check(listOf('os') === 'macos-latest,ubuntu-latest,windows-latest', 'workflow matrix runs ubuntu, macos and windows', `os: ${listOf('os')}`);
+    check(listOf('node') === '20,22', 'workflow matrix runs Node 20 and 22', `node: ${listOf('node')}`);
+    check(!/continue-on-error/.test(wf), 'workflow has no continue-on-error');
+    check(wl.some((l) => l.trim() === 'persist-credentials: false'), 'workflow checkout sets persist-credentials: false');
     check(!/pull_request_target/.test(wf), 'workflow never uses pull_request_target');
-    check(!/secrets\./.test(wf) && !/--release/.test(wl.filter((l) => !/^\s*#/.test(l)).join('\n')), 'workflow uses no secrets and never passes --release');
+    check(!/secrets\.|github\.token|GITHUB_TOKEN/.test(wf) && !/--release/.test(wl.filter((l) => !/^\s*#/.test(l)).join('\n')), 'workflow uses no secrets or token and never passes --release');
     check(!/skills\s+(add|a|i|install)(\s|$)/i.test(wf), 'workflow installs no skills');
     check(wl.some((l) => l.trim() === 'run: node --test') && wl.some((l) => l.trim() === 'run: node scripts/validate.mjs'), 'workflow runs node --test and node scripts/validate.mjs');
     const uses = wl.filter((l) => /^\s*-?\s*uses:/.test(l));
     check(uses.length >= 2 && uses.every((l) => /uses: [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/.test(l)), 'workflow actions are pinned to a full commit SHA with the tag in a comment', uses.join(' | '));
+  }
+  if (exists('.github/ISSUE_TEMPLATE/config.yml')) {
+    check(splitLines(read('.github/ISSUE_TEMPLATE/config.yml')).includes('blank_issues_enabled: false'), 'issue config disables blank issues');
   }
   // Small structural YAML check for the .github files (no YAML library): no tabs,
   // indentation in steps of two spaces, no trailing spaces, and a final newline.
