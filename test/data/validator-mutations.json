@@ -183,7 +183,7 @@
   "file": "package.json",
   "old": "\"type\": \"module\",",
   "new": "\"type\": \"module\",\n  \"dependencies\": {\"x\": \"1\"},",
-  "expect": "package.json has only"
+  "expect": "package.json has only metadata"
  },
  {
   "id": "assemble block writer call removed",

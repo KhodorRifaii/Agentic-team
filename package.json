@@ -1,11 +1,30 @@
 {
   "name": "agentic-team",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A small team of Claude Code agents with briefs, an independent QA check and human approval for anything external.",
+  "keywords": [
+    "claude-code",
+    "agents",
+    "subagents",
+    "multi-agent",
+    "qa"
+  ],
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KhodorRifaii/Agentic-team.git"
+  },
+  "bugs": {
+    "url": "https://github.com/KhodorRifaii/Agentic-team/issues"
+  },
   "type": "module",
   "engines": {
     "node": ">=20"
   },
   "scripts": {
     "test": "node --test",
-    "validate": "node scripts/validate.mjs"
+    "validate": "node scripts/validate.mjs",
+    "selftest": "node scripts/selftest.mjs"
   }
 }

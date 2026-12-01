@@ -91,8 +91,11 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   // package.json: name, type, engines and scripts only; never dependencies
   try {
     const pkg = JSON.parse(read('package.json'));
-    const extra = Object.keys(pkg).filter((k) => !['name', 'type', 'engines', 'scripts'].includes(k));
-    check(pkg.type === 'module' && !extra.length && pkg.engines && pkg.engines.node, 'package.json has only name, type module, engines and scripts', `extra keys: ${extra.join(' ')}`);
+    // Metadata only: never dependencies of any kind, and never publishable.
+    const ALLOWED = ['name', 'version', 'private', 'description', 'keywords', 'license', 'repository', 'bugs', 'type', 'engines', 'scripts'];
+    const extra = Object.keys(pkg).filter((k) => !ALLOWED.includes(k));
+    check(pkg.type === 'module' && !extra.length && pkg.engines && pkg.engines.node, 'package.json has only metadata, type module, engines and scripts (no dependencies)', `extra keys: ${extra.join(' ')}`);
+    check(pkg.private === true && pkg.license === 'MIT', 'package.json is private and MIT', `private: ${pkg.private}, license: ${pkg.license}`);
   } catch (e) {
     fail('package.json parses', e.message);
   }

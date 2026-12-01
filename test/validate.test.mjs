@@ -268,3 +268,16 @@ test('issue config rule: blank issues enabled fails', () => {
   fs.writeFileSync(p, fs.readFileSync(p, 'utf8').replace('blank_issues_enabled: false', 'blank_issues_enabled: true'));
   assert.ok(fails(validate(root)).some((x) => x.includes('disables blank issues')));
 });
+
+test('package.json rules bite: devDependencies, not private, another licence', () => {
+  for (const [name, edit, expect] of [
+    ['devDependencies', (j) => ({ ...j, devDependencies: { x: '1' } }), 'package.json has only metadata'],
+    ['not private', (j) => ({ ...j, private: false }), 'package.json is private and MIT'],
+    ['another licence', (j) => ({ ...j, license: 'GPL-3.0' }), 'package.json is private and MIT'],
+  ]) {
+    const root = repoCopy();
+    const p = path.join(root, 'package.json');
+    fs.writeFileSync(p, JSON.stringify(edit(JSON.parse(fs.readFileSync(p, 'utf8'))), null, 2) + '\n');
+    assert.ok(fails(validate(root)).some((x) => x.includes(expect)), name);
+  }
+});
