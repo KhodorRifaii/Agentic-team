@@ -1,1 +1,4 @@
 skill	source	licence	install_command	why
+sample-manager-a	example/repo@sample-manager-a	MIT	npx -y skills add example/repo --skill sample-manager-a -y	Sample row for installer tests, never executed
+sample-manager-b	example/repo@sample-manager-b	MIT	npx -y skills add example/repo --skill sample-manager-b -y	Sample row for installer tests, never executed
+sample-manager-c	example/repo@sample-manager-c	MIT	npx -y skills add example/repo --skill sample-manager-c -y	Sample row for installer tests, never executed

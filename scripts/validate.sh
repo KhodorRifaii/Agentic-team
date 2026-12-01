@@ -76,7 +76,7 @@ for a in json.load(open("roster.json"))["agents"]: print(a["name"])'; }
 
 REQUIRED="LICENSE .gitignore roster.json docs/claude-code-facts.md
 shared/approvals.md shared/brief-template.md shared/report-template.md
-shared/lessons-template.md shared/board-template.md shared/decisions-template.md shared/agent-rules.md docs/folders.md
+shared/lessons-template.md shared/board-template.md shared/decisions-template.md shared/agent-rules.md docs/folders.md install.sh scripts/build-skills-md.sh SKILLS.md
 templates/agent/agent.md templates/agent/skills.tsv templates/agent/lessons.md
 scripts/validate.sh"
 missing=""
@@ -221,6 +221,7 @@ for f in agents/*/agent.md; do
     manager|qa-engineer) ;;
     *) need_phrase "DONE, not ready" "$f" "$role" ;;
   esac
+  if [ "$role" = "manager" ]; then need_phrase "5 pipe-separated fields" "$f" "$role"; fi
   if [ "$role" = "qa-engineer" ]; then
     bad=$(printf '%s\n' "$toks" | grep -i -E '^(MultiEdit|Edit|Write|NotebookEdit)(\(|$)' | tr '\n' ' ')
     if [ -z "$bad" ]; then pass "qa-engineer has no Edit or Write tool"; else fail "qa-engineer has no Edit or Write tool" "found: $bad"; fi
@@ -230,11 +231,25 @@ done
 # agent-rules.md must carry the safe board-append recipe
 if grep -F -q "printf '%s\\n'" shared/agent-rules.md 2>/dev/null; then pass "agent-rules.md has the safe printf board recipe"; else fail "agent-rules.md has the safe printf board recipe"; fi
 
-for ph in "Board row:" "does not count" "DONE, not ready" "Manager exception" "quoted heredoc" "lessons/<role>.md"; do
+for ph in "first line only" "Board row:" "does not count" "DONE, not ready" "Manager exception" "quoted heredoc" "lessons/<role>.md"; do
   if grep -F -q -- "$ph" shared/agent-rules.md; then pass "phrase '$ph' in shared/agent-rules.md"; else fail "phrase '$ph' in shared/agent-rules.md"; fi
 done
 if grep -F -q 'IFS= read -r text <<'"'"'EOF'"'"'' shared/agent-rules.md && grep -F -q 'IFS= read -r lesson <<'"'"'EOF'"'"'' shared/agent-rules.md; then pass "agent-rules.md uses the quoted-heredoc form for board text and lesson text"; else fail "agent-rules.md uses the quoted-heredoc form for board text and lesson text"; fi
 if grep -E -q '(text|lesson)="' shared/agent-rules.md; then fail "agent-rules.md never assigns free text with text=\"...\""; else pass "agent-rules.md never assigns free text with text=\"...\""; fi
+
+# ---- 4c. skills.tsv: header, 5 columns, allowed install command pattern ----
+
+CMD_RE='^npx( -y)? skills add [A-Za-z0-9._/@-]+( --skill [A-Za-z0-9._-]+)?( -g)?( -y)?$'
+TSV_HEADER=$(printf 'skill\tsource\tlicence\tinstall_command\twhy')
+for tsv in agents/*/skills.tsv; do
+  [ -f "$tsv" ] || continue
+  if [ "$(head -1 "$tsv")" != "$TSV_HEADER" ]; then fail "skills.tsv header: $tsv"; continue; fi
+  badcols=$(awk -F'\t' 'FNR>1 && NF && NF != 5 { printf "line %d has %d columns; ", FNR, NF }' "$tsv")
+  badcmd=$(awk -F'\t' 'FNR>1 && NF { print $4 }' "$tsv" | grep -v -E "$CMD_RE" | head -2 | tr '\n' ';')
+  if [ -n "$badcols" ]; then fail "skills.tsv has 5 columns per row: $tsv" "$badcols"
+  elif [ -n "$badcmd" ]; then fail "skills.tsv install commands match the allowed pattern: $tsv" "$badcmd"
+  else pass "skills.tsv ok (header, 5 columns, allowed commands): $tsv"; fi
+done
 
 # ---- 5. private-data scan --------------------------------------------------
 

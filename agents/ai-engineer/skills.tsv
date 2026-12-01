@@ -1,1 +1,4 @@
 skill	source	licence	install_command	why
+sample-ai-engineer-a	example/repo@sample-ai-engineer-a	MIT	npx -y skills add example/repo --skill sample-ai-engineer-a -y	Sample row for installer tests, never executed
+sample-ai-engineer-b	example/repo@sample-ai-engineer-b	MIT	npx -y skills add example/repo --skill sample-ai-engineer-b -y	Sample row for installer tests, never executed
+sample-ai-engineer-c	example/repo@sample-ai-engineer-c	MIT	npx -y skills add example/repo --skill sample-ai-engineer-c -y	Sample row for installer tests, never executed

@@ -45,7 +45,7 @@ printf '%s\n' "| $id | $owner | $status | $text | $date |" >> .agentic-team/boar
 
 ### Single-line lesson append (roles with Bash)
 
-Same safety, no pipe stripping, at most 300 characters. Use your own role name in the path:
+Same safety: first line only, so keep it one line. No pipe stripping, at most 300 characters. Use your own role name in the path:
 
 ```sh
 IFS= read -r lesson <<'EOF'

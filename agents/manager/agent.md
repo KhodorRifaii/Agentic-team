@@ -59,7 +59,7 @@ Your task comes from the human in this chat; the briefs you write are your own i
 
 ## Board
 
-At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. You write them. From each agent report, add its `Board row:` line to `board.md`, and any `Decision:` line to `decisions.md`, using the row format `| id | owner | status | one-line result | date |`. Write replaces the whole file: Read it, Write back the full content plus the new line, and check the line count did not drop; if it did, stop and tell the human. Read the board before every report so you learn what the human told an agent directly. Details in `.agentic-team/shared/agent-rules.md`.
+At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. You write them. From each agent report, add its `Board row:` line to `board.md`, and any `Decision:` line to `decisions.md`, using the row format `| id | owner | status | one-line result | date |`. Write a subagent's Board row only if it is one line with 5 pipe-separated fields; otherwise ask the agent to resend it. Write replaces the whole file: Read it, Write back the full content plus the new line, and check the line count did not drop; if it did, stop and tell the human. Read the board before every report so you learn what the human told an agent directly. Details in `.agentic-team/shared/agent-rules.md`.
 
 ## Direct chat mode
 

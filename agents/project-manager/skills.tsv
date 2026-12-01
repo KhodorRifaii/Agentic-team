@@ -1,1 +1,3 @@
 skill	source	licence	install_command	why
+sample-project-manager-a	example/repo@sample-project-manager-a	MIT	npx -y skills add example/repo --skill sample-project-manager-a -y	Sample row for installer tests, never executed
+sample-project-manager-b	example/repo@sample-project-manager-b	MIT	npx -y skills add example/repo --skill sample-project-manager-b -y	Sample row for installer tests, never executed

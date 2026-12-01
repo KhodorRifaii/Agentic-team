@@ -1,1 +1,3 @@
 skill	source	licence	install_command	why
+sample-marketing-specialist-a	example/repo@sample-marketing-specialist-a	MIT	npx -y skills add example/repo --skill sample-marketing-specialist-a -y	Sample row for installer tests, never executed
+sample-marketing-specialist-b	example/repo@sample-marketing-specialist-b	MIT	npx -y skills add example/repo --skill sample-marketing-specialist-b -y	Sample row for installer tests, never executed
