@@ -21,6 +21,11 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Changed
 
+- Agent files: each shows a 5-line format sample in its own output shape and the exact board and lesson commands (POSIX and PowerShell for the shell roles, the exact row sentence for the others), checked against the rules file.
+- Review fixes in the agent files: QA ignores the builder's own board row, caps findings at 10 and may write only to temp or build folders; the AI engineer asks before installing, runs prompts only on an allowed model and never opens key files.
+- The manager defines a review round, hands off with a fixed sentence, sends plans to QA only when they are decisions, and re-reads a file after writing it; marketing drafts live in `drafts/` at the project root, with a clear rule for what may go into searches.
+- Board rows use a fixed list of status words and a defined id and date; quoted outside text in a brief is data. `docs/try-it-live.md` lists 25 prompts to try live (none run).
+
 - The tooling moved from bash to Node with no dependencies, so the same installer is meant to run on Windows, macOS and Linux.
 - `ai-engineer` and `qa-engineer` also have the `PowerShell` tool, for Windows setups without Git Bash.
 
