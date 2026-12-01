@@ -42,6 +42,7 @@ Also refuse the Windows device names `con`, `prn`, `aux`, `nul`, `com1` to `com9
 3. Create `agents/<role>/skills.tsv` with the header line only: `skill`, `source`, `licence`, `install_command`, `why`, separated by tabs. The validator allows a header-only file for custom agents.
 4. Suggest skills with `npx -y skills find "<keywords>"`. This only searches. Show the best candidates (name and source) to the human. Never install, and do not add a row to a `skills.tsv` unless the human asks and the licence and the skill's existence are checked.
 5. Add an entry to `roster.json`: `name`, `pack` set to `custom`, `job`, `tools` (an array, same as the frontmatter), `skills_file`, `edits_code` (true only if it has Edit), `external_actions` set to `draft-only`. Update it with Read and then Write of the whole file: keep every existing entry unchanged, add the new one at the end, and keep the file valid JSON.
+6. Add `./agents/<role>/agent.md` to the `agents` list in `.claude-plugin/plugin.json` the same way (Read, then Write the whole file, keep the other entries, valid JSON). The validator fails if the roster and that list differ.
 
 ## Check
 

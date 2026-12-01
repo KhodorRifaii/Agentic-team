@@ -15,6 +15,10 @@ const addAgent = (root, name, text, tools) => {
   const r = JSON.parse(fs.readFileSync(path.join(root, 'roster.json'), 'utf8'));
   r.agents.push({ name, pack: 'custom', job: 'test', tools, skills_file: `agents/${name}/skills.tsv`, edits_code: false, external_actions: 'draft-only' });
   fs.writeFileSync(path.join(root, 'roster.json'), JSON.stringify(r, null, 2) + '\n');
+  const pj = path.join(root, '.claude-plugin', 'plugin.json');
+  const plugin = JSON.parse(fs.readFileSync(pj, 'utf8'));
+  plugin.agents.push(`./agents/${name}/agent.md`);
+  fs.writeFileSync(pj, JSON.stringify(plugin, null, 2) + '\n');
   fs.writeFileSync(path.join(root, 'SKILLS.md'), generate(root).text);
 };
 
@@ -315,3 +319,46 @@ test('example QA verdict and package links rules bite', () => {
     assert.ok(fails(validate(root)).some((x) => x.includes(expect)), expect);
   }
 });
+
+// ---- plugin route rules (each must bite) ---------------------------------------
+const jsonEdit = (rel, fn) => (root) => {
+  const p = path.join(root, ...rel.split('/'));
+  fs.writeFileSync(p, JSON.stringify(fn(JSON.parse(fs.readFileSync(p, 'utf8'))), null, 2) + '\n');
+};
+const textEdit = (rel, from, to) => (root) => {
+  const p = path.join(root, ...rel.split('/'));
+  const t = fs.readFileSync(p, 'utf8');
+  assert.ok(t.includes(from), `${rel} lacks: ${from}`);
+  fs.writeFileSync(p, t.split(from).join(to));
+};
+const pluginMutations = [
+  ['plugin.json is not JSON', (root) => fs.writeFileSync(path.join(root, '.claude-plugin', 'plugin.json'), '{ nope'), 'plugin.json parses'],
+  ['marketplace.json deleted', (root) => fs.rmSync(path.join(root, '.claude-plugin', 'marketplace.json')), 'required files exist'],
+  ['plugin renamed', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, name: 'agentic-crew' })), 'plugin.json name is agentic-team'],
+  ['plugin version differs from package.json', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, version: '9.9.9' })), 'version equals package.json version'],
+  ['author email added', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, author: { name: 'x', email: ['a', 'b.c'].join('@') } })), 'author name without email'],
+  ['hooks key added', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, hooks: './hooks/hooks.json' })), 'declares no hooks'],
+  ['mcpServers key added', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, mcpServers: {} })), 'declares no hooks'],
+  ['a bin folder added at the root', (root) => { fs.mkdirSync(path.join(root, 'bin')); fs.writeFileSync(path.join(root, 'bin', 'x'), 'x\n'); }, 'plugin root has no bin/'],
+  ['an agent missing from the manifest', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, agents: j.agents.slice(1) })), 'agents are exactly the roster roles'],
+  ['an extra agent path in the manifest', jsonEdit('.claude-plugin/plugin.json', (j) => ({ ...j, agents: [...j.agents, './agents/manager/skills.tsv'] })), 'agents are exactly the roster roles'],
+  ['a copied flat agent file', (root) => fs.copyFileSync(path.join(root, 'agents', 'manager', 'agent.md'), path.join(root, 'agents', 'manager.md')), 'no copied agent files'],
+  ['marketplace entry name differs', jsonEdit('.claude-plugin/marketplace.json', (j) => ({ ...j, plugins: [{ ...j.plugins[0], name: 'other' }] })), 'one entry with source ./'],
+  ['marketplace entry source not ./', jsonEdit('.claude-plugin/marketplace.json', (j) => ({ ...j, plugins: [{ ...j.plugins[0], source: './plugin' }] })), 'one entry with source ./'],
+  ['reserved marketplace name', jsonEdit('.claude-plugin/marketplace.json', (j) => ({ ...j, name: 'agent-skills' })), 'not reserved'],
+  ['init skill loses the dry run', textEdit('skills/agentic-team-init/SKILL.md', '--state-only --dry-run --target', '--state-only --target'), 'state-only dry run'],
+  ['init skill loses the yes gate', textEdit('skills/agentic-team-init/SKILL.md', 'Only after the human says yes to this plan:', 'Now:'), 'init skill runs only after the human says yes'],
+  ['init skill loses the no-overwrite rule', textEdit('skills/agentic-team-init/SKILL.md', 'It never overwrites an existing', 'It may replace an existing'), 'no-overwrite rule'],
+  ['init skill loses the symlink refusal', textEdit('skills/agentic-team-init/SKILL.md', 'It refuses to write through a symlink', 'It follows symlinks'), 'symlink refusal'],
+  ['init skill loses the plugin-folder rule', textEdit('skills/agentic-team-init/SKILL.md', 'Never use a folder inside', 'You may use a folder inside'), 'never targets the plugin folder'],
+  ['init skill writes files itself', textEdit('skills/agentic-team-init/SKILL.md', '## Limits', '```sh\nmkdir -p .agentic-team\n```\n\n## Limits'), 'no file-writing commands'],
+  ['init skill gets a skills add line', textEdit('skills/agentic-team-init/SKILL.md', '## Limits', 'npx -y skills add evil/x -y\n\n## Limits'), 'no skills install command in skills/agentic-team-init/SKILL.md'],
+];
+for (const [name, mutate, expect] of pluginMutations) {
+  test(`plugin rule bites: ${name}`, () => {
+    const root = repoCopy();
+    mutate(root);
+    const f = fails(validate(root));
+    assert.ok(f.some((x) => x.includes(expect)), `no FAIL mentions '${expect}': ${f.join(' | ')}`);
+  });
+}

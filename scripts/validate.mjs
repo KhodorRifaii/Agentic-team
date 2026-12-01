@@ -83,6 +83,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
     'README.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
     'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/project-manager-status.md',
+    '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
     'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
@@ -178,10 +179,55 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   needText(nText, N2, 'new-agent never commits', 'never commit', true);
   // The setup skills only search for skills; any install command (skills add, a, i, install) fails.
   const INSTALL_RE = /skills\s+(add|a|i|install)(\s|$)/i;
-  for (const [f, text] of [[A, aText], [N2, nText]]) {
+  for (const [f, text] of skillFiles.map((f) => [f, read(f)])) {
     const hits = splitLines(text).map((l, i) => [i + 1, l]).filter(([, l]) => INSTALL_RE.test(l));
     check(!hits.length, `no skills install command in ${f}`, hits.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));
   }
+
+  // ---- 3d. plugin route: manifests, one source for agents, init skill ----------
+  const PJ = '.claude-plugin/plugin.json';
+  const MJ = '.claude-plugin/marketplace.json';
+  let plugin = null;
+  let market = null;
+  try { plugin = JSON.parse(read(PJ)); pass('plugin.json parses'); } catch (e) { fail('plugin.json parses', e.message); }
+  try { market = JSON.parse(read(MJ)); pass('marketplace.json parses'); } catch (e) { fail('marketplace.json parses', e.message); }
+  if (plugin && market) {
+    let pkgVersion = null;
+    try { pkgVersion = JSON.parse(read('package.json')).version; } catch { pkgVersion = null; }
+    check(plugin.name === 'agentic-team', 'plugin.json name is agentic-team', `name: ${plugin.name}`);
+    check(typeof plugin.version === 'string' && plugin.version === pkgVersion, 'plugin.json version equals package.json version', `plugin ${plugin.version}, package ${pkgVersion}`);
+    check(plugin.license === 'MIT' && plugin.author && typeof plugin.author.name === 'string' && !plugin.author.email, 'plugin.json has MIT and an author name without email');
+    const FORBIDDEN = ['hooks', 'mcpServers', 'lspServers', 'monitors', 'experimental', 'channels', 'userConfig', 'commands', 'workflows', 'outputStyles', 'dependencies'];
+    const bad = FORBIDDEN.filter((k) => k in plugin);
+    check(!bad.length, 'plugin.json declares no hooks, MCP or LSP servers, monitors or other code-running parts', `found: ${bad.join(' ')}`);
+    const runDirs = ['bin', 'hooks', 'monitors', '.mcp.json', '.lsp.json'].filter((d) => exists(d));
+    check(!runDirs.length, 'plugin root has no bin/, hooks/, monitors/, .mcp.json or .lsp.json', runDirs.join(' '));
+    // one source of truth: the manifest lists exactly the roster's agents/<role>/agent.md files
+    const want = agents.map((a) => `./agents/${a.name}/agent.md`).sort();
+    const got = Array.isArray(plugin.agents) ? [...plugin.agents].sort() : [];
+    check(JSON.stringify(got) === JSON.stringify(want) && got.every((g) => exists(g.slice(2))), 'plugin.json agents are exactly the roster roles at agents/<role>/agent.md', `got: ${got.join(' ')}`);
+    const copies = listFiles(root).filter((f) => /^agents\/[^/]+\.md$/.test(f) || /^plugin\//.test(f));
+    check(!copies.length, 'no copied agent files (the plugin reads agents/<role>/agent.md)', copies.join(' '));
+    const entry = Array.isArray(market.plugins) && market.plugins.length === 1 ? market.plugins[0] : null;
+    check(!!entry && entry.name === plugin.name && entry.source === './', 'marketplace.json has one entry with source ./ and the plugin name', JSON.stringify(market.plugins));
+    check(typeof market.owner?.name === 'string' && !market.owner.email && typeof market.description === 'string', 'marketplace.json has an owner name without email and a description');
+    const RESERVED = ['claude-code-marketplace', 'claude-code-plugins', 'claude-plugins-official', 'anthropic-marketplace', 'anthropic-plugins', 'agent-skills', 'anthropic-agent-skills',
+      'life-sciences', 'knowledge-work-plugins', 'claude-for-legal', 'claude-for-financial-services', 'financial-services-plugins', 'first-party-plugins', 'claude-tag-plugins',
+      'claude-community', 'claude-plugins-community', 'healthcare', 'anthropic-plugin-directory', 'claude-plugin-directory', 'inline', 'builtin', 'skills-dir', 'synced', 'claude-plugin-test'];
+    const mn = String(market.name || '');
+    check(/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(mn) && !mn.includes('..') && !RESERVED.includes(mn.toLowerCase()) && !/^claudeai-/i.test(mn) && !/official/i.test(mn),
+      'marketplace name is valid and not reserved', `name: ${mn}`);
+  }
+  // the init skill: same safety pattern as assemble, and it reuses install.mjs
+  const IN = 'skills/agentic-team-init/SKILL.md';
+  const iText = exists(IN) ? read(IN) : '';
+  needInSection(iText, IN, 'Show the plan', 'init skill shows a --state-only dry run (Show the plan section)', 'node "${CLAUDE_PLUGIN_ROOT}/install.mjs" --all --state-only --dry-run --target "<project>"', true);
+  needInSection(iText, IN, 'Install', 'init skill runs only after the human says yes (Install step gate)', 'Only after the human says yes to this plan:', true);
+  needInSection(iText, IN, 'Install', 'init skill never passes --force on its own', 'Never pass `--force` unless the human asks for it in this chat.');
+  needInSection(iText, IN, 'Install', 'init skill states the no-overwrite rule', 'It never overwrites an existing `board.md`, `decisions.md` or lessons file');
+  needInSection(iText, IN, 'Install', 'init skill states the symlink refusal', 'It refuses to write through a symlink');
+  needInSection(iText, IN, 'Find the project', 'init skill never targets the plugin folder', 'Never use a folder inside `${CLAUDE_PLUGIN_ROOT}`');
+  check(!/writeFileSync|>>|\bcp\b|mkdir/.test(iText), 'init skill has no file-writing commands of its own (it runs install.mjs)');
 
   // ---- 4. tools line: Agent(a, b, c) is ONE token ----------------------------
   const rosterTools = Object.fromEntries(agents.map((a) => [a.name, Array.isArray(a.tools) ? a.tools.join('|') : '']));
