@@ -1,6 +1,6 @@
 skill	source	licence	install_command	why
 seo-audit	coreyhaines31/marketingskills@seo-audit	MIT	npx -y skills add coreyhaines31/marketingskills --skill seo-audit -y	Auditing a site for SEO problems.
 ai-seo	coreyhaines31/marketingskills@ai-seo	MIT	npx -y skills add coreyhaines31/marketingskills --skill ai-seo -y	Making content easy for AI search to cite.
-paid-ads	coreyhaines31/marketingskills@paid-ads	MIT	npx -y skills add coreyhaines31/marketingskills --skill paid-ads -y	Planning and writing paid ad campaigns.
+ads	coreyhaines31/marketingskills@ads	MIT	npx -y skills add coreyhaines31/marketingskills --skill ads -y	Planning and fixing paid ads on Google, Meta and LinkedIn.
 ads-google	agricidaniel/claude-ads@ads-google	MIT	npx -y skills add agricidaniel/claude-ads --skill ads-google -y	Google Ads structure, audits and copy.
 seo	agricidaniel/claude-seo@seo	MIT	npx -y skills add agricidaniel/claude-seo --skill seo -y	General SEO analysis and planning.

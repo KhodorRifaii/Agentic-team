@@ -13,7 +13,8 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 ## For Step 3a
 
 - [x] `install.sh` creates `.agentic-team/briefs/` and `.agentic-team/plans/`, creates `drafts/` only with `marketing-specialist`, and installs `shared/agent-rules.md`.
-- [ ] shellcheck is not installed, so `install.sh` and `scripts/*.sh` are checked with `bash -n` only.
+- [x] `shellcheck install.sh scripts/*.sh` (0.11.0) is clean. Plan: run it in `scripts/selftest.sh` (Step 7, skipped with a notice if shellcheck is absent) and as a CI step in the workflow (Step 6).
+- [ ] `affaan-m/ecc@dmux-workflows` exists at `skills/dmux-workflows` (canonical) and as copies under `.agents/skills/` and `docs/*/skills/`; which copy `npx skills add` picks is untested until one approved live install.
 
 ## The maintainer does personally
 

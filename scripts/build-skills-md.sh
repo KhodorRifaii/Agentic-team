@@ -44,8 +44,12 @@ generate() {
 
 Checked on 2026-12-01. Each skill was found with `npx -y skills find` (a read-only search). Each licence comes from the licence file of the source repository, with two exceptions where the repository has no top-level licence file:
 
-- `vercel-labs/agent-skills`: the README has a License section that says MIT, and the skill's own frontmatter says `license: MIT`.
-- `anthropics/skills`: the `webapp-testing` skill ships its own `LICENSE.txt` (Apache License 2.0).
+- `vercel-labs/agent-skills` has no LICENSE file in the repository. MIT comes from the skill's own frontmatter (`license: MIT`); the README also says MIT.
+- `anthropics/skills` has no top-level licence file. The licence of `webapp-testing` is the `LICENSE.txt` in that skill's folder (Apache License 2.0).
+
+Each skill name was also checked against the source repository's file tree (folder name and the `name` in the skill's frontmatter).
+
+Some listed skills run shell or network commands. For example, `webapp-testing` ships a server helper that runs commands through a shell, and `promptfoo-evaluation` calls `npx promptfoo@latest`, which fetches the newest version each time. That is why you should read a skill before you install it.
 
 No skill was installed to produce this list. The install syntax is the one `npx -y skills --help` documents for `add`; a live install has not been tested.
 

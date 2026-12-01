@@ -1,0 +1,3 @@
+npx -y skills add example/repo --skill sample-x -y
+npx skills add ok/repo@v1.2 --skill good -g -y
+npx -y skills add o.w/r-1

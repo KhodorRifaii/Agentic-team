@@ -46,7 +46,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 ## Skills
 
-seo-audit, ai-seo, paid-ads, ads-google, seo. Install commands live in `skills.tsv`. The marketing-specialist works without them.
+seo-audit, ai-seo, ads, ads-google, seo. Install commands live in `skills.tsv`. The marketing-specialist works without them.
 
 ## Lessons
 
