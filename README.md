@@ -1,12 +1,10 @@
 # Agentic-team
 
-Five Claude Code agents: a manager, a full-stack AI engineer, a QA engineer, a marketing specialist and a prompt engineer. They work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
+Five Claude Code agents with separate jobs: a manager, an AI engineer, a QA engineer, a marketing specialist and a prompt engineer. Many agent collections offer dozens or hundreds of roles. This one stays small on purpose and is built around one rule: the reviewer never sees the builder's own story. The manager gives QA only the brief and the path to the work; QA runs things itself and returns a verdict. For anything that would leave your project, such as a post, an email, a deploy or an install, the agents are told to write a draft and wait for your yes.
 
-## What you get
+What has been checked so far is written down, and so is what has not. There are two recorded runs ([1](docs/demo-run.md), [2](docs/demo-run-2.md)) and a small comparison with a single agent ([docs/comparison.md](docs/comparison.md)). On three small tasks both passed every hidden test, and the team cost more each time. In a planted-bug test, QA caught the same bugs whether or not it saw the builder's summary, so that test did not show the rule making a difference. The [Limits](#limits) section lists what is still untested. The draft-only rule and "QA never edits" are written instructions, not enforcement.
 
-- Five agent files for Claude Code, one per role, with shared approval rules, templates, a task board and a lessons file per role.
-- Two ways to work: through the manager, which briefs the others and sends work through QA, or in a direct chat with one role.
-- A Node installer with a dry run and no dependencies, plus two setup skills: `/assemble` (pick and install a team) and `/new-agent` (add a role).
+You install it with a Node script that has a dry run and no dependencies. You can work through the manager, which briefs the others and sends their work through QA, or chat with one role directly. Two setup skills, `/assemble` and `/new-agent`, pick a team or add a role.
 
 ## Install
 
