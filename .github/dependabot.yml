@@ -1,0 +1,8 @@
+# Weekly update PRs for the pinned GitHub Actions only. The repo has no npm
+# dependencies (package.json holds metadata only), so no other ecosystem is listed.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly

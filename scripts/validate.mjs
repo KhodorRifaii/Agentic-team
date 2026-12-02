@@ -266,6 +266,10 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const FORBIDDEN = ['hooks', 'mcpServers', 'lspServers', 'monitors', 'experimental', 'channels', 'userConfig', 'commands', 'workflows', 'outputStyles', 'dependencies'];
     const bad = FORBIDDEN.filter((k) => k in plugin);
     check(!bad.length, 'plugin.json declares no hooks, MCP or LSP servers, monitors or other code-running parts', `found: ${bad.join(' ')}`);
+    // engines (documented in the plugin manifest reference): the oldest Claude Code we tested with.
+    const eng = plugin.engines && plugin.engines['claude-code'];
+    const engVer = typeof eng === 'string' ? (eng.match(/^>=(\d+\.\d+\.\d+)$/) || [])[1] : null;
+    check(!!engVer && Object.keys(plugin.engines).length === 1 && exists('README.md') && read('README.md').includes(`Tested with Claude Code ${engVer}`), 'plugin.json engines is ">=<tested version>" and the README names that version', `engines: ${JSON.stringify(plugin.engines)}`);
     const runDirs = ['bin', 'hooks', 'monitors', '.mcp.json', '.lsp.json'].filter((d) => exists(d));
     check(!runDirs.length, 'plugin root has no bin/, hooks/, monitors/, .mcp.json or .lsp.json', runDirs.join(' '));
     // one source of truth: the manifest lists exactly the roster's agents/<role>/agent.md files
@@ -622,6 +626,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(coc.includes('The issue itself is public') && coc.includes('Report abuse'), 'CODE_OF_CONDUCT.md says the report issue is public and gives a route for reports about the maintainer');
     check(['README.md', 'CONTRIBUTING.md'].every((f) => exists(f) && read(f).includes('](CODE_OF_CONDUCT.md)')), 'README.md and CONTRIBUTING.md link CODE_OF_CONDUCT.md');
   }
+  const DB = '.github/dependabot.yml';
+  check(exists(DB) && /^version: 2$/m.test(read(DB)) && /- package-ecosystem: github-actions\n {4}directory: \/\n {4}schedule:\n {6}interval: weekly$/m.test(read(DB)) && !/package-ecosystem: (?!github-actions)/.test(read(DB)), 'dependabot updates only github-actions, weekly');
   const WF = '.github/workflows/validate.yml';
   if (exists(WF)) {
     const wf = read(WF);

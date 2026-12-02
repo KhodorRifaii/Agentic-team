@@ -8,7 +8,7 @@ You install it with a Node script that has a dry run and no dependencies. You ca
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 22 or later. Run these from any folder; `my-project` is the path to your project.
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 22 or later. Tested with Claude Code 2.1.334; older versions were not tried. Run these from any folder; `my-project` is the path to your project.
 
 bash or zsh:
 

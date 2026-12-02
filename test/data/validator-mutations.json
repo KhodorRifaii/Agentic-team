@@ -656,5 +656,25 @@
   "old": "skills@1.10.0 add",
   "new": "skills add",
   "expect": "skills.tsv install commands match the allowed pattern: agents/manager/skills.tsv"
+ },
+ {
+  "id": "plugin engines claims an older minimum",
+  "file": ".claude-plugin/plugin.json",
+  "old": "\">=2.1.334\"",
+  "new": "\">=2.0.0\"",
+  "expect": "plugin.json engines is"
+ },
+ {
+  "id": "dependabot gains npm",
+  "file": ".github/dependabot.yml",
+  "old": "      interval: weekly\n",
+  "new": "      interval: weekly\n  - package-ecosystem: npm\n    directory: /\n    schedule:\n      interval: weekly\n",
+  "expect": "dependabot updates only github-actions, weekly"
+ },
+ {
+  "id": "dependabot deleted",
+  "file": ".github/dependabot.yml",
+  "delete": true,
+  "expect": "dependabot updates only github-actions, weekly"
  }
 ]
