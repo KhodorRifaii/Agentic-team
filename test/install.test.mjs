@@ -431,3 +431,15 @@ test('state-only: a second run says nothing was created; the root and the home f
   }
   assert.deepEqual(fs.readdirSync(home), []);
 });
+
+test('normal install also refuses the file system root and the home folder', async () => {
+  const home = tmpDir('agentic-home-');
+  for (const target of [path.parse(process.cwd()).root, home]) {
+    const r = await run(['manager', '--no-skills', '--dry-run', '--target', target], { homedir: home });
+    assert.equal(r.code, 1, target);
+    assert.match(r.err, /refusing the file system root or the home folder/);
+  }
+  const g = await run(['manager', '--global', '--no-skills', '--target', home], { homedir: home });
+  assert.equal(g.code, 1);
+  assert.deepEqual(fs.readdirSync(home), []);
+});

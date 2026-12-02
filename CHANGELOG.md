@@ -36,5 +36,5 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Known limits
 
-- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest`; nothing has been tried by hand on a real Windows machine. See `docs/open-items.md`.
+- CI: all six jobs (Linux, macOS and Windows, each with Node 20 and 22) passed `node --test` and the validator in run 46795462531 on commit 9c80b90. Nothing has been tried by hand on a real Windows machine; the PowerShell examples, the `.cmd` launcher, `claude --agent` on Windows, junctions and the plugin route are unverified. See `docs/open-items.md`.
 - No recorded demo run yet.

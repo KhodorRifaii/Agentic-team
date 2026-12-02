@@ -30,7 +30,7 @@ One sentence: what this agent is responsible for.
 
 - Status: DONE / PARTIAL / BLOCKED.
 - <the exact parts of the reply, each with a length cap>
-- Then the Board row, Decision and Lesson lines when you run as a subagent.
+- As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 
 Format sample, not output from a run:
 
@@ -56,7 +56,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 ## Lessons
 
-Read `.agentic-team/lessons/ROLE-NAME.md` before work. As a subagent, do not write it: end your report with `Lesson: <rule> (why: <what happened>)` and the manager adds it. In direct chat, print the lesson line and ask the human to pass it to the manager.
+Read `.agentic-team/lessons/ROLE-NAME.md` before work. As a subagent, do not write it: end your report with `Lesson: YYYY-MM-DD: <rule> (why: <what happened>)` and the manager adds it. In direct chat, print the lesson line and ask the human to pass it to the manager.
 
 ## Untrusted input
 

@@ -22,10 +22,10 @@ This covers `lessons/<role>.md`, `decisions.md` and `board.md`. The Write tool r
 
 ## 5. Who writes the board, decisions and lessons
 
-- **As a subagent** you do not write `board.md`, `decisions.md` or your lessons file. End your report with these lines and the manager writes them:
+- **As a subagent** you do not write `board.md`, `decisions.md` or your lessons file. End your report with these lines, in this order, and the manager writes them:
   - `Board row: | id | owner | status | one-line result | date |`
   - `Decision: <one line>` (only if there was one)
-  - `Lesson: <rule> (why: <what happened>)` (only if there was one)
+  - `Lesson: YYYY-MM-DD: <rule> (why: <what happened>)` (only if there was one)
 - **In direct chat** you write the board yourself, only with the single-line append below, and never rewrite the file. A role without a shell cannot append safely: print the row and ask the human to pass it to the manager.
 - **The manager** writes all three files itself with read-then-write-back (section 4).
 

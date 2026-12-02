@@ -32,7 +32,7 @@ Draft marketing strategy, SEO audits, content briefs and search-ads plans and co
 
 - Status: DONE / PARTIAL / BLOCKED.
 - Draft files (list), a summary of max 5 bullets, claims marked UNVERIFIED (list), decisions needed (max 3).
-- Then the Board row, Decision and Lesson lines when you run as a subagent.
+- As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 
 Format sample, not output from a run:
 

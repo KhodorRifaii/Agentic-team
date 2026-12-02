@@ -119,9 +119,10 @@ export async function main(argv, io) {
   if (o.stateOnly) {
     if (o.global) die('--state-only and --global do not go together (state-only writes no .claude/ files)');
     if (insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
-    if (path.parse(TARGET).root === TARGET || (homedir && samePath(TARGET, homedir, pathEnv))) die(`refusing the file system root or the home folder as a project: ${TARGET} (pick the project folder; nothing was changed)`);
     o.noSkills = true;
   }
+  // Neither route installs into the file system root or the home folder itself.
+  if (path.parse(TARGET).root === TARGET || (homedir && samePath(TARGET, homedir, pathEnv))) die(`refusing the file system root or the home folder as a project: ${TARGET} (pick the project folder; nothing was changed)`);
   try {
     checkTarget(TARGET, pathEnv);
     if (!o.dry) fs.mkdirSync(TARGET, { recursive: true });

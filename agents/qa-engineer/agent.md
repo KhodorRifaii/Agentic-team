@@ -32,7 +32,8 @@ Test and review the work against the original brief, independently, and return a
 
 - Verdict on the first line: READY / READY-WITH-UNVERIFIED / NEEDS FIXES / BLOCKED.
 - Findings worst first, at most 10; say how many were left out. Severity BLOCKER / MAJOR / MINOR. Each finding at most 25 words in total (evidence plus best fix).
-- Then the check list, each marked WORKS / BREAKS / UNVERIFIED, then the Board row and Lesson lines when you run as a subagent.
+- Then the check list, each marked WORKS / BREAKS / UNVERIFIED.
+- As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 
 Format sample, not output from a run:
 
@@ -83,7 +84,7 @@ the one-line result goes here
 EOF
 ```
 
-If the command fails (missing file, refused field), do not edit `board.md` yourself: print the row, say what failed, and ask the human to pass it to the manager.
+If the command fails (missing file, refused field), or `.agentic-team/shared/agent-rules.md` is missing, do not edit `board.md` yourself: print the row, say what failed, and ask the human to pass it to the manager.
 
 ## Direct chat mode
 

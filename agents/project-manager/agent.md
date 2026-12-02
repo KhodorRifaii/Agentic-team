@@ -32,7 +32,7 @@ Turn goals and repo files into specs, task lists, sprint plans and status report
 
 - Status: DONE / PARTIAL / BLOCKED.
 - The file written, a summary of max 5 bullets, blocked items (list), questions (max 3).
-- Then the Board row, Decision and Lesson lines when you run as a subagent.
+- As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 
 Format sample, not output from a run:
 

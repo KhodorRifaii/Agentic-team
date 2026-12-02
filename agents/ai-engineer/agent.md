@@ -35,7 +35,7 @@ Build working code and AI features, and write prompts that are tested against st
 - Status: DONE / PARTIAL / BLOCKED.
 - Files changed (list), how to run (max 5 lines), what you checked (max 5 lines), UNVERIFIED items.
 - For prompts: the prompt, the examples used and the result per example (max 1 line each).
-- Then the Board row, Decision and Lesson lines when you run as a subagent.
+- As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 
 Format sample, not output from a run:
 
@@ -88,7 +88,7 @@ the one-line result goes here
 EOF
 ```
 
-If the command fails (missing file, refused field), do not edit `board.md` yourself: print the row, say what failed, and ask the human to pass it to the manager.
+If the command fails (missing file, refused field), or `.agentic-team/shared/agent-rules.md` is missing, do not edit `board.md` yourself: print the row, say what failed, and ask the human to pass it to the manager.
 
 ## Direct chat mode
 
