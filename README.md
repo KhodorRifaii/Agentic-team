@@ -74,7 +74,7 @@ claude --agent manager
 
 Then give it a goal in one line, for example: `Add a /health endpoint to the API and draft a short changelog note for it.`
 
-The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. No recorded run shows this yet (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples. To test the agents yourself, [docs/try-it-live.md](docs/try-it-live.md) lists 25 prompts with what a good and a bad answer looks like (none has been run).
+The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. One recorded toy run shows the brief, build and QA steps once: [docs/demo-run.md](docs/demo-run.md). It did not use the marketing specialist, and one run is not a benchmark (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples. To test the agents yourself, [docs/try-it-live.md](docs/try-it-live.md) lists 25 prompts with what a good and a bad answer looks like (none has been run).
 
 To pick roles by answering a few questions instead, install with `--all` once and run `/assemble` in Claude Code.
 
@@ -122,6 +122,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 
 - Claude Code only. The agent files use Claude Code's subagent format.
 - No measured comparison of this team against a single agent yet.
+- One recorded run only: one toy task, run once, all agents on one model ([docs/demo-run.md](docs/demo-run.md)).
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role with `claude --agent <role>`, the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
 - Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22 (all six jobs, Linux, macOS and Windows with Node 20 and 22, passed in run 46795462531 on commit 9c80b90). Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher, `claude --agent` on Windows, junction handling and the plugin route are unverified.

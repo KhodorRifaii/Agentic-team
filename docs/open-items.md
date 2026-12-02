@@ -67,7 +67,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## README (Step 5a)
 
-- [ ] The README has no demo transcript yet. Step 5b adds one from a real run, or leaves the section out if the run fails.
+- [x] One demo run recorded (2026-12-02): [demo-run.md](demo-run.md), linked from the README. One toy task, run once; the marketing hand-off is still not shown by a run.
 
 ## Community files and CI (Step 6)
 
@@ -82,7 +82,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] Upload `docs/social-preview.png` as the social preview (Settings > General > Social preview).
 - [ ] Enable private vulnerability reporting (SECURITY.md points to it).
 - [x] `windows-latest` passed on Node 20 and 22 (run 46751488743); the README Limits line and the Windows items above are updated.
-- [ ] Decide whether to approve the demo run (Step 5b). It uses the maintainer's plan; without it the README keeps "No recorded run".
+- [x] Approve the demo run (Step 5b): run on 2026-12-02, see [demo-run.md](demo-run.md).
 - [ ] Record a GIF of a real run (after Step 5b).
 - [ ] Approve and run one live skill install test.
 - [x] Decide whether to add a code of conduct (approved 2026-12-02).

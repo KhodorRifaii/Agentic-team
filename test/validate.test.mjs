@@ -178,7 +178,8 @@ test('the README rules are part of the validator', () => {
 });
 
 const readmeMutations = [
-  ['the no-recorded-run sentence is removed', (t) => t.replace('No recorded run shows this yet (see [Limits](#limits)).', ''), 'no recorded run exists yet'],
+  ['the one-recorded-run sentence loses its benchmark caveat', (t) => t.replace('one run is not a benchmark', 'it works'), 'only one recorded toy run'],
+  ['the one-recorded-run limit is removed', (t) => t.replace('- One recorded run only: one toy task, run once, all agents on one model ([docs/demo-run.md](docs/demo-run.md)).\n', ''), 'one recorded run only'],
   ['the Claude Code only line is removed', (t) => t.replace('- Claude Code only. The agent files use Claude Code\'s subagent format.\n', ''), 'Claude Code only'],
   ['the measured-comparison line is removed', (t) => t.replace('- No measured comparison of this team against a single agent yet.\n', ''), 'no measured comparison'],
   ['the SendMessage limit is removed', (t) => t.replace('the manager continuing a subagent with `SendMessage`, ', ''), 'SendMessage not tested'],

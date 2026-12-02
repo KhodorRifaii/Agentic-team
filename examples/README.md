@@ -9,4 +9,4 @@ These files show the **format** of what the team writes. They are made up to sho
 - [marketing-draft.md](marketing-draft.md): a draft from `marketing-specialist`, which never posts anything itself.
 - [prompt-engineer-prompt.md](prompt-engineer-prompt.md): a prompt draft with test examples from `prompt-engineer`.
 
-To try the agents yourself, see [docs/try-it-live.md](../docs/try-it-live.md): prompts with what a good and a bad answer looks like. A transcript of a real run will be added separately, once one has been run.
+To try the agents yourself, see [docs/try-it-live.md](../docs/try-it-live.md): prompts with what a good and a bad answer looks like. One real toy run is recorded in [docs/demo-run.md](../docs/demo-run.md).

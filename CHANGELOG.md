@@ -8,6 +8,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Added
 
+- `docs/demo-run.md` (2026-12-02): the first recorded run, `claude -p --agent manager` on a toy API task. 26 turns, 148 s; the manager briefed `ai-engineer` and then `qa-engineer`; 3 tests pass with `node --test`; QA ran the server, made 4 mutations and returned READY-WITH-UNVERIFIED because `npm test` was outside the demo's shell allow-list. It also lists what went wrong (a missed file in the manager's brief, one refused `cd` outside the project). README, examples and open items now point to it.
 - `docs/social-preview.png` (2026-12-02): a 1280x640 social preview image for the repository page, rendered with headless Chrome from `docs/social-preview.html` (system fonts only; the rebuild command is in the file). The maintainer uploads it in the repository settings.
 - `CODE_OF_CONDUCT.md` (2026-12-02): a short original code of conduct (expected behaviour, what is not accepted, how to report, what happens next). Reports start as an issue titled `Conduct report` with no details, and the maintainer arranges a private channel, so no email address is published. README and CONTRIBUTING link it, and the validator requires it.
 - `ai-engineer` is now a full-stack AI engineer (2026-12-02): frontend, backend and APIs, database, auth, tests and AI features, with `shared/engineering-checklists.md` (stack choice, API, database, auth and security, testing, deployment as a draft, how-to-run). Prompt work moved to `prompt-engineer`; its skill links now cover API design, security, PostgreSQL tables, migrations and web app testing.
@@ -41,4 +42,4 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 ### Known limits
 
 - CI: all six jobs (Linux, macOS and Windows, each with Node 20 and 22) passed `node --test` and the validator in run 46795462531 on commit 9c80b90. Nothing has been tried by hand on a real Windows machine; the PowerShell examples, the `.cmd` launcher, `claude --agent` on Windows, junctions and the plugin route are unverified. See `docs/open-items.md`.
-- No recorded demo run yet.
+- One recorded demo run only: one toy task, run once, all agents on one model (`docs/demo-run.md`). It is not a benchmark and did not use the marketing specialist.
