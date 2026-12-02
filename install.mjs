@@ -8,7 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
-import { guard, checkTarget, badWin32Name, Refusal } from './scripts/lib/paths.mjs';
+import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive } from './scripts/lib/fsx.mjs';
 import { isMain } from './scripts/lib/main.mjs';
@@ -119,6 +119,7 @@ export async function main(argv, io) {
   if (o.stateOnly) {
     if (o.global) die('--state-only and --global do not go together (state-only writes no .claude/ files)');
     if (insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
+    if (path.parse(TARGET).root === TARGET || (homedir && samePath(TARGET, homedir, pathEnv))) die(`refusing the file system root or the home folder as a project: ${TARGET} (pick the project folder; nothing was changed)`);
     o.noSkills = true;
   }
   try {
@@ -155,6 +156,7 @@ export async function main(argv, io) {
 
   // ---- file operations (two passes: check conflicts, then apply) ----------
   let mode = 'check';
+  let made = 0; // files and folders really created or overwritten in this run
   const conflicts = [];
   const say = (s) => { if (mode === 'apply') out(s); };
   const g = (dst) => {
@@ -187,13 +189,13 @@ export async function main(argv, io) {
       if (fs.readFileSync(src).equals(fs.readFileSync(dst))) { say(`unchanged  ${show(dst)}`); return; }
       if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
       if (mode === 'apply') {
-        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.copyFileSync(src, dst); out(`overwrote  ${show(dst)}`); }
+        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.copyFileSync(src, dst); made++; out(`overwrote  ${show(dst)}`); }
       }
       return;
     }
     if (mode === 'apply') {
       if (o.dry) out(`would copy ${show(dst)}`);
-      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); out(`copied     ${show(dst)}`); }
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); made++; out(`copied     ${show(dst)}`); }
     }
   };
   const seedFile = (src, dst, role) => {
@@ -205,13 +207,14 @@ export async function main(argv, io) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const text = fs.readFileSync(src, 'utf8');
     createExclusive(dst, { data: role ? text.split('ROLE-NAME').join(role) : text });
+    made++;
     out(`created    ${show(dst)}`);
   };
   const makeDir = (dir) => {
     g(dir);
     if (exists(dir) && !isDir(dir)) die(`not a folder: ${dir} (nothing was changed)`);
     if (mode !== 'apply' || isDir(dir)) return;
-    if (o.dry) out(`would create dir ${show(dir)}`); else { fs.mkdirSync(dir, { recursive: true }); out(`created    ${show(dir)}/`); }
+    if (o.dry) out(`would create dir ${show(dir)}`); else { fs.mkdirSync(dir, { recursive: true }); made++; out(`created    ${show(dir)}/`); }
   };
   const writeLauncher = (dst, want, executable) => {
     g(dst);
@@ -225,6 +228,7 @@ export async function main(argv, io) {
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     fs.writeFileSync(dst, want);
     if (executable && platform !== 'win32') fs.chmodSync(dst, 0o755);
+    made++;
     out(`launcher   ${show(dst)}`);
   };
 
@@ -270,7 +274,9 @@ export async function main(argv, io) {
     out('');
     if (o.stateOnly) {
       const n = `${roles.length} role${roles.length === 1 ? '' : 's'}`;
-      out(o.dry ? `Dry run: would create team files for ${n} in ${where}. Nothing was changed.` : `Created team files for ${n} in ${where}. Agents and skills come from the plugin.`);
+      if (o.dry) out(`Dry run: would create team files for ${n} in ${where}. Nothing was changed.`);
+      else if (!made) out(`Nothing to create: the team files for ${n} are already in ${where}.`);
+      else out(`Created team files for ${n} in ${where}. Agents and skills come from the plugin.`);
       if (!o.dry) {
         const first = roles.includes('manager') ? 'manager' : roles[0];
         out(`Next: claude --agent ${PLUGIN_NAME}:${first}${shown === '.' ? '' : ` (from ${shown})`} (UNVERIFIED: not yet tested in a live plugin install)`);

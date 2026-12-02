@@ -41,10 +41,10 @@ Both commands need a shell and Node. They use `.agentic-team/bin/board-append.mj
 
 ### Single-line board append (roles with a shell)
 
-Board text loses apostrophes, pipes and backslashes and is cut to 120 characters. In sh, bash, zsh or Git Bash:
+Board text loses apostrophes, pipes and backslashes and is cut to 120 characters. Replace `T7`, the status word and `YYYY-MM-DD` with your own values; `board-append.mjs` refuses `YYYY-MM-DD` as it stands, so nothing is written until you do. In sh, bash, zsh or Git Bash:
 
 ```sh
-node .agentic-team/bin/board-append.mjs board T7 qa-engineer done 2026-12-01 <<'EOF'
+node .agentic-team/bin/board-append.mjs board T7 qa-engineer needs-fixes YYYY-MM-DD <<'EOF'
 the one-line result goes here
 EOF
 ```
@@ -55,7 +55,7 @@ In PowerShell, first set the pipe encoding to UTF-8 (Windows PowerShell 5.1 woul
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 @'
 the one-line result goes here
-'@ | node .agentic-team/bin/board-append.mjs board T7 qa-engineer done 2026-12-01
+'@ | node .agentic-team/bin/board-append.mjs board T7 qa-engineer needs-fixes YYYY-MM-DD
 ```
 
 ### Single-line lesson append (roles with a shell)
@@ -63,7 +63,7 @@ the one-line result goes here
 Same safety, first line only, at most 300 characters. Use your own role name:
 
 ```sh
-node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01 <<'EOF'
+node .agentic-team/bin/board-append.mjs lesson qa-engineer YYYY-MM-DD <<'EOF'
 the rule goes here (why: what happened)
 EOF
 ```
@@ -74,7 +74,7 @@ In PowerShell (not yet run on Windows):
 $OutputEncoding = [System.Text.UTF8Encoding]::new($false)
 @'
 the rule goes here (why: what happened)
-'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-01
+'@ | node .agentic-team/bin/board-append.mjs lesson qa-engineer YYYY-MM-DD
 ```
 
 The file is `lessons/<role>.md`.

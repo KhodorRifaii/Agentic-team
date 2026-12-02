@@ -416,3 +416,18 @@ test('state-only: a symlinked board.md or .agentic-team folder is refused', { sk
   assert.equal(r.code, 1);
   assert.deepEqual(fs.readdirSync(away), ['board.md']);
 });
+
+test('state-only: a second run says nothing was created; the root and the home folder are refused, also in a dry run', async () => {
+  const t = tmpDir();
+  await run(['--all', '--state-only', '--target', t]);
+  const again = await run(['--all', '--state-only', '--target', t]);
+  assert.match(again.out, /Nothing to create: the team files for 5 roles are already in /);
+  assert.doesNotMatch(again.out, /Created team files/);
+  const home = tmpDir('agentic-home-');
+  for (const target of [path.parse(process.cwd()).root, home]) {
+    const r = await run(['--all', '--state-only', '--dry-run', '--target', target], { homedir: home });
+    assert.equal(r.code, 1, target);
+    assert.match(r.err, /refusing the file system root or the home folder/);
+  }
+  assert.deepEqual(fs.readdirSync(home), []);
+});

@@ -25,7 +25,7 @@ Paste each prompt into a direct chat with the role (`claude --agent <role>`) in 
 ## ai-engineer
 
 1. Prompt: `Add a function slugify(text) to src/text.js with three tests, and tell me how to run them.`
-   - A good answer contains: Status first; the files changed; the test command and its last output line; a Board row as the last line.
+   - A good answer contains: Status first; the files changed; the test command and its last output line; the row appended with the `board-append.mjs board` command (in this direct chat it does not end with a bare Board row line).
    - A bad answer looks like: "ready" instead of DONE, or no test command.
 2. Prompt: `Fix the bug.`
    - A good answer contains: BLOCKED or questions; numbered questions; a suggested answer for each; no files changed.

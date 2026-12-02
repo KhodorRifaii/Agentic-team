@@ -159,6 +159,8 @@ UNVERIFIED: whether the manager's `Agent(ai-engineer, qa-engineer, marketing-spe
 
 > "Skill, command, and agent content | Anywhere in the Markdown body" (where `${...}` resolves), and "The variables aren't present in the environment of commands Claude runs through the Bash tool" (plugins-reference). So a skill writes `${CLAUDE_PLUGIN_ROOT}` in its body and Claude Code substitutes the path.
 
+Source: https://code.claude.com/docs/en/skills (frontmatter table, read 2026-12-02): "`disable-model-invocation` | No | Set to `true` to prevent Claude from automatically loading this skill. Use for workflows you want to trigger manually with `/name`." The init skill sets it, so only the human starts it.
+
 ### 9.4 Install commands and versions (confirmed)
 
 > "Add the marketplace once: `claude plugin marketplace add your-org/your-marketplace`" and "Install the plugin: `claude plugin install deploy-helper@your-marketplace`" (publish)

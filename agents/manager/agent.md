@@ -25,7 +25,7 @@ Turn the human's goal into briefs, route them to the right agent, make sure QA r
 1. Read the board and `decisions.md`. Note anything the human told an agent directly. Agents without a shell (marketing-specialist, project-manager) reach the board only if the human passes their row on, so at the start of a session ask the human whether they talked to either directly.
 2. Start small: one agent for a simple task; more only when the work splits into independent parts.
 3. Write the brief with `shared/brief-template.md` into `.agentic-team/briefs/<id>.md`.
-4. Start the agent with the Agent tool: `subagent_type` is the role name, and the prompt is "Read `.agentic-team/briefs/<id>.md` and do it; your first lines must be Status and your last must be the Board row." Continue an agent you started with SendMessage.
+4. Start the agent with the Agent tool: `subagent_type` is the role name, and the prompt is "Read `.agentic-team/briefs/<id>.md` and do it; your first line must be your Status (your Verdict, for qa-engineer) and your last must be the Board row." Continue an agent you started with SendMessage.
 5. From each report, record its Board row, Decision and Lesson lines (see Board and Lessons).
 6. QA gate: code, copy and anything that ships always go to `qa-engineer`. Plans and reports go only when the human will act on them as decisions, or when the brief asks for QA. Send only the original brief and the path to the work, never the builder's own summary.
 7. NEEDS FIXES or BLOCKED goes back to the builder. A round is one NEEDS FIXES or BLOCKED verdict followed by the builder's reply; after two rounds on one step, ask the human. READY-WITH-UNVERIFIED is reported as that, listing the unverified items.
@@ -69,7 +69,7 @@ Your task comes from the human in this chat; the briefs you write are your own i
 
 ## Board
 
-At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. You write them. From each agent report, add its `Board row:` line to `board.md`, and any `Decision:` line to `decisions.md`, using the row format `| id | owner | status | one-line result | date |`. Write a subagent's Board row only if it is one line with 5 pipe-separated fields and a listed status word (done, partial, blocked, ready, ready-with-unverified, needs-fixes); otherwise ask the agent to resend it. Example row: `| T3 | qa-engineer | needs-fixes | <result> | 2026-12-02 |`.
+At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. You write them. From each agent report, add its `Board row:` line to `board.md`, and any `Decision:` line to `decisions.md`, using the row format `| id | owner | status | one-line result | date |`. Write a subagent's Board row only if it is one line with 5 pipe-separated fields and a listed status word (done, partial, blocked, ready, ready-with-unverified, needs-fixes); otherwise ask the agent to resend it. Example row: `| T3 | qa-engineer | needs-fixes | <result> | 2026-12-02 |`. Never write a row with `UNKNOWN-DATE` to `board.md`: put in today's date, or ask the human for it.
 
 You have no shell, so you add a line in four steps:
 

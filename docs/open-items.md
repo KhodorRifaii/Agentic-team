@@ -32,6 +32,8 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live.
 
+- [ ] W16 (repeated text in the five agent files) is only partly done. The files grew from 327 lines before the prompt-quality order to 435 now, because each now carries a format sample and the exact commands. The PowerShell command forms moved into `shared/agent-rules.md` behind a pointer, and the shared paragraphs are shorter, but the Untrusted input, Board, Lessons and Direct chat mode sections still repeat in every file on purpose: each agent must stay safe if the rules file is missing.
+
 ## Plugin route (experimental)
 
 - [x] `claude plugin validate .` and `claude plugin validate --strict .` pass (Claude Code 2.1.333, 2026-12-02); output in `docs/claude-code-facts.md` section 9.7. Its one plugin-directory warning (no icon) is for Anthropic's directory listing only and was not acted on.

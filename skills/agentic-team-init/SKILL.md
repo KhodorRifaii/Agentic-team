@@ -1,5 +1,6 @@
 ---
 name: agentic-team-init
+disable-model-invocation: true
 description: Use when the Agentic-team plugin is installed and the human wants to set up the team's project files (board, lessons, shared rules, launchers) in a project, or says init the team or set up agentic-team here.
 ---
 
@@ -11,6 +12,7 @@ The plugin already supplies the five agents and the setup skills. This skill cre
 
 1. Ask which project to set up. Default: the current folder.
 2. Never use a folder inside `${CLAUDE_PLUGIN_ROOT}`: the plugin folder changes when the plugin updates, and the installer refuses it anyway.
+3. Never use the file system root (`/`, `C:\`) or the home folder itself. If the human names one, ask for the project folder instead; the installer refuses both.
 
 ## Show the plan
 
