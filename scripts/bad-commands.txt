@@ -38,3 +38,5 @@ npx -y skills@^1.10.0 add example/repo --skill sample-x -y
 npx -y skills@ add example/repo --skill sample-x -y
 npx -y skills@1.10 add example/repo --skill sample-x -y
 npx -y skills@1.10.0-beta add example/repo --skill sample-x -y
+npx -y skills@01.10.0 add example/repo --skill sample-x -y
+npx -y skills@1.010.0 add example/repo --skill sample-x -y

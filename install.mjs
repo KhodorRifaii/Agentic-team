@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs Agentic-team agents into a project (or your global Claude Code folder).
-// Node 20 or later, no dependencies (only the third-party skills step needs Node 22.20,
+// Node 22 or later, no dependencies (only the third-party skills step needs Node 22.20,
 // the skills CLI's own requirement). Never overwrites lessons, board.md or decisions.md.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -120,6 +120,7 @@ export async function main(argv, io) {
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
     else roles.push(a);
   }
+  if (o.all && roles.length) die(`unexpected argument with --all: ${roles[0]} (to install into a folder, use --target ${roles[0]})`);
   if (o.all) roles = allRoles;
   if (!roles.length) { err(usage()); return 2; }
   for (const r of roles) {

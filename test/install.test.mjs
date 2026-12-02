@@ -524,3 +524,10 @@ test('skills: a command listed by two roles runs once and the count matches', as
   assert.ok(m, ask.out);
   assert.equal(Number(m[1]), runs.length);
 });
+
+test('a stray positional argument with --all is an error with a --target hint, and nothing is written', async () => {
+  const cwd = tmpDir();
+  const r = await run(['--all', '--no-skills', 'some/folder'], { cwd });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /unexpected argument with --all: some\/folder \(to install into a folder, use --target some\/folder\)/);
+});

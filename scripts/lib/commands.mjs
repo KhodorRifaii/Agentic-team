@@ -5,7 +5,7 @@
 // A skill install command must match this pattern or it is refused. The skills CLI is
 // pinned to an exact version (skills@1.10.0, checked with `npm view skills@1.10.0 version`
 // on 2026-12-02): digits and dots only, so @latest, ranges and an empty version fail.
-export const CMD_RE = /^npx( -y)? skills@\d+\.\d+\.\d+ add [A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*(@[A-Za-z0-9][A-Za-z0-9._-]*)?( --skill [A-Za-z0-9][A-Za-z0-9._-]*)?( -g)?( -y)?$/;
+export const CMD_RE = /^npx( -y)? skills@(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*) add [A-Za-z0-9][A-Za-z0-9._-]*\/[A-Za-z0-9][A-Za-z0-9._-]*(@[A-Za-z0-9][A-Za-z0-9._-]*)?( --skill [A-Za-z0-9][A-Za-z0-9._-]*)?( -g)?( -y)?$/;
 
 export const TSV_HEADER = ['skill', 'source', 'licence', 'install_command', 'why'];
 
