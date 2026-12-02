@@ -7,34 +7,23 @@
 -->
 *{box-sizing:border-box;margin:0;padding:0}
 html,body{width:1280px;height:640px;overflow:hidden}
-body{background:#f3ecdf;color:#17140f;font-family:"Iowan Old Style","Palatino","Georgia",serif;position:relative}
-.rule{position:absolute;left:64px;right:64px;height:3px;background:#17140f}
-.top{top:56px}.bot{bottom:56px;height:1px}
-.kick{position:absolute;top:70px;left:64px;right:64px;display:flex;justify-content:space-between;font:600 17px "Helvetica Neue",Arial,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#5a5144}
-h1{position:absolute;left:60px;top:128px;font-size:150px;line-height:.95;font-weight:700;letter-spacing:-.035em}
-h1 em{font-style:italic;color:#c8321e;font-weight:600}
-.sub{position:absolute;left:64px;top:300px;width:620px;font-size:36px;line-height:1.22}
-.sub b{background:linear-gradient(transparent 62%,#f2c94c 62%);font-weight:600}
-.list{position:absolute;right:64px;top:292px;width:430px;font:500 22px/1.0 "Helvetica Neue",Arial,sans-serif}
-.list div{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #17140f}
-.list div:first-child{border-top:1px solid #17140f}
-.list span{color:#6b6253;font-size:18px}
-.flow{position:absolute;left:64px;right:64px;bottom:76px;display:flex;align-items:center;gap:22px;font:600 25px "Helvetica Neue",Arial,sans-serif}
-.flow i{font-style:normal;color:#8c8271}
-.flow .you{border:3px solid #c8321e;color:#c8321e;padding:6px 18px;transform:rotate(-2deg);border-radius:4px;letter-spacing:.04em}
-.url{margin-left:auto;font:500 19px Menlo,Consolas,monospace;color:#5a5144}
+body{background:#2a4bff;color:#ffffff;font-family:"Helvetica Neue",Arial,sans-serif;position:relative}
+.top{position:absolute;left:56px;top:44px;font:800 22px "Helvetica Neue",Arial;letter-spacing:.12em;text-transform:uppercase}
+.top span{background:#ffd23f;color:#111111;padding:6px 12px;margin-right:12px}
+h1{position:absolute;left:52px;top:100px;font:900 76px/1.05 "Helvetica Neue",Arial,sans-serif;letter-spacing:-.05em;text-transform:uppercase;width:1180px}
+h1 u{text-decoration:none;background:#ffd23f;color:#111111;padding:0 12px}
+.chips{position:absolute;left:56px;top:372px;display:flex;gap:12px}
+.chip{border:3px solid #ffffff;border-radius:999px;padding:10px 20px;font:700 24px "Helvetica Neue",Arial;background:#2a4bff;color:#ffffff}
+.chip.q{background:#ffffff;color:#2a4bff;border-color:#ffffff}
+.flow{white-space:nowrap;position:absolute;left:56px;right:56px;bottom:52px;display:flex;align-items:center;gap:18px;font:800 34px "Helvetica Neue",Arial}
+.flow i{font-style:normal;font-weight:400}
+.flow .stop{white-space:nowrap;background:#ffd23f;color:#111111;padding:10px 22px;transform:rotate(-2deg);border:4px solid #ffffff}
+.url{margin-left:auto;font-weight:600;font-size:19px;white-space:nowrap;font-family:Menlo,monospace}
+.small{position:absolute;left:56px;top:310px;font:700 30px "Helvetica Neue",Arial}
 </style></head><body>
-<div class="rule top"></div>
-<div class="kick"><span>Open source · Claude Code</span><span>v0.1.0</span></div>
-<h1>Agentic<em>-team</em></h1>
-<p class="sub">Five agents that work from a brief, get checked by <b>a reviewer who never sees the builder's story</b>, and ask before anything leaves your project.</p>
-<div class="list">
-<div>manager<span>routes, reports</span></div>
-<div>ai-engineer<span>builds</span></div>
-<div>qa-engineer<span>checks</span></div>
-<div>marketing-specialist<span>drafts</span></div>
-<div>prompt-engineer<span>prompts</span></div>
-</div>
-<div class="flow"><span>brief</span><i>→</i><span>build</span><i>→</i><span>QA</span><i>→</i><span class="you">you decide</span><span class="url">github.com/KhodorRifaii/Agentic-team</span></div>
-<div class="rule bot"></div>
+<div class="top"><span>Open source</span>For Claude Code</div>
+<h1>The reviewer <u>never reads</u><br>the builder's story.</h1>
+<div class="small">Agentic-team: five agents, one QA gate.</div>
+<div class="chips"><div class="chip">manager</div><div class="chip">ai-engineer</div><div class="chip q">qa-engineer</div><div class="chip">marketing</div><div class="chip">prompt-engineer</div></div>
+<div class="flow"><span>brief</span><i>→</i><span>build</span><i>→</i><span>check</span><i>→</i><span class="stop">YOUR YES</span><span class="url">github.com/KhodorRifaii/Agentic-team</span></div>
 </body></html>
