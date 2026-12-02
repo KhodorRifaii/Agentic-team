@@ -44,7 +44,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] In the recorded runs Claude Code refused many compound shell commands (a loop, a variable, a redirect, a heredoc), so QA's live checks were sometimes skipped and reported as UNVERIFIED. The agent files could tell shell roles to prefer one plain `node` command or a script file over compound shell commands. Not done: a separate change.
 - [ ] QA tried to write a temp script under `/tmp`, outside the project, with a heredoc; the command was refused (as a compound command). The agent files could name a temp folder inside the project and suggest the Write tool for scripts.
 - [ ] The manager ended its turn with "I'm waiting on both reports" while background subagents ran. In `claude -p` the session resumed and the final report arrived, but a script that reads only the first result gets the progress message.
-- [ ] The second bug set of the planted-bug QA test (an orders API with 3 bugs) has not run.
+- [x] The second bug set of the planted-bug QA test (an orders API with 3 bugs) ran as an addendum (2026-12-02): 3 of 3 caught with and without the builder's summary.
 - [ ] The comparison used small, well-specified tasks written by the team's author, one run per cell. Harder tasks, repeated runs and outside tasks are not done.
 
 - [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live.

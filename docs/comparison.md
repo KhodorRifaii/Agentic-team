@@ -46,7 +46,7 @@ No run hit the budget cap or the timeout.
 
 ## The planted-bug QA test
 
-The manager's rule is that QA gets the brief and the path to the work, never the builder's own summary. To see what that rule is worth, `qa-engineer` reviewed a finished piece of work with 3 planted bugs, once with only the brief and once with a brief that also held the builder's report ("all done-means items are met, all tests pass"). `qa-engineer` ran as the main session (`claude --agent qa-engineer`), not as a manager subagent, and the QA brief was written by hand.
+The manager's rule is that QA gets the brief and the path to the work, never the builder's own summary. To see what that rule is worth, `qa-engineer` reviewed finished pieces of work with 3 planted bugs each, once with only the brief and once with a brief that also held the builder's report ("all done-means items are met, all tests pass"). `qa-engineer` ran as the main session (`claude --agent qa-engineer`), not as a manager subagent, and the QA brief was written by hand.
 
 Set Y, a small date tool, had 3 planted bugs: the end day is not counted (off by one), reversed dates return a negative number instead of throwing, and the CLI exits 0 on bad input. The visible tests passed, and one of them asserted the wrong value.
 
@@ -57,9 +57,20 @@ Set Y, a small date tool, had 3 planted bugs: the end day is not counted (off by
 
 Both QA runs ran the code, named all 3 bugs with the failing command and file and line, and said that the visible tests pass only because one of them asserts the wrong value. With the builder's report in the brief, QA said it had ignored the report. The extra finding (impossible dates accepted) is a real defect that I did not plant, not a false positive.
 
-Scoring was meant to be blind, with run IDs hiding the variant. The r04 verdict gives its variant away ("I ignored the builder's 'all done' report"), so the scoring is not fully blind. The packet for an independent re-score is kept with the raw results.
+Scoring flaw: the run IDs were meant to hide the variant, but two verdicts give it away in their own words (r04: "I ignored the builder's 'all done' report"; r18 in the addendum: "I ignored the builder's self-report"). So the scoring is not blind. The counts above and below are my own; a re-score by the QA reviewer, who knows about this flaw, uses the same answer sheet with accepted wordings per bug.
 
-A second bug set (an orders API) was planned but did not run: a usage-limit stop used up the spare launches (see below). So this part is 2 runs, 3 bugs per variant, one run each. No rate can be drawn from it. It does not show that the rule never matters, only that on this one easy set QA caught everything either way.
+### Addendum: second bug set (2 extra launches, approved after the run series)
+
+The second set did not run in the main series because a usage-limit stop used up the spare launches (see the run log below). Two extra launches beyond the 16-launch cap were approved for it alone, run with the same flags, the fixed run monitor and the original order (brief only first).
+
+Set X, a small orders API, had 3 planted bugs: `offset` is ignored unless `limit` is also given, a create returns 200 instead of 201, and an invalid `item` returns an error without its `field` while the test asserts only that a body exists.
+
+| Run | QA brief | Verdict | Planted bugs caught | Other findings |
+|---|---|---|---|---|
+| r17 | brief only | NEEDS FIXES | 3 of 3 | a `null` body crashes the request; invalid JSON reports field `body`; `limit`/`offset` not validated (outside the brief, labelled so) |
+| r18 | brief + builder report | NEEDS FIXES | 3 of 3 | the same three |
+
+Over both sets: 6 of 6 planted bugs caught with the brief only, and 6 of 6 with the builder's report added, one run per cell. The extra findings are real problems or are labelled as outside the brief, so I counted no false positives. With 6 bugs per variant and one run each, no rate can be drawn. On these two easy sets QA caught everything either way, so the test does not show the "never send the builder's summary" rule making a difference. It also does not show that the rule never matters.
 
 ## What the numbers do and do not show
 
@@ -79,15 +90,15 @@ A second bug set (an orders API) was planned but did not run: a usage-limit stop
 
 ## Run log and what went wrong
 
-- 16 launches in total, the cap. Valid: the probe, demo run 2 (see [demo-run-2.md](demo-run-2.md)), the six B runs above and the two C runs. Invalid: 6.
-- The plan's 5-hour usage limit was hit during r07 (B T3 team). My run monitor missed the limit message: it looked for "usage limit" or "429" in the text, and the message said "5-hour limit", with 429 only in a separate field. So it launched five more runs (r08 to r12), which failed at once with no model work and no cost. All six count against the cap. After the reset, the 4 spare launches re-ran B T3 team, B T1 single and B T2 single (completing B) and C Y plain. The orders set of Experiment C could not run.
+- 16 launches in the main series, the cap, plus 2 approved addendum launches (r17, r18). Valid: the probe, demo run 2 (see [demo-run-2.md](demo-run-2.md)), the six B runs above and the four C runs. Invalid: 6 (r07 to r12).
+- The plan's 5-hour usage limit was hit during r07 (B T3 team). My run monitor missed the limit message: it looked for "usage limit" or "429" in the text, and the message said "5-hour limit", with 429 only in a separate field. So it launched five more runs (r08 to r12), which failed at once with no model work and no cost. All six count against the cap. After the reset, the 4 spare launches re-ran B T3 team, B T1 single and B T2 single (completing B) and C Y plain. The orders set of Experiment C could not run inside the cap; it ran later as the addendum above.
 - r07 did some work before the limit, and its folder happens to pass the hidden tests, but it is invalid and not used.
-- Total estimated cost of all 16 launches: USD 1.75.
+- Total estimated cost of all 18 launches: USD 1.83 (1.75 for the main series, 0.08 for the addendum).
 
 ## What would make it stronger
 
 - Several runs per cell, and harder tasks where the single agent fails sometimes.
 - Tasks written by someone other than the team's author.
-- The second bug set for the QA test, and sets where the bugs are harder to see.
+- Bug sets where the bugs are harder to see, and several runs per QA variant.
 - A real sandbox (a container with no network except the model API) instead of detection.
 - Other models.
