@@ -129,7 +129,7 @@ Claude Code's docs on agent teams suggest starting with 3 to 5 teammates. Anthro
 
 ## Skills
 
-Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exact install command, source and licence. This repo links to skills and never copies them. A skill is someone else's code: read it before you install it. Every role works without its skills.
+Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exact install command, source and licence. This repo links to skills and never copies them. The install commands pin the skills CLI to an exact version (`npx -y skills@1.10.0 add ...`), so a new release of the CLI does not run unseen. A skill is someone else's code: read it before you install it. Every role works without its skills.
 
 ## Add a role
 

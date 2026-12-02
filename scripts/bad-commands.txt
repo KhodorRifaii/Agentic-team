@@ -32,3 +32,9 @@ npx -y skills add a/b$x
 npx -y skills add a&b/c
 npx -y skills add a/b@-x
 npx -y skills add a/b@..
+npx -y skills add example/repo --skill sample-x -y
+npx -y skills@latest add example/repo --skill sample-x -y
+npx -y skills@^1.10.0 add example/repo --skill sample-x -y
+npx -y skills@ add example/repo --skill sample-x -y
+npx -y skills@1.10 add example/repo --skill sample-x -y
+npx -y skills@1.10.0-beta add example/repo --skill sample-x -y

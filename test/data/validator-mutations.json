@@ -642,5 +642,19 @@
   "old": "Tested: `sonnet` and `opus`; `haiku` not tested.",
   "new": "Tested: all.",
   "expect": "phrase 'Tested: `sonnet` and `opus`; `haiku` not tested.' in manager"
+ },
+ {
+  "id": "one skills row pins another version",
+  "file": "agents/qa-engineer/skills.tsv",
+  "old": "skills@1.10.0 add",
+  "new": "skills@1.9.1 add",
+  "expect": "every skills.tsv row pins the same skills CLI version"
+ },
+ {
+  "id": "a skills row without a version",
+  "file": "agents/manager/skills.tsv",
+  "old": "skills@1.10.0 add",
+  "new": "skills add",
+  "expect": "skills.tsv install commands match the allowed pattern: agents/manager/skills.tsv"
  }
 ]

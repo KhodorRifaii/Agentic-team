@@ -35,7 +35,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `vercel-react-best-practices` (vercel-labs/agent-skills) rests only on the `license: MIT` line in its frontmatter; the repository has no licence file.
 
 - [ ] Low-risk idea, not done: write launchers and `--force` overwrites to a temp file in the same folder and rename it over the target (atomic replace), instead of unlink plus O_EXCL create.
-- [ ] Supply chain idea, not done: the skill commands run `npx -y skills` without a version, so a new release of the skills CLI runs unseen. Pinning it (`skills@<exact version>`) needs research first: which version, how the pattern in `scripts/lib/commands.mjs` and the 27 rows would change, and how updates are reviewed.
+- [x] The skill commands pin the skills CLI to `skills@1.10.0` (`npm view skills version` and `npm view skills@1.10.0 version`, 2026-12-02). `CMD_RE` accepts only an exact `x.y.z` version, and every row must use the same one. Updating the pin is a manual change: bump the rows, regenerate SKILLS.md, read the CLI's changes.
 - [x] Installer overwrites (`--force`) and launcher writes now unlink the old file and create the new one with O_EXCL (`wx`), so a link swapped in after the check is refused instead of followed (2026-12-02). Covered by a source check in `test/lib.test.mjs`; the race itself cannot be forced in a test.
 
 ## Memory mode (`--memory`), live test 2026-12-02

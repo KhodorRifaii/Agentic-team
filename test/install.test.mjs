@@ -174,7 +174,7 @@ test('win4: a CRLF skills.tsv installs; a bad command in a tsv is refused before
   const t = tmpDir();
   let r = await run(['qa-engineer', '--dry-run', '--target', t], { src });
   assert.equal(r.code, 0, r.err);
-  assert.equal((r.out.match(/^RUN npx -y skills add \S+ --skill \S+ -y$/gm) || []).length, tsvRows('qa-engineer'));
+  assert.equal((r.out.match(/^RUN npx -y skills@1.10.0 add \S+ --skill \S+ -y$/gm) || []).length, tsvRows('qa-engineer'));
 
   for (const bad of badCommands().slice(0, 12)) {
     const lines = fs.readFileSync(tsv, 'utf8').split(/\r?\n/);

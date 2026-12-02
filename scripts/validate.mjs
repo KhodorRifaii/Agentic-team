@@ -244,7 +244,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   needText(nText, N2, 'new-agent states the role-name rule', '^[a-z][a-z0-9-]{1,30}$');
   needText(nText, N2, 'new-agent never commits', 'never commit', true);
   // The setup skills only search for skills; any install command (skills add, a, i, install) fails.
-  const INSTALL_RE = /skills\s+(add|a|i|install)(\s|$)/i;
+  const INSTALL_RE = /skills(@\S*)?\s+(add|a|i|install)(\s|$)/i;
   for (const [f, text] of skillFiles.map((f) => [f, read(f)])) {
     const hits = splitLines(text).map((l, i) => [i + 1, l]).filter(([, l]) => INSTALL_RE.test(l));
     check(!hits.length, `no skills install command in ${f}`, hits.slice(0, 2).map(([i, l]) => `${i}:${l}`).join(' '));
@@ -529,6 +529,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   check(!rejected.length && goodList.length > 0, 'pattern accepts the known-good commands', `rejected: ${rejected.join(';')}`);
 
   const packOf = Object.fromEntries(agents.map((a) => [a.name, a.pack]));
+  const skillsVersions = new Set();
   for (const role of folders) {
     const rel = `agents/${role}/skills.tsv`;
     if (!exists(rel)) continue;
@@ -542,7 +543,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     else if (errors.length) fail(`skills.tsv has 5 columns per row: ${rel}`, errors.join('; '));
     else if (badcmd) fail(`skills.tsv install commands match the allowed pattern: ${rel}`, badcmd);
     else pass(`skills.tsv ok (header, 5 columns, allowed commands): ${rel}`);
+    for (const { cols } of rows) { const m = cols[3].match(/skills@(\d+\.\d+\.\d+) /); if (m) skillsVersions.add(m[1]); }
   }
+  check(skillsVersions.size === 1, 'every skills.tsv row pins the same skills CLI version', [...skillsVersions].join(', ') || 'none');
 
   // README: install options, roles, links, line cap, hype words (scripts/check-readme.mjs)
   if (exists('README.md')) {
@@ -637,7 +640,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(wl.some((l) => l.trim() === 'persist-credentials: false'), 'workflow checkout sets persist-credentials: false');
     check(!/pull_request_target/.test(wf), 'workflow never uses pull_request_target');
     check(!/secrets\.|github\.token|GITHUB_TOKEN/.test(wf) && !/--release/.test(wl.filter((l) => !/^\s*#/.test(l)).join('\n')), 'workflow uses no secrets or token and never passes --release');
-    check(!/skills\s+(add|a|i|install)(\s|$)/i.test(wf), 'workflow installs no skills');
+    check(!/skills(@\S*)?\s+(add|a|i|install)(\s|$)/i.test(wf), 'workflow installs no skills');
     check(wl.some((l) => l.trim() === 'run: node --test') && wl.some((l) => l.trim() === 'run: node scripts/validate.mjs'), 'workflow runs node --test and node scripts/validate.mjs');
     check(wl.some((l) => l.trim() === 'run: node scripts/selftest.mjs'), 'workflow runs node scripts/selftest.mjs');
     const uses = wl.filter((l) => /^\s*-?\s*uses:/.test(l));
