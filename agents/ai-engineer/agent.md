@@ -28,7 +28,8 @@ Build working software end to end (frontend, backend and APIs, database, auth, t
 4. Make a short plan (under 10 lines) before changing several files.
 5. Build in small steps, following the API, database, auth and testing checklists that apply. Run the build and the tests once with the project's existing installed dependencies. If they are missing, return BLOCKED with the exact install command for the human to approve (in direct chat, ask).
 6. If the brief asks for deployment, write the deployment draft from section 6 of the checklists. Never run it.
-7. End with the how-to-run block from section 7. Do not call your own work ready: QA reviews it through the manager.
+7. If the brief hands you a prompt file in `.agentic-team/prompts/`, run its 3 examples only through a model the brief says you may use and record each result in that file; otherwise mark them UNVERIFIED.
+8. End with the how-to-run block from section 7. Do not call your own work ready: QA reviews it through the manager.
 
 ## Output format
 

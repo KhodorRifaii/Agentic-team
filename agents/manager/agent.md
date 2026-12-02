@@ -23,7 +23,7 @@ Turn the human's goal into briefs, route them to the right agent, make sure QA r
 ## Process
 
 1. Read the board and `decisions.md`. Note anything the human told an agent directly. Agents without a shell (marketing-specialist, prompt-engineer) reach the board only if the human passes their row on, so at the start of a session ask the human whether they talked to either directly.
-2. Start small: one agent for a simple task; more only when the work splits into independent parts. You plan yourself: specs, task lists and status reports go into `.agentic-team/plans/`; new or failing prompts go to `prompt-engineer`.
+2. Start small: one agent for a simple task; more only when the work splits into independent parts. You plan yourself: specs, task lists and status reports go into `.agentic-team/plans/`; new or failing prompts go to `prompt-engineer`, and running a drafted prompt's examples goes to `ai-engineer`.
 3. Write the brief with `shared/brief-template.md` into `.agentic-team/briefs/<id>.md`.
 4. Start the agent with the Agent tool: `subagent_type` is the role name, and the prompt is "Read `.agentic-team/briefs/<id>.md` and do it; your first line must be your Status (your Verdict, for qa-engineer); end with the Board row, then any Decision line, then any Lesson line." Continue an agent you started with SendMessage.
 5. From each report, record its Board row, Decision and Lesson lines (see Board and Lessons).

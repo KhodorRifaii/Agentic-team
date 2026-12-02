@@ -29,6 +29,11 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] No test races a second writer against the no-clobber create. `createExclusive()` itself is tested against an existing file, folder and link (EEXIST, content unchanged), and a source check makes every create-new path use it.
 - [x] Parity with the bash tooling before it was deleted: nine installer fixtures gave the same stdout, stderr, exit code and files (only the new `.cmd` launchers and `board-append.mjs` differ, and a symlinked target is now refused instead of followed); SKILLS.md bytes and every validator check label matched at the commit that added the Node validator.
 
+## Skill rows to watch
+
+- [ ] `database-migrations` (affaan-m/ecc) exists in 7 same-name copies in that repository (`skills/`, `.kiro/skills/`, `pi/core/skills/` and four translations under `docs/`); which one the skills CLI installs is UNVERIFIED until an approved live install.
+- [ ] `vercel-react-best-practices` (vercel-labs/agent-skills) rests only on the `license: MIT` line in its frontmatter; the repository has no licence file.
+
 ## Agent behaviour
 
 - [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live.

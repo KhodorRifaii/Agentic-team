@@ -40,7 +40,7 @@ Installed layout (in the target project):
   .agentic-team/shared/*
   .agentic-team/lessons/<role>.md
   .agentic-team/board.md, decisions.md
-  .agentic-team/briefs/, plans/
+  .agentic-team/briefs/, plans/, prompts/ (prompts/ only with prompt-engineer)
   .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
   .agentic-team/bin/board-append.mjs       (safe one-line board and lesson append)
   drafts/                                  (only when marketing-specialist is installed)
@@ -250,6 +250,7 @@ export async function main(argv, io) {
     makeDir(path.join(TEAM_DIR, 'briefs'));
     makeDir(path.join(TEAM_DIR, 'plans'));
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));
+    if (roles.includes('prompt-engineer')) makeDir(path.join(TEAM_DIR, 'prompts'));
     if (o.all && !o.stateOnly) {
       for (const sk of SKILLS) {
         const src = path.join(SRC, 'skills', sk, 'SKILL.md');

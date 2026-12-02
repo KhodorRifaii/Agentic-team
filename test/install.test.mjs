@@ -443,3 +443,16 @@ test('normal install also refuses the file system root and the home folder', asy
   assert.equal(g.code, 1);
   assert.deepEqual(fs.readdirSync(home), []);
 });
+
+test('.agentic-team/prompts/ is created only when prompt-engineer is installed (both routes)', async () => {
+  const t = tmpDir();
+  await run(['qa-engineer', '--no-skills', '--target', t]);
+  assert.equal(fs.existsSync(path.join(t, '.agentic-team', 'prompts')), false);
+  const t2 = tmpDir();
+  const r = await run(['prompt-engineer', '--no-skills', '--target', t2]);
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.lstatSync(path.join(t2, '.agentic-team', 'prompts')).isDirectory());
+  const t3 = tmpDir();
+  await run(['--all', '--state-only', '--target', t3]);
+  assert.ok(fs.lstatSync(path.join(t3, '.agentic-team', 'prompts')).isDirectory());
+});

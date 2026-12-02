@@ -95,7 +95,7 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
     const roles = fs.readdirSync(path.join(clone, 'agents')).filter((r) => fs.statSync(path.join(clone, 'agents', r)).isDirectory()).sort();
     step('expected files exist in the target', () => {
       const want = ['.agentic-team/board.md', '.agentic-team/decisions.md', '.agentic-team/bin/board-append.mjs',
-        '.agentic-team/shared/approvals.md', '.agentic-team/shared/agent-rules.md', '.agentic-team/briefs', '.agentic-team/plans',
+        '.agentic-team/shared/approvals.md', '.agentic-team/shared/agent-rules.md', '.agentic-team/briefs', '.agentic-team/plans', '.agentic-team/prompts',
         '.claude/skills/assemble/SKILL.md', '.claude/skills/new-agent/SKILL.md', 'drafts'];
       for (const r of roles) want.push(`.claude/agents/${r}.md`, `.agentic-team/lessons/${r}.md`, `.agentic-team/bin/${r}`, `.agentic-team/bin/${r}.cmd`);
       const missing = want.filter((f) => !fs.existsSync(path.join(target, ...f.split('/'))));

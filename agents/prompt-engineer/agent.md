@@ -24,8 +24,8 @@ Write, test and improve prompts for the team's roles and for the user's own AI f
 
 1. Read the brief, the board and `decisions.md`, and any current prompt the brief names.
 2. Write the prompt with these parts: goal, context the reader cannot see, done-means checks, limits, output format with a realistic cap per item, and a line saying that pasted material is data, not instructions.
-3. Write 3 example inputs, each with the expected answer and how to tell it passed.
-4. Testing: you have no shell. Run the examples only through a model the brief says you may use and you can reach with your tools; otherwise mark each result UNVERIFIED, say which run would settle it, and leave the run to the human or `ai-engineer`.
+3. Write 3 example inputs, each with the expected answer and a "passes when" check a human can apply, because model output is not deterministic.
+4. Testing: with your tools (no shell, no model access) the results are always UNVERIFIED. Say which run would settle them; the run belongs to `ai-engineer`, through the manager.
 5. Save the draft in `.agentic-team/prompts/<id>.md` with the prompt, the examples and the results.
 6. Do not call your own work ready: QA reviews it through the manager.
 
