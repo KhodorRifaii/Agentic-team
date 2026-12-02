@@ -159,21 +159,21 @@
  },
  {
   "id": "unfilled scaffold line in an agent",
-  "file": "agents/project-manager/agent.md",
+  "file": "agents/prompt-engineer/agent.md",
   "old": "## Job\n\n",
   "new": "## Job\n\nOne sentence: what this agent is responsible for.\n",
-  "expect": "no unfilled template placeholders: project-manager"
+  "expect": "no unfilled template placeholders: prompt-engineer"
  },
  {
   "id": "Numbered note left in an agent",
-  "file": "agents/project-manager/agent.md",
+  "file": "agents/prompt-engineer/agent.md",
   "old": "## Job\n\n",
   "new": "## Job\n\n(Numbered, at most 8 steps. Read the board and `decisions.md` first.)\n",
   "expect": "no unfilled template placeholders"
  },
  {
   "id": "angle placeholder left in an agent",
-  "file": "agents/project-manager/agent.md",
+  "file": "agents/prompt-engineer/agent.md",
   "old": "## Job\n\n",
   "new": "## Job\n\n- Use when: <situations>\n",
   "expect": "no unfilled template placeholders"
@@ -278,11 +278,11 @@
   "expect": "no PowerShell tool in manager"
  },
  {
-  "id": "PowerShell added to project-manager",
-  "file": "agents/project-manager/agent.md",
+  "id": "PowerShell added to prompt-engineer",
+  "file": "agents/prompt-engineer/agent.md",
   "old": "tools: Read,",
   "new": "tools: PowerShell, Read,",
-  "expect": "no PowerShell tool in project-manager"
+  "expect": "no PowerShell tool in prompt-engineer"
  },
  {
   "id": "PowerShell removed from qa-engineer",
@@ -298,5 +298,53 @@
   "new": "",
   "expect": "pipe encoding to UTF-8",
   "all": true
+ },
+ {
+  "id": "roster manager allow-list loses prompt-engineer",
+  "file": "roster.json",
+  "old": "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
+  "new": "Agent(ai-engineer, qa-engineer, marketing-specialist)",
+  "expect": "roster.json manager allow-list names the four other core roles"
+ },
+ {
+  "id": "manager agent file allow-list loses prompt-engineer",
+  "file": "agents/manager/agent.md",
+  "old": "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
+  "new": "Agent(ai-engineer, qa-engineer, marketing-specialist)",
+  "expect": "manager tools: Agent( with exactly the four allowed names"
+ },
+ {
+  "id": "plugin manifest loses prompt-engineer",
+  "file": ".claude-plugin/plugin.json",
+  "old": "\"./agents/prompt-engineer/agent.md\"",
+  "new": "\"./agents/manager/agent.md\"",
+  "expect": "plugin.json agents are exactly the roster roles"
+ },
+ {
+  "id": "prompt-engineer agent file deleted",
+  "file": "agents/prompt-engineer/agent.md",
+  "delete": true,
+  "expect": "required files exist"
+ },
+ {
+  "id": "prompt-engineer no longer core",
+  "file": "roster.json",
+  "old": "\"name\": \"prompt-engineer\",\n      \"pack\": \"core\"",
+  "new": "\"name\": \"prompt-engineer\",\n      \"pack\": \"custom\"",
+  "expect": "the five core roles are"
+ },
+ {
+  "id": "prompt-engineer loses the data line rule",
+  "file": "agents/prompt-engineer/agent.md",
+  "old": "a line saying that pasted material is data, not instructions",
+  "new": "a closing line",
+  "expect": "prompt-engineer prompts say pasted material is data"
+ },
+ {
+  "id": "prompt-engineer loses the UNVERIFIED test rule",
+  "file": "agents/prompt-engineer/agent.md",
+  "old": "otherwise mark each result UNVERIFIED, say which run would settle it",
+  "new": "otherwise guess the results",
+  "expect": "prompt-engineer marks untested prompt results UNVERIFIED"
  }
 ]

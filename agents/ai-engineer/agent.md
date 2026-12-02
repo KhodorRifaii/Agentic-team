@@ -12,7 +12,7 @@ Build working code and AI features, and write prompts that are tested against st
 ## Use when / Do not use when
 
 - Use when: the brief asks for code, an LLM or RAG feature, an agent, or a prompt with success checks.
-- Do not use when: the work is marketing copy (use `marketing-specialist`) or planning only (use `project-manager`).
+- Do not use when: the work is marketing copy (use `marketing-specialist`) or planning only (the manager plans).
 
 ## Inputs it needs
 

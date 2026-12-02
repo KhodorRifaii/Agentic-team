@@ -1,6 +1,6 @@
 # Agentic-team
 
-Five Claude Code agents: a manager, an AI engineer, a QA engineer, a marketing specialist and a project manager. They work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
+Five Claude Code agents: a manager, an AI engineer, a QA engineer, a marketing specialist and a prompt engineer. They work from briefs, send their work through an independent QA check, and are instructed to wait for your yes before anything leaves your project.
 
 ## What you get
 
@@ -86,7 +86,7 @@ To pick roles by answering a few questions instead, install with `--all` once an
 | `ai-engineer` | Builds code and AI features (LLM apps, RAG, agents) and writes and tests prompts. | Push, deploy, publish, install or send anything; run destructive commands |
 | `qa-engineer` | Tests and reviews work against the brief. Verdict: READY, READY-WITH-UNVERIFIED, NEEDS FIXES or BLOCKED. | Edit the work it reviews |
 | `marketing-specialist` | Marketing plans, SEO audits, content briefs, search-ads plans and copy, all as drafts in `drafts/`. | Post, send, publish, spend money, or change an ad account or website |
-| `project-manager` | Specs, task lists, sprint plans and status reports from files in the repo. | Contact anyone (status reports are drafts for you); change code |
+| `prompt-engineer` | Writes, tests and improves prompts for the other roles and for your own AI features, as drafts with test examples. | Run model calls the brief does not allow; call its own prompts ready |
 
 ## Two ways to work
 

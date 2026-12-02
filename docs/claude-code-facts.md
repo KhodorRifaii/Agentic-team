@@ -149,7 +149,7 @@ Plugin names: "Starts with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin
 
 > "For a plugin-provided subagent, you can pass only the agent name and Claude Code finds it:" and "If multiple plugins provide agents with the same name, pass the scoped name to disambiguate:" `claude --agent my-plugin:security-reviewer` (sub-agents)
 
-UNVERIFIED: whether the manager's `Agent(ai-engineer, qa-engineer, marketing-specialist, project-manager)` allow-list matches the plugin's scoped names (`agentic-team:ai-engineer`). The sub-agents page explains the allow-list ("The `Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`.") but says nothing about scoped plugin names. Needs a live test.
+UNVERIFIED: whether the manager's `Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)` allow-list matches the plugin's scoped names (`agentic-team:ai-engineer`). The sub-agents page explains the allow-list ("The `Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`.") but says nothing about scoped plugin names. Needs a live test.
 
 ### 9.3 Skills, paths and state (confirmed)
 
@@ -181,7 +181,7 @@ This plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts
 
 `claude plugin validate [options] <path>` ("Validate a plugin or marketplace manifest, or the skills, agents, and commands in a directory"; options `--strict`, `--json`, `--profile directory`) and `claude plugin details <name>` ("Show a plugin's component inventory and projected token cost"; it needs an installed plugin).
 
-### 9.7 `claude plugin validate` on this repo (2026-12-02, Claude Code 2.1.333)
+### 9.7 `claude plugin validate` on this repo (2026-12-02, Claude Code 2.1.333; rerun after the prompt-engineer change)
 
 `claude plugin validate .` and `claude plugin validate --strict .` from the repo root both exit 0. Full output of the `--strict` run (the repo path replaced with `<repo>`):
 
@@ -196,7 +196,7 @@ Provides:
   ❯ agents: agentic-team:ai-engineer
   ❯ agents: agentic-team:manager
   ❯ agents: agentic-team:marketing-specialist
-  ❯ agents: agentic-team:project-manager
+  ❯ agents: agentic-team:prompt-engineer
   ❯ agents: agentic-team:qa-engineer
 
 Hosts not read for: skills (3)

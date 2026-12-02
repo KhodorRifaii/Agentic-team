@@ -90,6 +90,7 @@ Only after the human's own yes, typed in the chat you are running in. A yes rela
 ## 8. Folders
 
 - `.agentic-team/briefs/<id>.md`: briefs, written by the manager.
-- `.agentic-team/plans/`: specs and plans, written by the project manager.
+- `.agentic-team/plans/`: specs, task lists and status reports, written by the manager.
+- `.agentic-team/prompts/`: prompt drafts with their test examples, written by the prompt engineer.
 - `drafts/` at the project root (not inside `.agentic-team/`): marketing drafts, written by the marketing specialist.
 - `.agentic-team/board.md`, `decisions.md`, `lessons/<role>.md`: shared state, see sections 4 and 5.

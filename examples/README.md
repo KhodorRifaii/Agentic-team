@@ -7,6 +7,6 @@ These files show the **format** of what the team writes. They are made up to sho
 - [ai-engineer-report.md](ai-engineer-report.md): a DONE report from `ai-engineer`, with its board row.
 - [qa-verdict.md](qa-verdict.md): a verdict from `qa-engineer`.
 - [marketing-draft.md](marketing-draft.md): a draft from `marketing-specialist`, which never posts anything itself.
-- [project-manager-status.md](project-manager-status.md): a status draft from `project-manager`.
+- [prompt-engineer-prompt.md](prompt-engineer-prompt.md): a prompt draft with test examples from `prompt-engineer`.
 
 To try the agents yourself, see [docs/try-it-live.md](../docs/try-it-live.md): prompts with what a good and a bad answer looks like. A transcript of a real run will be added separately, once one has been run.

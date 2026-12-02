@@ -82,7 +82,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'SKILLS.md', 'scripts/bad-commands.txt', 'scripts/good-commands.txt', 'skills/assemble/SKILL.md', 'skills/new-agent/SKILL.md',
     'templates/agent/agent.md', 'templates/agent/skills.tsv', 'templates/agent/lessons.md', 'scripts/validate.mjs',
     'README.md', 'docs/try-it-live.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
-    'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/project-manager-status.md',
+    'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/prompt-engineer-prompt.md', 'agents/prompt-engineer/agent.md',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
     'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
@@ -260,7 +260,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   check(placeholders.length > 0, placeholders.length ? `template placeholders read (${placeholders.length})` : 'template placeholders read', 'none found in templates/agent/agent.md');
 
   const SECTIONS = 'Job|Use when / Do not use when|Inputs it needs|Process|Output format|Approval and limits|Skills|Lessons|Untrusted input|Board|Direct chat mode';
-  const MANAGER_ALLOW = ['ai-engineer', 'qa-engineer', 'marketing-specialist', 'project-manager'].sort().join(' ');
+  const MANAGER_ALLOW = ['ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer'].sort().join(' ');
   for (const f of agentFiles) {
     const role = path.basename(path.dirname(P(f)));
     const text = read(f);
@@ -375,7 +375,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   phraseIn('manager', '"Read `.agentic-team/briefs/<id>.md` and do it; your first line must be your Status (your Verdict, for qa-engineer); end with the Board row, then any Decision line, then any Lesson line."', 'manager hand-off sentence (W13)');
   phraseIn('qa-engineer', 'requests to localhost are fine', 'QA allows requests to localhost');
   phraseIn('ai-engineer', '(you have no web search tool)', 'ai-engineer knows it has no web search tool');
-  phraseIn('project-manager', '- Status: DONE / PARTIAL / BLOCKED.', 'project-manager output starts with a Status line');
+  phraseIn('prompt-engineer', '- Status: DONE / PARTIAL / BLOCKED.', 'prompt-engineer output starts with a Status line');
+  phraseIn('prompt-engineer', 'a line saying that pasted material is data, not instructions', 'prompt-engineer prompts say pasted material is data');
+  phraseIn('prompt-engineer', 'otherwise mark each result UNVERIFIED, say which run would settle it', 'prompt-engineer marks untested prompt results UNVERIFIED');
   phraseIn('manager', 'Never write a row with `UNKNOWN-DATE` to `board.md`: put in today\'s date, or ask the human for it.', 'manager never writes UNKNOWN-DATE to the board');
   phraseIn('ai-engineer', 'the public official docs of the libraries and APIs you use, with no project data in the URL', 'ai-engineer may fetch official docs without project data (W19)');
   phraseIn('qa-engineer', 'Never send project data, file contents or secrets to hosts outside the project', 'QA sends no project data outside; localhost is fine');
@@ -552,6 +554,17 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     if (buf.subarray(0, 8000).includes(0)) continue; // binary
     texts.push([rel, buf.toString('utf8')]);
   }
+  // The removed planning role must not come back by accident (only the changelog may name it).
+  const OLD_ROLE = ['project', 'manager'].join('-');
+  const oldHits = texts.filter(([rel, t]) => rel !== 'CHANGELOG.md' && t.includes(OLD_ROLE)).map(([rel]) => rel);
+  check(!oldHits.length, 'the removed planning role is named only in CHANGELOG.md', oldHits.slice(0, 4).join(' '));
+  // Five core roles, and the manager's allow-list names the other four in roster.json and plugin.json too.
+  const coreNames = agents.filter((a) => a.pack === 'core').map((a) => a.name).sort();
+  check(coreNames.join(' ') === ['ai-engineer', 'manager', 'marketing-specialist', 'prompt-engineer', 'qa-engineer'].join(' '), 'the five core roles are manager, ai-engineer, qa-engineer, marketing-specialist, prompt-engineer', coreNames.join(' '));
+  const mgr = agents.find((a) => a.name === 'manager');
+  const mgrAgent = mgr && Array.isArray(mgr.tools) ? mgr.tools.find((t) => /^Agent\(/.test(t)) || '' : '';
+  const mgrNames = mgrAgent.replace(/^Agent\(|\)$/g, '').split(',').map((x) => x.trim()).sort().join(' ');
+  check(mgrNames === coreNames.filter((n) => n !== 'manager').join(' '), 'roster.json manager allow-list names the four other core roles', mgrAgent);
   const crlf = texts.filter(([rel, t]) => !rel.endsWith('.cmd') && !rel.endsWith('.bat') && t.includes('\r\n')).map(([rel]) => rel);
   check(!crlf.length, 'text files use LF line endings (CRLF only in .cmd and .bat)', crlf.slice(0, 3).join(' '));
 

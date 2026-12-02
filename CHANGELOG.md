@@ -8,6 +8,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Added
 
+- `prompt-engineer` replaces `project-manager` (2026-12-02): it writes, tests and improves prompts as drafts with 3 test examples each, has no shell, and marks results UNVERIFIED unless an allowed model ran them. The manager now writes specs, task lists and status reports itself. A validator rule keeps the old role name out of every file except this changelog.
 - Five agents for Claude Code: `manager`, `ai-engineer`, `qa-engineer`, `marketing-specialist` and `project-manager`, each with a skills list, and a template for new roles.
 - Shared rules: approvals (draft-only for anything external), agent rules (untrusted input, who writes which file, the QA gate), and brief, report, board, decisions and lessons templates.
 - `install.mjs`: installs chosen roles (or `--all`) into a project or the user Claude folder, with `--dry-run`, `--no-skills`, `--force`, `--yes` and `--global`. It checks every third-party skill command against one pattern before writing anything, runs skill commands without a shell, refuses to write through symlinks, never overwrites lessons, `board.md` or `decisions.md`, writes a launcher per role for sh and Windows, and ends with a summary and next steps.

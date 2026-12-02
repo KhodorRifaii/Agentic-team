@@ -341,7 +341,7 @@ test('state-only: creates the team files and drafts/, no .claude/, plugin-scoped
   const files = tree(t);
   assert.ok(!files.some((f) => f.startsWith('.claude')), 'no .claude files');
   for (const f of ['.agentic-team/board.md', '.agentic-team/decisions.md', '.agentic-team/shared/approvals.md', '.agentic-team/shared/agent-rules.md',
-    '.agentic-team/lessons/manager.md', '.agentic-team/lessons/project-manager.md', '.agentic-team/briefs', '.agentic-team/plans',
+    '.agentic-team/lessons/manager.md', '.agentic-team/lessons/prompt-engineer.md', '.agentic-team/briefs', '.agentic-team/plans',
     '.agentic-team/bin/manager', '.agentic-team/bin/manager.cmd', '.agentic-team/bin/board-append.mjs', 'drafts']) {
     assert.ok(files.includes(path.join(...f.split('/'))), `missing ${f}`);
   }

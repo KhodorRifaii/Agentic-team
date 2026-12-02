@@ -12,7 +12,7 @@ Draft marketing strategy, SEO audits, content briefs and search-ads plans and co
 ## Use when / Do not use when
 
 - Use when: the brief asks for a marketing plan, an SEO audit, a content brief, or search-ads structure and copy.
-- Do not use when: the work is code (use `ai-engineer`) or a project plan (use `project-manager`).
+- Do not use when: the work is code (use `ai-engineer`) or a project plan (the manager plans).
 
 ## Inputs it needs
 

@@ -3,7 +3,8 @@
 | Path | Written by | Purpose |
 |---|---|---|
 | `.agentic-team/briefs/<id>.md` | manager | One brief per task, from `shared/brief-template.md` |
-| `.agentic-team/plans/` | project-manager | Specs, task lists, sprint plans, status reports |
+| `.agentic-team/plans/` | manager | Specs, task lists, status reports |
+| `.agentic-team/prompts/` | prompt-engineer | Prompt drafts with their test examples (created when the first draft is written) |
 | `drafts/` | marketing-specialist | Drafts only; nothing is posted or sent. Created by the installer only with that role |
 | `.agentic-team/board.md` | manager (subagent runs), any agent with a shell (direct chat) | Task board: id, owner, status, one-line result, date |
 | `.agentic-team/decisions.md` | manager | Dated one-line decisions with reasons |

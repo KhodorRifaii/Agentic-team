@@ -1,0 +1,5 @@
+skill	source	licence	install_command	why
+prompt-engineering-patterns	wshobson/agents@prompt-engineering-patterns	MIT	npx -y skills add wshobson/agents --skill prompt-engineering-patterns -y	Prompt structures for reliable LLM output.
+prompt-optimizer	getsentry/skills@prompt-optimizer	Apache-2.0	npx -y skills add getsentry/skills --skill prompt-optimizer -y	Improving a prompt against an eval set.
+promptfoo-evaluation	daymade/claude-code-skills@promptfoo-evaluation	MIT	npx -y skills add daymade/claude-code-skills --skill promptfoo-evaluation -y	Setting up prompt and model evals with promptfoo.
+ai-prompt-engineering-safety-review	github/awesome-copilot@ai-prompt-engineering-safety-review	MIT	npx -y skills add github/awesome-copilot --skill ai-prompt-engineering-safety-review -y	Checklist for safety, bias and injection review of prompts.

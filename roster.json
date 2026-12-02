@@ -6,7 +6,7 @@
       "pack": "core",
       "job": "Turns a goal into briefs, picks the agent, sends builder output through QA, and is the only agent that talks to the human.",
       "tools": [
-        "Agent(ai-engineer, qa-engineer, marketing-specialist, project-manager)",
+        "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
         "SendMessage",
         "Read",
         "Grep",
@@ -71,9 +71,9 @@
       "external_actions": "draft-only"
     },
     {
-      "name": "project-manager",
+      "name": "prompt-engineer",
       "pack": "core",
-      "job": "Writes specs, task lists, sprint plans and status reports from files in the repo; flags blocked items.",
+      "job": "Writes, tests and improves prompts for the other roles and for the user's own AI features, as drafts.",
       "tools": [
         "Read",
         "Grep",
@@ -81,7 +81,7 @@
         "Write",
         "Skill"
       ],
-      "skills_file": "agents/project-manager/skills.tsv",
+      "skills_file": "agents/prompt-engineer/skills.tsv",
       "edits_code": false,
       "external_actions": "draft-only"
     }

@@ -20,6 +20,6 @@
     "./agents/ai-engineer/agent.md",
     "./agents/qa-engineer/agent.md",
     "./agents/marketing-specialist/agent.md",
-    "./agents/project-manager/agent.md"
+    "./agents/prompt-engineer/agent.md"
   ]
 }

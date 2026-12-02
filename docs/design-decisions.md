@@ -44,7 +44,7 @@ Only the abstract was read. The numbers are the paper's, on its benchmarks; they
 
 | Decision | Why | Revisit if |
 |---|---|---|
-| Five roles: manager, ai-engineer, qa-engineer, marketing-specialist, project-manager | The maintainer's choice | Someone measures that fewer or more roles work better |
+| Five roles: manager, ai-engineer, qa-engineer, marketing-specialist, prompt-engineer (prompt-engineer replaced the former planning role on 2026-12-02; the manager now plans) | The maintainer's choice | Someone measures that fewer or more roles work better |
 | One manager writes briefs and is the only agent that talks to the human | One place that holds the plan; matches the centralised pattern in claim 3 | The manager becomes a bottleneck |
 | An independent QA gate that never edits the work | Claim 3: central verification; a reviewer that fixes its own findings stops being independent | QA starts rewriting work through its shell |
 | The manager starts small: one agent for a one-step task | Claim 2: every extra agent costs tokens | Measured data shows otherwise |
