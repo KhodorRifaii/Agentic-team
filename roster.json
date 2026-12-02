@@ -21,7 +21,7 @@
     {
       "name": "ai-engineer",
       "pack": "core",
-      "job": "Builds working code and AI features (LLM apps, RAG, agents) and writes and tests prompts.",
+      "job": "Full-stack AI engineer: builds frontend, backend and APIs, databases, auth, tests and AI features (LLM apps, RAG, agents); writes deployment steps as drafts.",
       "tools": [
         "Read",
         "Grep",
