@@ -26,6 +26,9 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Changed
 
+- CI runs `node scripts/selftest.mjs` on every system, and on Windows adds real junction tests and a test of the generated `.cmd` launcher with a stub `claude.cmd` (no model). These steps have not run on GitHub yet.
+- The manager's Process step 4 names `agentic-team:<role>` for the plugin; the README layout shows `.agentic-team/prompts/`.
+- The release identity check allow-lists exactly one commit, `864356c` (a LICENSE edit made in the GitHub web editor, already public; history not rewritten).
 - Agent files: each shows a 5-line format sample in its own output shape and the exact board and lesson commands (POSIX and PowerShell for the shell roles, the exact row sentence for the others), checked against the rules file.
 - Review fixes in the agent files: QA ignores the builder's own board row, caps findings at 10 and may write only to temp or build folders; the AI engineer asks before installing, runs prompts only on an allowed model and never opens key files.
 - The manager defines a review round, hands off with a fixed sentence, sends plans to QA only when they are decisions, and re-reads a file after writing it; marketing drafts live in `drafts/` at the project root, with a clear rule for what may go into searches.
@@ -36,6 +39,11 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Fixed
 
+- macOS: a folder whose name the file system stores in another Unicode form (for example `café`) was refused as a symlinked target; paths are now compared in NFC on macOS and Windows.
+- The installer ran a skill command twice when two roles link the same skill (`webapp-testing`); commands are now de-duplicated and the counts use the right plural.
+- `board-append.mjs` refuses impossible dates such as `2026-13-99` and `2026-02-30`.
+- `--force` overwrites and launcher writes unlink first and create with O_EXCL, so a link swapped in after the check is refused.
+- The installer and `/agentic-team:agentic-team-init` now say the plugin route was tested once with `--plugin-dir` and that marketplace install is not tested, instead of an older UNVERIFIED note.
 - Plugin route: the manager's `Agent(...)` allow-list named the roles by bare names only, and a plugin names them `agentic-team:<role>`, so the plugin manager could start no agent. The list now holds both name sets; the validator requires both in `agents/manager/agent.md` and `roster.json` and checks the plugin name. After the fix, one `qa-engineer` round trip passed on the project install and on `--plugin-dir` (2026-12-02, `docs/plugin-test.md`). Marketplace install and `/agentic-team:agentic-team-init` are still not tested.
 - The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check (verified by GitHub Actions on `windows-latest` with Node 20 and 22: unit tests and validator only).
 - Scripts started through a symlinked folder (for example macOS `/tmp`) did nothing; they now compare real paths.
