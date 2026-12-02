@@ -21,7 +21,9 @@ The skills CLI that installs third-party skills declares Node 22.20 or later. On
 Each refusal names the reason. What to do:
 
 - Root, drive root or home folder itself: pick a folder inside your vault, for example `<vault>/Agentic-team`.
-- The project folder, `.agentic-team/` or the repo or plugin folder: use a folder outside them.
+- The project folder, a folder inside it or containing it, `.agentic-team/` or the repo or plugin folder: use a folder outside the project.
+- The vault root (it has an `.obsidian` folder): use a subfolder, for example `<vault>/Agentic-team`.
+- `memory.json is not a regular file`: it is a folder or a link. Remove it, then re-run with `--memory`.
 - A path with `.obsidian` in it: that is Obsidian's settings folder. Use a normal folder in the vault.
 - Exists but is not a folder, or the parent does not exist: check the path for a typo. Only the last folder is created.
 - A link, or a folder under a link: use the real path. On macOS `/tmp` is a link to `/private/tmp`.

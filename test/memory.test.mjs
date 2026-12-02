@@ -276,3 +276,62 @@ test('board-append without memory.json prints the same line as before', async ()
   assert.equal(r.status, 0, r.stderr);
   assert.equal(r.stdout, 'appended: | T1 | x | done | text | 2026-12-02 |\n');
 });
+
+test('installer refuses the vault root, a memory folder that contains the project, and one inside the project', async () => {
+  const { base, proj, vault } = setup();
+  fs.mkdirSync(path.join(vault, '.obsidian'));
+  let r = await run(['manager', '--no-skills', '--target', proj, '--memory', vault]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /vault root/);
+  const outer = path.join(base, 'outer');
+  const inner = path.join(outer, 'proj');
+  fs.mkdirSync(inner, { recursive: true });
+  r = await run(['manager', '--no-skills', '--target', inner, '--memory', outer]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /contains the project folder/);
+  r = await run(['manager', '--no-skills', '--target', proj, '--memory', path.join(proj, 'notes')]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /inside the project folder/);
+  assert.equal(fs.existsSync(path.join(proj, '.agentic-team')), false);
+});
+
+test('a memory.json that is a folder: the installer refuses cleanly and board-append refuses without falling back', async () => {
+  const { proj, mem } = setup();
+  assert.equal((await run(['manager', '--no-skills', '--target', proj, '--memory', mem])).code, 0);
+  const team = path.join(proj, '.agentic-team');
+  fs.rmSync(path.join(team, 'memory.json'));
+  fs.mkdirSync(path.join(team, 'memory.json'));
+  const r = await run(['manager', '--no-skills', '--target', proj]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /memory\.json is not a regular file/);
+  assert.doesNotMatch(r.err, /EISDIR/);
+  const a = append(team, ['board', 'T1', 'x', 'done', '2026-12-02'], 'text\n');
+  assert.equal(a.status, 1);
+  assert.match(a.stderr, /it is a folder/);
+  assert.equal(fs.existsSync(path.join(team, 'board.md')), false, 'no fallback to .agentic-team');
+});
+
+test('board-append refuses a memoryDir with an .Obsidian component', async () => {
+  const { team, base } = await installed();
+  const ob = path.join(base, 'v', '.Obsidian', 'x');
+  fs.mkdirSync(ob, { recursive: true });
+  fs.writeFileSync(path.join(team, 'memory.json'), memoryJson(ob));
+  const r = append(team, ['board', 'T1', 'x', 'done', '2026-12-02'], 'text\n');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /\.obsidian folder/);
+});
+
+test('insideOrRefuse: a file reached through a symlinked folder that leaves the state folder is refused', { skip: !symlinkOk && 'symlinks cannot be created here' }, async () => {
+  const { insideOrRefuse } = await import('../scripts/board-append.mjs');
+  const base = real(tmpDir('agentic-inside-'));
+  const root = path.join(base, 'root');
+  const away = path.join(base, 'away');
+  fs.mkdirSync(root);
+  fs.mkdirSync(away);
+  fs.writeFileSync(path.join(away, 'f.md'), 'x');
+  fs.symlinkSync(away, path.join(root, 'sub'));
+  assert.throws(() => insideOrRefuse(root, path.join(root, 'sub', 'f.md')), /outside the state folder/);
+  fs.mkdirSync(path.join(root, 'ok'));
+  fs.writeFileSync(path.join(root, 'ok', 'f.md'), 'x');
+  assert.doesNotThrow(() => insideOrRefuse(root, path.join(root, 'ok', 'f.md')));
+});

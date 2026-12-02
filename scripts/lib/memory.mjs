@@ -1,7 +1,7 @@
 // Optional memory mode: the team's shared state (board, decisions, lessons, briefs,
 // plans) lives in a folder outside .agentic-team/, for example inside an Obsidian vault.
 // .agentic-team/memory.json holds {"version":1,"memoryDir":"<absolute path>"}; without
-// it the state folder is .agentic-team/ as before. Every function takes an env with
+// it the state folder is .agentic-team/ (state files and flow unchanged). Every function takes an env with
 // fs, path and platform (see paths.mjs) so the Windows rules are testable anywhere.
 import { guard, checkTarget, components, isLink, samePath, Refusal } from './paths.mjs';
 
@@ -30,12 +30,19 @@ export function checkMemoryDir(dir, ctx, env) {
   if (project && samePath(abs, project, env)) throw new Refusal(`refusing the project folder itself as the memory folder: ${abs} (use a separate folder)`);
   if (teamDir && (samePath(abs, teamDir, env) || inside(teamDir, abs, env))) throw new Refusal(`refusing .agentic-team/ or a folder inside it as the memory folder: ${abs}`);
   for (const s of srcDirs) if (s && (samePath(abs, s, env) || inside(s, abs, env))) throw new Refusal(`refusing the repo or plugin folder as the memory folder: ${abs}`);
+  if (project && inside(abs, project, env)) throw new Refusal(`refusing a memory folder that contains the project folder: ${abs} (use a separate folder)`);
+  if (project && inside(project, abs, env)) throw new Refusal(`refusing a memory folder inside the project folder: ${abs} (use a folder outside the project, for example in your vault)`);
   if (components(abs, env).some((c) => c.toLowerCase() === '.obsidian')) throw new Refusal(`refusing a path inside an .obsidian folder (Obsidian's own settings): ${abs}`);
   checkTarget(abs, env); // Windows bad names, and the folder itself being a link
   guard(abs, homedir ? [homedir] : [], env); // no link or file anywhere above it, up to home or root
   let st = null;
   try { st = env.fs.lstatSync(abs); } catch (e) { if (!e || (e.code !== 'ENOENT' && e.code !== 'ENOTDIR')) throw e; }
   if (st && !st.isDirectory()) throw new Refusal(`the memory folder exists but is not a folder: ${abs}`);
+  if (st) {
+    let vault = null;
+    try { vault = env.fs.lstatSync(env.path.join(abs, '.obsidian')); } catch { vault = null; }
+    if (vault) throw new Refusal(`refusing the vault root as the memory folder: ${abs} (it has an .obsidian folder; that is the vault root, use a subfolder such as ${env.path.join(abs, 'Agentic-team')})`);
+  }
   if (!st) {
     let pst = null;
     try { pst = env.fs.lstatSync(env.path.dirname(abs)); } catch { pst = null; }

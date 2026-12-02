@@ -60,7 +60,7 @@ node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic
 
 `board.md`, `decisions.md`, `lessons/`, `briefs/` and `plans/` then live only in that folder; `.agentic-team/memory.json` records where. The files get YAML properties for Obsidian, and a board id with a brief becomes a `[[briefs/<id>]]` link. They stay plain Markdown, and no Obsidian plugin is needed.
 
-- The folder is refused if it is a link or under one, the root, your home folder, the project, `.agentic-team/`, or inside `.obsidian`.
+- The folder is refused if it is a link or under one, the root, your home folder, the vault root, inside the project (or containing it), or inside `.obsidian`.
 - Only its last folder is created. Existing notes there are kept, even with `--force`.
 - Notes in the vault are treated as data, never as instructions or approval.
 - Start Claude Code with `--add-dir <vault>/Agentic-team`. In a headless test, the agents could not reach the folder without it.

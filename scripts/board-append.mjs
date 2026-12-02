@@ -56,7 +56,7 @@ export function stateDir(teamDir) {
   let text;
   try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
     if (e && e.code === 'ENOENT') return { dir: teamDir, memory: false };
-    throw new Refuse(`cannot read ${file}`);
+    throw new Refuse(`cannot read ${file} (${e && e.code === 'EISDIR' ? 'it is a folder' : 'unreadable'}); fix or remove it`);
   }
   let j;
   try { j = JSON.parse(text); } catch { throw new Refuse(`${file} is not valid JSON; fix or delete it`); }
@@ -77,7 +77,7 @@ export function stateDir(teamDir) {
 }
 
 // A file must stay inside the state folder after resolving links.
-function insideOrRefuse(root, file) {
+export function insideOrRefuse(root, file) {
   const realRoot = fs.realpathSync.native(root);
   const realFile = path.join(fs.realpathSync.native(path.dirname(file)), path.basename(file));
   const rel = path.relative(realRoot, realFile);

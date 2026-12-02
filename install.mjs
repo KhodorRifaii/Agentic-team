@@ -155,8 +155,11 @@ export async function main(argv, io) {
   const MEM_JSON = path.join(TEAM_DIR, MEMORY_FILE);
   let existingMem = null;
   try {
-    if (fs.lstatSync(MEM_JSON)) existingMem = parseMemoryJson(fs.readFileSync(MEM_JSON, 'utf8'), MEM_JSON);
+    const mst = fs.lstatSync(MEM_JSON);
+    if (!mst.isFile()) die(`${MEM_JSON} is not a regular file (a folder or a link); remove it or fix it (nothing was changed)`);
+    existingMem = parseMemoryJson(fs.readFileSync(MEM_JSON, 'utf8'), MEM_JSON);
   } catch (e) {
+    if (e instanceof Exit) throw e;
     if (e instanceof Refusal) die(`${e.message} (nothing was changed)`);
     if (!e || e.code !== 'ENOENT') throw e;
   }
