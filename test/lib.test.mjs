@@ -188,14 +188,17 @@ test('win2: superscript device names, CONIN$, CONOUT$ and forbidden characters a
   assert.doesNotThrow(() => checkTarget('C:\\work\\proj', W({})));
 });
 
-test('every create-new path goes through createExclusive (source check: the race itself cannot be forced in a test)', () => {
+test('every create and overwrite path goes through createExclusive (source check: the race itself cannot be forced in a test)', () => {
   const inst = fs.readFileSync(path.join(ROOT, 'install.mjs'), 'utf8');
   const body = (text, from, to) => text.slice(text.indexOf(from), text.indexOf(to, text.indexOf(from)));
   const seed = body(inst, 'const seedFile', 'const makeDir');
   assert.ok(seed.includes('createExclusive(dst, { data:') && !seed.includes('writeFileSync('), 'seedFile');
   const put = body(inst, 'const putFile', 'const seedFile');
   assert.ok(put.includes('createExclusive(dst, { src })'), 'putFile new-file copy');
-  assert.equal((put.match(/copyFileSync\(/g) || []).length, 1, 'putFile copies without the helper only for --force overwrite');
+  assert.equal((put.match(/copyFileSync\(/g) || []).length, 0, 'putFile never copies without the helper, also for --force overwrite');
+  assert.ok(put.includes('fs.unlinkSync(dst); createExclusive(dst, { src })'), 'putFile --force overwrite unlinks, then creates with O_EXCL');
+  const launch = body(inst, 'const writeLauncher', 'const installAllFiles');
+  assert.ok(launch.includes('fs.unlinkSync(dst);') && launch.includes('createExclusive(dst, { data: want })') && !launch.includes('writeFileSync('), 'writeLauncher unlinks, then creates with O_EXCL');
   const blk = fs.readFileSync(path.join(ROOT, 'scripts', 'claude-md-block.mjs'), 'utf8');
   const create = body(blk, 'if (current === null) {\n    // A new file', 'return p.action;');
   assert.ok(create.includes('createExclusive(file, { data: p.text })'), 'block writer create');

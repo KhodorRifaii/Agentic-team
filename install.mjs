@@ -192,7 +192,8 @@ export async function main(argv, io) {
       if (fs.readFileSync(src).equals(fs.readFileSync(dst))) { say(`unchanged  ${show(dst)}`); return; }
       if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
       if (mode === 'apply') {
-        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.copyFileSync(src, dst); made++; out(`overwrote  ${show(dst)}`); }
+        // unlink, then create with O_EXCL: a link swapped in after the check is refused, not followed
+        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.unlinkSync(dst); createExclusive(dst, { src }); made++; out(`overwrote  ${show(dst)}`); }
       }
       return;
     }
@@ -229,7 +230,9 @@ export async function main(argv, io) {
     if (mode !== 'apply') return;
     if (o.dry) { out(`would write launcher ${show(dst)}`); return; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
-    fs.writeFileSync(dst, want);
+    // unlink, then create with O_EXCL: a link swapped in after the check is refused, not followed
+    if (exists(dst)) fs.unlinkSync(dst);
+    createExclusive(dst, { data: want });
     if (executable && platform !== 'win32') fs.chmodSync(dst, 0o755);
     made++;
     out(`launcher   ${show(dst)}`);
