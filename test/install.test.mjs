@@ -475,6 +475,7 @@ test('win32 junctions: a junction target and a junction .agentic-team folder are
   let r = await run(['manager', '--no-skills', '--force', '--target', path.join(base, 'jt')]);
   assert.equal(r.code, 1);
   assert.match(r.err, /symlinked target|symlink|junction/);
+  assert.match(r.err, /or the file system has no stable file ids/);
   assert.deepEqual(tree(path.join(base, 'real')), []);
 
   const t = tmpDir();
