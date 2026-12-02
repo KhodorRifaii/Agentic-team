@@ -37,18 +37,22 @@ test('release mode adds the git identity and .git/config checks', { skip: !fs.ex
   assert.ok(!validate(ROOT).lines.some((l) => / release: /.test(l)), 'normal mode runs no release check');
 });
 
-test('identity check: the one allow-listed commit passes, any other non-noreply commit fails', async () => {
+test('identity check: the allow-listed commit and GitHub PR merge commits by the noreply author pass; any other pair fails', async () => {
   const { identityProblems, IDENTITY_ALLOWED_SHAS, NOREPLY_NAME, NOREPLY_EMAIL } = await import('../scripts/validate.mjs');
   assert.equal(IDENTITY_ALLOWED_SHAS.size, 1);
   const [allowed] = [...IDENTITY_ALLOWED_SHAS];
-  const ok = `${NOREPLY_NAME} ${NOREPLY_EMAIL}`;
-  const other = `Someone ${['someone', 'example.org'].join('@')}`;
-  const gh = `GitHub ${['noreply', 'github.com'].join('@')}`;
+  const otherEmail = ['someone', 'example.org'].join('@');
+  const ghEmail = ['noreply', 'github.com'].join('@');
   const sha = (c) => c.repeat(40);
-  assert.deepEqual(identityProblems(`${sha('a')} ${ok}\n${sha('a')} ${ok}\n`), []);
-  assert.deepEqual(identityProblems(`${allowed} ${other}\n${allowed} ${gh}\n${sha('a')} ${ok}\n`), []);
-  assert.deepEqual(identityProblems(`${allowed} ${other}\n${sha('b')} ${other}\n`), [other]);
-  assert.deepEqual(identityProblems(`${sha('c')} ${gh}\n`), [gh]);
+  const row = (s, parents, an, ae, cn, ce) => [s, parents, an, ae, cn, ce].join('\t');
+  const mine = (s, parents = sha('0')) => row(s, parents, NOREPLY_NAME, NOREPLY_EMAIL, NOREPLY_NAME, NOREPLY_EMAIL);
+  const two = `${sha('1')} ${sha('2')}`;
+  assert.deepEqual(identityProblems([mine(sha('a')), mine(sha('b'))].join('\n')), []);
+  assert.deepEqual(identityProblems(row(allowed, sha('0'), 'Someone', otherEmail, 'GitHub', ghEmail)), []);
+  assert.deepEqual(identityProblems(row(sha('c'), two, 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), [], 'a PR merge commit');
+  assert.deepEqual(identityProblems(row(sha('d'), sha('0'), 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), ['Any Name ' + NOREPLY_EMAIL, `GitHub ${ghEmail}`], 'not a merge: fails');
+  assert.deepEqual(identityProblems(row(sha('e'), two, 'Someone', otherEmail, 'GitHub', ghEmail)), [`GitHub ${ghEmail}`, `Someone ${otherEmail}`], 'merge by another author: fails');
+  assert.deepEqual(identityProblems(row(sha('f'), two, NOREPLY_NAME, NOREPLY_EMAIL, 'Someone', otherEmail)), [`Someone ${otherEmail}`], 'merge with another committer: fails');
 });
 
 const mutations = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'data', 'validator-mutations.json'), 'utf8'));

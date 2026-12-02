@@ -26,17 +26,28 @@ const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
 // history is not rewritten (see docs/open-items.md). Add nothing here without that decision.
 export const IDENTITY_ALLOWED_SHAS = new Set(['864356c040b0cd477ffafba66dbc7e5ae03ba6cd']);
 
-// logText: lines of "<sha> <name> <email>" (author and committer lines).
-// Returns the identities that are not the noreply one, skipping allow-listed commits.
+// git log format for the identity check: one line per commit, tab-separated.
+export const IDENTITY_LOG_FORMAT = '%H%x09%P%x09%an%x09%ae%x09%cn%x09%ce';
+// The committer GitHub uses when a pull request is merged on github.com (decision
+// 2026-12-02: changes reach main through PRs with merge commits).
+export const GITHUB_MERGE_COMMITTER = 'GitHub noreply@github.com';
+
+// logText: lines in IDENTITY_LOG_FORMAT. Returns the identities that are not the
+// noreply one. Skipped: allow-listed commits, and merge commits (two or more parents)
+// whose committer is GITHUB_MERGE_COMMITTER and whose author email is the noreply one.
 export function identityProblems(logText, allowed = IDENTITY_ALLOWED_SHAS) {
   const bad = new Set();
+  const ok = `${NOREPLY_NAME} ${NOREPLY_EMAIL}`;
   for (const l of splitLines(logText || '')) {
     if (!l.trim()) continue;
-    const sp = l.indexOf(' ');
-    const sha = sp < 0 ? l : l.slice(0, sp);
-    const id = sp < 0 ? '' : l.slice(sp + 1);
+    const [sha, parents = '', an = '', ae = '', cn = '', ce = ''] = l.split('\t');
     if (allowed.has(sha)) continue;
-    if (id !== `${NOREPLY_NAME} ${NOREPLY_EMAIL}`) bad.add(id);
+    const author = `${an} ${ae}`;
+    const committer = `${cn} ${ce}`;
+    const isMerge = parents.trim().split(/\s+/).filter(Boolean).length >= 2;
+    if (isMerge && committer === GITHUB_MERGE_COMMITTER && ae === NOREPLY_EMAIL) continue;
+    if (author !== ok) bad.add(author);
+    if (committer !== ok) bad.add(committer);
   }
   return [...bad].sort();
 }
@@ -744,9 +755,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   if (release) {
     const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
     if (git(['rev-parse', '--git-dir']).status === 0) {
-      const log = git(['log', '--all', '--format=%H %an %ae%n%H %cn %ce']).stdout || '';
+      const log = git(['log', '--all', `--format=${IDENTITY_LOG_FORMAT}`]).stdout || '';
       if (!splitLines(log).some((l) => l.trim())) fail('release: git history has commits');
-      else { const bad = identityProblems(log); check(!bad.length, 'release: every commit uses only the noreply identity (one allow-listed web-edit commit)', bad.join(';')); }
+      else { const bad = identityProblems(log); check(!bad.length, 'release: every commit uses only the noreply identity (one allow-listed web-edit commit; GitHub PR merge commits by the noreply author)', bad.join(';')); }
       const gitdir = path.resolve(root, git(['rev-parse', '--git-dir']).stdout.trim());
       const cfg = fs.existsSync(path.join(gitdir, 'config')) ? fs.readFileSync(path.join(gitdir, 'config'), 'utf8') : '';
       const bad = splitLines(cfg).filter((l) => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|:\/\/[^/@ ]+@|token|password|ghp_|github_pat_/i.test(l) && !l.includes(NOREPLY_EMAIL));
