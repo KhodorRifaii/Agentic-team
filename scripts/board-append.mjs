@@ -29,8 +29,8 @@ function realDate(s) {
 
 class Refuse extends Error {}
 
-function same(a, b) {
-  const ci = process.platform === 'win32' || process.platform === 'darwin';
+export function same(a, b, platform = process.platform) {
+  const ci = platform === 'win32' || platform === 'darwin';
   return ci ? a.toLowerCase().normalize('NFC') === b.toLowerCase().normalize('NFC') : a === b;
 }
 
@@ -56,17 +56,19 @@ export function append(teamDir, args, input) {
   let text = firstLine(input).trim();
   if (kind === 'board') {
     const [id, owner, status, date] = rest;
-    if (rest.length !== 4 || ![id, owner, status].every((w) => WORD.test(w)) || !realDate(date)) {
+    if (rest.length !== 4 || ![id, owner, status].every((w) => WORD.test(w)) || !DATE.test(date)) {
       throw new Refuse('usage: board <id> <owner> <status> <YYYY-MM-DD>, plain words only, text on stdin');
     }
+    if (!realDate(date)) throw new Refuse('date must be a real calendar day: YYYY-MM-DD');
     text = text.replace(/['|\\]/g, '').slice(0, 120).trim();
     file = path.join(teamDir, 'board.md');
     line = `| ${id} | ${owner} | ${status} | ${text} | ${date} |`;
   } else if (kind === 'lesson') {
     const [role, date] = rest;
-    if (rest.length !== 2 || !ROLE.test(role) || !realDate(date)) {
+    if (rest.length !== 2 || !ROLE.test(role) || !DATE.test(date)) {
       throw new Refuse('usage: lesson <role> <YYYY-MM-DD>, text on stdin');
     }
+    if (!realDate(date)) throw new Refuse('date must be a real calendar day: YYYY-MM-DD');
     text = text.slice(0, 300).trim();
     file = path.join(teamDir, 'lessons', `${role}.md`);
     for (const d of [teamDir, path.dirname(file)]) refuseLink(d);

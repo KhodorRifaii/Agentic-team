@@ -34,6 +34,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `database-migrations` (affaan-m/ecc) exists in 7 same-name copies in that repository (`skills/`, `.kiro/skills/`, `pi/core/skills/` and four translations under `docs/`); which one the skills CLI installs is UNVERIFIED until an approved live install.
 - [ ] `vercel-react-best-practices` (vercel-labs/agent-skills) rests only on the `license: MIT` line in its frontmatter; the repository has no licence file.
 
+- [ ] Low-risk idea, not done: write launchers and `--force` overwrites to a temp file in the same folder and rename it over the target (atomic replace), instead of unlink plus O_EXCL create.
 - [ ] Supply chain idea, not done: the skill commands run `npx -y skills` without a version, so a new release of the skills CLI runs unseen. Pinning it (`skills@<exact version>`) needs research first: which version, how the pattern in `scripts/lib/commands.mjs` and the 27 rows would change, and how updates are reviewed.
 - [x] Installer overwrites (`--force`) and launcher writes now unlink the old file and create the new one with O_EXCL (`wx`), so a link swapped in after the check is refused instead of followed (2026-12-02). Covered by a source check in `test/lib.test.mjs`; the race itself cannot be forced in a test.
 
