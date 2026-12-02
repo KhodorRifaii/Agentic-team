@@ -416,5 +416,12 @@
   "old": "        run: node scripts/selftest.mjs\n",
   "new": "        run: node --version\n",
   "expect": "workflow runs node scripts/selftest.mjs"
+ },
+ {
+  "id": "manager loses the plugin subagent_type note",
+  "file": "agents/manager/agent.md",
+  "old": " (or `agentic-team:<role>` when running as the plugin)",
+  "new": "",
+  "expect": "phrase '(or `agentic-team:<role>` when running as the plugin)' in manager"
  }
 ]

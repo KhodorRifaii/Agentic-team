@@ -43,6 +43,7 @@ my-project/
 │   ├── board.md         one line per finished task
 │   ├── decisions.md     dated decisions
 │   ├── briefs/, plans/
+│   ├── prompts/         prompt drafts (only with prompt-engineer)
 │   └── bin/             a launcher per role (sh and .cmd) and board-append.mjs
 └── drafts/              marketing drafts (only with marketing-specialist)
 ```

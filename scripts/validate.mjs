@@ -317,7 +317,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     needPhrase('Board row:');
     needPhrase('does not count');
     if (role !== 'manager' && role !== 'qa-engineer') needPhrase('DONE, not ready');
-    if (role === 'manager') needPhrase('5 pipe-separated fields');
+    if (role === 'manager') { needPhrase('5 pipe-separated fields'); needPhrase('(or `agentic-team:<role>` when running as the plugin)'); }
     if (toks.includes('Bash')) {
       needPhrase(`node .agentic-team/bin/board-append.mjs board`);
       needPhrase(`node .agentic-team/bin/board-append.mjs lesson ${role}`);
