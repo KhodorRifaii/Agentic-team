@@ -19,6 +19,14 @@ const WORD = /^[A-Za-z0-9._-]{1,40}$/;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE = /^[a-z][a-z0-9-]{1,30}$/;
 
+// YYYY-MM-DD and a real calendar day (2026-02-30 and 2026-13-99 are refused).
+function realDate(s) {
+  if (!DATE.test(s)) return false;
+  const [y, m, d] = s.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}
+
 class Refuse extends Error {}
 
 function same(a, b) {
@@ -48,7 +56,7 @@ export function append(teamDir, args, input) {
   let text = firstLine(input).trim();
   if (kind === 'board') {
     const [id, owner, status, date] = rest;
-    if (rest.length !== 4 || ![id, owner, status].every((w) => WORD.test(w)) || !DATE.test(date)) {
+    if (rest.length !== 4 || ![id, owner, status].every((w) => WORD.test(w)) || !realDate(date)) {
       throw new Refuse('usage: board <id> <owner> <status> <YYYY-MM-DD>, plain words only, text on stdin');
     }
     text = text.replace(/['|\\]/g, '').slice(0, 120).trim();
@@ -56,7 +64,7 @@ export function append(teamDir, args, input) {
     line = `| ${id} | ${owner} | ${status} | ${text} | ${date} |`;
   } else if (kind === 'lesson') {
     const [role, date] = rest;
-    if (rest.length !== 2 || !ROLE.test(role) || !DATE.test(date)) {
+    if (rest.length !== 2 || !ROLE.test(role) || !realDate(date)) {
       throw new Refuse('usage: lesson <role> <YYYY-MM-DD>, text on stdin');
     }
     text = text.slice(0, 300).trim();

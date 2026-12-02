@@ -70,3 +70,15 @@ test('win7: two appends in a row only ever grow the board', () => {
     n = m;
   }
 });
+
+test('impossible dates are refused for board rows and lessons; real ones pass', () => {
+  const { team } = project();
+  const board = path.join(team, 'board.md');
+  const before = fs.readFileSync(board, 'utf8');
+  for (const d of ['2026-13-99', '2026-02-30', '2026-00-10', '2025-02-29', '2026-04-31']) {
+    assert.equal(run(team, ['board', 'T1', 'x', 'done', d], 'text\n').status, 1, d);
+    assert.equal(run(team, ['lesson', 'qa-engineer', d], 'text\n').status, 1, d);
+  }
+  assert.equal(fs.readFileSync(board, 'utf8'), before);
+  assert.equal(run(team, ['board', 'T1', 'x', 'done', '2028-02-29'], 'text\n').status, 0);
+});
