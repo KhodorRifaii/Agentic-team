@@ -285,3 +285,20 @@ test('pathKey treats NFC and NFD names as the same on darwin and win32, not on l
   }
   assert.notEqual(pathKey(nfc, { path: path.posix, platform: 'linux' }), pathKey(nfd, { path: path.posix, platform: 'linux' }));
 });
+
+test('Windows 8.3 short names: a short-name folder is not a link, a junction or link next to it still is', () => {
+  const env = { path: path.win32, platform: 'win32', fs: fakeFs({
+    'C:\\Home': { type: 'dir' },
+    'C:\\Home\\runneradmin': { type: 'dir' },
+    'C:\\Home\\RUNNER~1': { type: 'short', to: 'C:\\Home\\runneradmin' },
+    'C:\\Home\\runneradmin\\Temp': { type: 'dir' },
+    'C:\\Home\\J': { type: 'junction', to: 'C:\\Home\\runneradmin' },
+    'C:\\Home\\L': { type: 'link', to: 'C:\\Home\\runneradmin' },
+  }) };
+  assert.equal(isLink('C:\\Home\\RUNNER~1', env), false);
+  assert.equal(isLink('C:\\Home\\RUNNER~1\\Temp', env), false);
+  assert.doesNotThrow(() => guard('C:\\Home\\RUNNER~1\\Temp\\x\\board.md', [], env));
+  assert.equal(isLink('C:\\Home\\J', env), true, 'a junction to a sibling is still a link');
+  assert.equal(isLink('C:\\Home\\L', env), true);
+  assert.throws(() => guard('C:\\Home\\J\\Temp\\board.md', [], env), /symlink/);
+});

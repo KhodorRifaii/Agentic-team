@@ -335,3 +335,13 @@ test('insideOrRefuse: a file reached through a symlinked folder that leaves the 
   fs.writeFileSync(path.join(root, 'ok', 'f.md'), 'x');
   assert.doesNotThrow(() => insideOrRefuse(root, path.join(root, 'ok', 'f.md')));
 });
+
+test('checkMemoryDir accepts a memory folder under a Windows 8.3 short-name folder (simulated)', () => {
+  const env = { path: path.win32, platform: 'win32', fs: fakeFs({
+    'C:\\': { type: 'dir' }, 'C:\\Home': { type: 'dir' }, 'C:\\Home\\runneradmin': { type: 'dir' },
+    'C:\\Home\\RUNNER~1': { type: 'short', to: 'C:\\Home\\runneradmin' },
+    'C:\\Home\\runneradmin\\Temp': { type: 'dir' }, 'C:\\Home\\runneradmin\\Temp\\vault': { type: 'dir' },
+  }) };
+  const ctx = { project: 'C:\\Home\\RUNNER~1\\Temp\\proj', teamDir: 'C:\\Home\\RUNNER~1\\Temp\\proj\\.agentic-team', srcDirs: ['C:\\repo'], homedir: 'C:\\Home\\other' };
+  assert.equal(checkMemoryDir('C:\\Home\\RUNNER~1\\Temp\\vault\\Agentic-team', ctx, env), 'C:\\Home\\RUNNER~1\\Temp\\vault\\Agentic-team');
+});

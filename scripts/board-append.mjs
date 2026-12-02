@@ -40,13 +40,28 @@ export function same(a, b, platform = process.platform) {
   return ci ? a.toLowerCase().normalize('NFC') === b.toLowerCase().normalize('NFC') : a === b;
 }
 
+// Same rule as scripts/lib/paths.mjs sameEntry (inlined: copied alone): a Windows 8.3
+// short name expands under realpath but is the same folder entry (same lstat file id).
+function sameEntry(p, real, realParent) {
+  if (!same(path.normalize(path.dirname(real)), path.normalize(realParent))) return false;
+  try {
+    const a = fs.lstatSync(p, { bigint: true });
+    const b = fs.lstatSync(real, { bigint: true });
+    if (a.isSymbolicLink() || b.isSymbolicLink()) return false;
+    return a.ino !== 0n && a.ino === b.ino && a.dev === b.dev;
+  } catch {
+    return false;
+  }
+}
+
 // lstat plus a realpath check, so a junction that lstat does not report is still caught.
 function refuseLink(p) {
   const st = fs.lstatSync(p);
   if (st.isSymbolicLink()) throw new Refuse(`refusing a symlink: ${p}`);
+  const realParent = fs.realpathSync.native(path.dirname(p));
   const real = fs.realpathSync.native(p);
-  const expect = path.join(fs.realpathSync.native(path.dirname(p)), path.basename(p));
-  if (!same(path.normalize(real), path.normalize(expect))) throw new Refuse(`refusing a link or junction: ${p}`);
+  const expect = path.join(realParent, path.basename(p));
+  if (!same(path.normalize(real), path.normalize(expect)) && !sameEntry(p, real, realParent)) throw new Refuse(`refusing a link or junction: ${p}`);
   return st;
 }
 
@@ -71,8 +86,11 @@ export function stateDir(teamDir) {
   try { st = fs.lstatSync(dir); } catch { throw new Refuse(`the memory folder does not exist: ${dir}`); }
   if (st.isSymbolicLink()) throw new Refuse(`the memory folder is a symlink: ${dir}`);
   if (!st.isDirectory()) throw new Refuse(`the memory folder is not a folder: ${dir}`);
-  // The real path must be the path itself: no link or junction anywhere above it.
-  if (!same(path.normalize(fs.realpathSync.native(dir)), path.normalize(path.resolve(dir)))) throw new Refuse(`the memory folder is under a link or junction: ${dir}`);
+  // No link or junction anywhere above it: check each folder up to the root (a short
+  // 8.3 name is not a link; see sameEntry).
+  for (let d = path.resolve(dir); path.dirname(d) !== d; d = path.dirname(d)) {
+    try { refuseLink(d); } catch (e) { throw new Refuse(`the memory folder is under a link or junction: ${dir} (${e.message})`); }
+  }
   return { dir, memory: true };
 }
 

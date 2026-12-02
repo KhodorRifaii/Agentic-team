@@ -26,16 +26,21 @@ export function goodCommands() {
 }
 
 // A fake fs for path.win32 tests. entries: { 'C:\\p': {type:'dir'} | {type:'file'} |
-// {type:'link', to} | {type:'junction', to} }. A junction is reported as a plain
-// folder by lstat (the worst case), but realpath resolves through it.
+// {type:'link', to} | {type:'junction', to} | {type:'short', to} }. A junction is
+// reported as a plain folder by lstat (the worst case), but realpath resolves through
+// it and it has its own file id. A 'short' entry is a Windows 8.3 short name: lstat
+// shows the same folder (same file id) as its long name, and realpath expands it.
 export function fakeFs(entries, p = path.win32) {
   const norm = (x) => p.normalize(x).toLowerCase().replace(/[\\]+$/, '') || x;
   const map = new Map(Object.entries(entries).map(([k, v]) => [norm(k), v]));
   const err = (code) => Object.assign(new Error(code), { code });
-  const stat = (t) => ({
+  const ids = new Map([...map.keys()].map((k, i) => [k, BigInt(i + 1)]));
+  const stat = (t, key) => ({
     isSymbolicLink: () => t === 'link',
-    isDirectory: () => t === 'dir' || t === 'junction',
+    isDirectory: () => t === 'dir' || t === 'junction' || t === 'short',
     isFile: () => t === 'file',
+    ino: ids.get(key) ?? 0n,
+    dev: 1n,
   });
   function real(x) {
     const parts = p.resolve(x);
@@ -45,7 +50,7 @@ export function fakeFs(entries, p = path.win32) {
       cur = p.join(cur, c);
       const e = map.get(norm(cur));
       if (!e) throw err('ENOENT');
-      if (e.type === 'link' || e.type === 'junction') cur = real(e.to);
+      if (e.type === 'link' || e.type === 'junction' || e.type === 'short') cur = real(e.to);
     }
     return cur;
   }
@@ -53,15 +58,24 @@ export function fakeFs(entries, p = path.win32) {
   realpathSync.native = realpathSync;
   return {
     lstatSync(x) {
-      const e = map.get(norm(x));
-      if (!e) throw err('ENOENT');
-      return stat(e.type);
+      let e = map.get(norm(x));
+      // a path through a short-name parent: look the entry up under the parent's real path
+      if (!e) {
+        let key;
+        try { key = norm(p.join(real(p.dirname(x)), p.basename(x))); } catch { throw err('ENOENT'); }
+        e = map.get(key);
+        if (!e) throw err('ENOENT');
+        return e.type === 'short' ? stat(map.get(norm(real(x))).type, norm(real(x))) : stat(e.type, key);
+      }
+      // a short name is the same entry as its long name: same type and file id
+      if (e.type === 'short') { const k = norm(real(x)); return stat(map.get(k).type, k); }
+      return stat(e.type, norm(x));
     },
     statSync(x) {
       const r = real(x);
       const e = map.get(norm(r));
       if (!e) throw err('ENOENT');
-      return stat(e.type);
+      return stat(e.type, norm(r));
     },
     realpathSync,
   };

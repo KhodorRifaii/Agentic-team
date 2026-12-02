@@ -65,7 +65,25 @@ export function isLink(p, env) {
   } catch {
     return true; // cannot resolve: treat as unsafe
   }
-  return !samePath(real, env.path.join(realParent, env.path.basename(p)), env);
+  if (samePath(real, env.path.join(realParent, env.path.basename(p)), env)) return false;
+  return !sameEntry(p, real, realParent, env);
+}
+
+// Windows 8.3 short names (for example PROGRA~1 for Program Files): realpath expands the name, so the
+// strings differ although nothing is a link. It is the same folder entry when the
+// expanded path sits in the same real parent and lstat (which does not follow links)
+// gives the same file id for both names. A junction or link to a sibling has its own
+// entry, so its id differs from its target's.
+export function sameEntry(p, real, realParent, env) {
+  if (!samePath(env.path.dirname(real), realParent, env)) return false;
+  try {
+    const a = env.fs.lstatSync(p, { bigint: true });
+    const b = env.fs.lstatSync(real, { bigint: true });
+    if (a.isSymbolicLink() || b.isSymbolicLink()) return false;
+    return a.ino !== undefined && a.ino !== 0n && a.ino === b.ino && a.dev === b.dev;
+  } catch {
+    return false;
+  }
 }
 
 export class Refusal extends Error {}
