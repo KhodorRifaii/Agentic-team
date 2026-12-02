@@ -192,10 +192,12 @@ test('the README rules are part of the validator', () => {
 });
 
 const readmeMutations = [
-  ['the one-recorded-run sentence loses its benchmark caveat', (t) => t.replace('one run is not a benchmark', 'it works'), 'only one recorded toy run'],
-  ['the one-recorded-run limit is removed', (t) => t.replace('- One recorded run only: one toy task, run once, all agents on one model ([docs/demo-run.md](docs/demo-run.md)).\n', ''), 'one recorded run only'],
+  ['the two-recorded-runs sentence loses its benchmark caveat', (t) => t.replace('Two runs are not a benchmark', 'They work'), 'only two recorded toy runs'],
+  ['the two-demo-runs limit is removed', (t) => t.replace('Two recorded demo runs, one task each', 'Demo runs'), 'two recorded demo runs only'],
+  ['the comparison caveat is removed', (t) => t.replace(' It is not a benchmark.', ''), 'comparison is not a benchmark'],
+  ['the NEEDS FIXES limit is removed', (t) => t.replace('Neither shows the manager sending work back after a NEEDS FIXES verdict.', ''), 'no manager NEEDS FIXES loop shown'],
   ['the Claude Code only line is removed', (t) => t.replace('- Claude Code only. The agent files use Claude Code\'s subagent format.\n', ''), 'Claude Code only'],
-  ['the measured-comparison line is removed', (t) => t.replace('- No measured comparison of this team against a single agent yet.\n', ''), 'no measured comparison'],
+  ['the small-comparison line is removed', (t) => t.replace('Small comparison only: 3 small tasks, one run per cell', 'A comparison'), 'small comparison only'],
   ['the SendMessage limit is removed', (t) => t.replace('the manager continuing a subagent with `SendMessage`, ', ''), 'SendMessage not tested'],
   ['the QA-can-edit limit is removed', (t) => t.replace('QA has Bash and PowerShell, which can still change files, so', 'So'), 'QA can still change files'],
   ['the allow-list limit is removed', (t) => t.replace('only works when the manager runs as the main session', 'works'), 'allow-list only in main-session mode'],

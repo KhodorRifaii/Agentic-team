@@ -103,7 +103,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'README.md', 'docs/try-it-live.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
     'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/prompt-engineer-prompt.md', 'agents/prompt-engineer/agent.md',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
-    'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', 'docs/demo-run.md', 'docs/plugin-test.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
+    'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', 'docs/demo-run.md', 'docs/demo-run-2.md', 'docs/comparison.md', 'docs/plugin-test.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -479,12 +479,14 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(rm.includes('pass in GitHub Actions on `windows-latest` with Node 20 and 22') && rm.includes('Not yet tried by hand on a real Windows machine') && rm.includes('junction handling and the plugin route are unverified'), 'README.md Limits states the Windows CI result and that Windows is not tried by hand');
     // Honest-limits lines that must stay (a deleted line fails the build).
     const tryIt = section(rm, 'Try it').join('\n');
-    check(tryIt.includes('One recorded toy run') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('one run is not a benchmark'), 'README.md Try it says there is only one recorded toy run and links it');
+    check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
     const limits = section(rm, 'Limits').join('\n');
     for (const [label, phrase] of [
       ['Claude Code only', 'Claude Code only.'],
-      ['no measured comparison', 'No measured comparison of this team against a single agent yet.'],
-      ['one recorded run only', 'One recorded run only: one toy task, run once'],
+      ['small comparison only', 'Small comparison only: 3 small tasks, one run per cell'],
+      ['comparison is not a benchmark', 'It is not a benchmark.'],
+      ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
+      ['no manager NEEDS FIXES loop shown', 'Neither shows the manager sending work back after a NEEDS FIXES verdict.'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
       ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],

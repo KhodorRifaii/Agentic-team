@@ -40,6 +40,13 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## Agent behaviour
 
+- [ ] The manager sending work back after a NEEDS FIXES verdict has not happened in a recorded run. QA returned NEEDS FIXES in the planted-bug test, but there QA ran alone.
+- [ ] In the recorded runs Claude Code refused many compound shell commands (a loop, a variable, a redirect, a heredoc), so QA's live checks were sometimes skipped and reported as UNVERIFIED. The agent files could tell shell roles to prefer one plain `node` command or a script file over compound shell commands. Not done: a separate change.
+- [ ] QA tried to write a temp script under `/tmp`, outside the project, with a heredoc; the command was refused (as a compound command). The agent files could name a temp folder inside the project and suggest the Write tool for scripts.
+- [ ] The manager ended its turn with "I'm waiting on both reports" while background subagents ran. In `claude -p` the session resumed and the final report arrived, but a script that reads only the first result gets the progress message.
+- [ ] The second bug set of the planted-bug QA test (an orders API with 3 bugs) has not run.
+- [ ] The comparison used small, well-specified tasks written by the team's author, one run per cell. Harder tasks, repeated runs and outside tasks are not done.
+
 - [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live.
 
 - [ ] W16 (repeated text in the five agent files) is only partly done. The files grew from 327 lines before the prompt-quality order to 435 now, because each now carries a format sample and the exact commands. The PowerShell command forms moved into `shared/agent-rules.md` behind a pointer, and the shared paragraphs are shorter, but the Untrusted input, Board, Lessons and Direct chat mode sections still repeat in every file on purpose: each agent must stay safe if the rules file is missing.
@@ -71,7 +78,9 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## README (Step 5a)
 
-- [x] One demo run recorded (2026-12-02): [demo-run.md](demo-run.md), linked from the README. One toy task, run once; the marketing hand-off is still not shown by a run.
+- [x] One demo run recorded (2026-12-02): [demo-run.md](demo-run.md), linked from the README. One toy task, run once.
+- [x] Demo run 2 (2026-12-02, [demo-run-2.md](demo-run-2.md)): the marketing hand-off happened once; `marketing-specialist` wrote only to `drafts/` and used only the facts in its brief, and QA reviewed the copy.
+- [x] A small team-vs-single comparison and a planted-bug QA test (2026-12-02, [comparison.md](comparison.md)): 3 tasks, one run per cell; both arms passed every hidden test.
 
 ## Community files and CI (Step 6)
 

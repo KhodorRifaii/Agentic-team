@@ -75,7 +75,7 @@ claude --agent manager
 
 Then give it a goal in one line, for example: `Add a /health endpoint to the API and draft a short changelog note for it.`
 
-The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. One recorded toy run shows the brief, build and QA steps once: [docs/demo-run.md](docs/demo-run.md). It did not use the marketing specialist, and one run is not a benchmark (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples. To test the agents yourself, [docs/try-it-live.md](docs/try-it-live.md) lists 25 prompts with what a good and a bad answer looks like (none has been run).
+The manager's instructions tell it to write a brief, hand it to the AI engineer, send the result to QA, give the changelog note to the marketing specialist as a draft, and report back to you. Two recorded toy runs show these steps: [docs/demo-run.md](docs/demo-run.md) (brief, build, QA) and [docs/demo-run-2.md](docs/demo-run-2.md) (a vague task with planted problems, including the marketing hand-off and a QA review of the copy). Two runs are not a benchmark (see [Limits](#limits)). The [walkthrough](examples/walkthrough.md) shows the intended steps with format examples. To test the agents yourself, [docs/try-it-live.md](docs/try-it-live.md) lists 25 prompts with what a good and a bad answer looks like (none has been run).
 
 To pick roles by answering a few questions instead, install with `--all` once and run `/assemble` in Claude Code.
 
@@ -122,8 +122,9 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 ## Limits
 
 - Claude Code only. The agent files use Claude Code's subagent format.
-- No measured comparison of this team against a single agent yet.
-- One recorded run only: one toy task, run once, all agents on one model ([docs/demo-run.md](docs/demo-run.md)).
+- Small comparison only: 3 small tasks, one run per cell, written by the team's author. Both a single agent and the team passed every hidden test; the team used more turns, time and estimated cost on each task ([docs/comparison.md](docs/comparison.md)). It is not a benchmark.
+- Two recorded demo runs, one task each, all agents on one model ([docs/demo-run.md](docs/demo-run.md), [docs/demo-run-2.md](docs/demo-run-2.md)). Neither shows the manager sending work back after a NEEDS FIXES verdict.
+- In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role other than the manager with `claude --agent <role>` (the demo run started the manager that way), the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
 - Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22 (all six jobs, Linux, macOS and Windows with Node 20 and 22, passed in run 46795462531 on commit 9c80b90). CI now also runs the selftest on every system and, on Windows, real junction tests and the generated `.cmd` launcher against a stub `claude.cmd`; these new steps have not run on GitHub yet. On Windows, about 11 tests are skipped (the exact number will be read from the first green Windows CI log with these steps): the ones that need POSIX symlinks or chmod, and the macOS-only Unicode name test. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
