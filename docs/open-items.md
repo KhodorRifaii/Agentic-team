@@ -79,6 +79,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [x] Push the repository.
 - [ ] Set the repository description and topics.
+- [ ] Upload `docs/social-preview.png` as the social preview (Settings > General > Social preview).
 - [ ] Enable private vulnerability reporting (SECURITY.md points to it).
 - [x] `windows-latest` passed on Node 20 and 22 (run 46751488743); the README Limits line and the Windows items above are updated.
 - [ ] Decide whether to approve the demo run (Step 5b). It uses the maintainer's plan; without it the README keeps "No recorded run".

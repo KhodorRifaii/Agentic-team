@@ -8,6 +8,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Added
 
+- `docs/social-preview.png` (2026-12-02): a 1280x640 social preview image for the repository page, rendered with headless Chrome from `docs/social-preview.html` (system fonts only; the rebuild command is in the file). The maintainer uploads it in the repository settings.
 - `CODE_OF_CONDUCT.md` (2026-12-02): a short original code of conduct (expected behaviour, what is not accepted, how to report, what happens next). Reports start as an issue titled `Conduct report` with no details, and the maintainer arranges a private channel, so no email address is published. README and CONTRIBUTING link it, and the validator requires it.
 - `ai-engineer` is now a full-stack AI engineer (2026-12-02): frontend, backend and APIs, database, auth, tests and AI features, with `shared/engineering-checklists.md` (stack choice, API, database, auth and security, testing, deployment as a draft, how-to-run). Prompt work moved to `prompt-engineer`; its skill links now cover API design, security, PostgreSQL tables, migrations and web app testing.
 - `prompt-engineer` replaces `project-manager` (2026-12-02): it writes, tests and improves prompts as drafts with 3 test examples each, has no shell, and marks results UNVERIFIED unless an allowed model ran them. The manager now writes specs, task lists and status reports itself. A validator rule keeps the old role name out of every file except this changelog.
