@@ -287,7 +287,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     let hj = null;
     try { hj = JSON.parse(read('hooks/hooks.json')); } catch { hj = null; }
     const hooksFiles = listFiles(root).filter((f) => f.startsWith('hooks/'));
-    const wantHooks = JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit|Bash', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'] }] }] } });
+    const wantHooks = JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'] }] }] } });
     check(hooksFiles.join(' ') === 'hooks/hooks.json' && JSON.stringify(hj) === wantHooks, 'plugin hooks/hooks.json holds exactly the guardrail entry (exec form, ${CLAUDE_PLUGIN_ROOT})', hooksFiles.join(' '));
     check(exists('scripts/hooks/guard.mjs') && read('scripts/hooks/guard.mjs').includes('A GUARDRAIL, NOT A SANDBOX'), 'scripts/hooks/guard.mjs exists and says it is a guardrail, not a sandbox');
     check(exists('scripts/lib/settings.mjs') && read('scripts/lib/settings.mjs').includes("export const PROJECT_GUARD_ARG = '${CLAUDE_PROJECT_DIR}/.agentic-team/bin/hooks/guard.mjs';"), 'project settings hook points to the installed guard (exec form, ${CLAUDE_PROJECT_DIR})');
@@ -593,6 +593,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
       ['no manager NEEDS FIXES loop shown', 'Neither shows the manager sending work back after a NEEDS FIXES verdict.'],
       ['refused compound shell commands', 'Claude Code refused many compound shell commands'],
+      ['hook fails open (README)', 'It fails open: if `node` is missing, the guard script is deleted, crashes or times out, every call is allowed'],
       ['worktree isolation is opt-in', 'Worktree isolation is opt-in and off by default'],
       ['hook is a guardrail, not a sandbox', 'The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],

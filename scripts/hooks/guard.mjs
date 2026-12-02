@@ -21,15 +21,41 @@ const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 // Folders qa-engineer may write to, relative to the project, besides the OS temp folder.
 export const QA_WRITE_DIRS = ['tmp', 'build', 'dist', 'out', 'coverage', '.agentic-team/tmp'];
 // Bash patterns the builders may not run.
+// Known false blocks (documented in docs/troubleshooting.md): text that only mentions a
+// push, such as `echo git push` or `git log --grep="git push"`, and `git push --dry-run`.
 export const BUILDER_DENY = [
-  [/\bgit\s+push\b/i, 'git push'],
-  [/\bnpm\s+publish\b/i, 'npm publish'],
-  [/\b(curl|wget)\b[^|;&\n]*\|\s*(sudo\s+)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
+  [/\bgit\b(?:\s+(?:-C\s+\S+|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+["']?push\b/i, 'git push'],
+  [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+)*?\s+publish\b/i, 'npm publish'],
+  [/\b(curl|wget)\b[^|;&\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
+  [/\b(sh|bash|zsh)\s+(-\w+\s+)*-c\s+["']?\$\(\s*(curl|wget)\b/i, 'download run by a shell'],
+  [/<\(\s*(curl|wget)\b/i, 'download run by a shell'],
   [/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]*\|\s*(iex|invoke-expression)\b/i, 'download piped into Invoke-Expression'],
 ];
 const BUILDERS = new Set(['ai-engineer', 'prompt-engineer']);
 
-function inside(root, p, env) {
+// Follows links in the deepest part of p that exists (realpath), and keeps the rest,
+// so a link inside an allowed folder cannot point a write outside it. Without env.fs
+// (pure tests) the path is used as it is.
+export function realish(p, env) {
+  if (!env.fs) return env.path.resolve(p);
+  let cur = env.path.resolve(p);
+  const rest = [];
+  for (;;) {
+    try {
+      const real = env.fs.realpathSync.native ? env.fs.realpathSync.native(cur) : env.fs.realpathSync(cur);
+      return rest.length ? env.path.join(real, ...rest.reverse()) : real;
+    } catch {
+      const up = env.path.dirname(cur);
+      if (up === cur) return env.path.resolve(p);
+      rest.push(env.path.basename(cur));
+      cur = up;
+    }
+  }
+}
+
+function inside(root0, p0, env) {
+  const root = realish(root0, env);
+  const p = realish(p0, env);
   const r = pathKey(root, env);
   const k = pathKey(p, env);
   if (k === r) return true;
@@ -44,7 +70,8 @@ export function decide(input, env) {
   const tool = input.tool_name;
   const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
   const isWrite = WRITE_TOOLS.has(tool);
-  if (!isWrite && tool !== 'Bash') return { allow: true };
+  const isShell = tool === 'Bash' || tool === 'PowerShell';
+  if (!isWrite && !isShell) return { allow: true };
   const role = typeof input.agent_type === 'string' ? input.agent_type.replace(/^agentic-team:/, '') : '';
   if (!role) return { allow: true, note: `guard: role unknown (no agent_type) for ${tool}; allowed` };
   const project = env.projectDir;
@@ -55,6 +82,9 @@ export function decide(input, env) {
     if (role === 'manager') {
       let state;
       try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder, and it cannot be resolved: ${e.message}` }; }
+      const team = env.path.join(project, '.agentic-team');
+      const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp')];
+      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder (${locked.join(', ')}); refused: ${target}` };
       return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}; refused: ${target}` };
     }
     if (role === 'marketing-specialist') {
@@ -62,12 +92,12 @@ export function decide(input, env) {
       return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}; refused: ${target}` };
     }
     if (role === 'qa-engineer') {
-      const ok = [env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))].some((d) => d && inside(d, target, env));
+      const ok = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))].some((d) => d && inside(d, target, env));
       return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
     }
     return { allow: true };
   }
-  // Bash
+  // Bash and PowerShell
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     const hit = BUILDER_DENY.find(([re]) => re.test(cmd));
@@ -80,7 +110,8 @@ export function realEnvFor(input, environ = process.env) {
   const projectDir = path.resolve(environ.CLAUDE_PROJECT_DIR || (input && input.cwd) || process.cwd());
   const envFs = { fs, path, platform: process.platform };
   return {
-    path, platform: process.platform, projectDir, tmpdir: os.tmpdir(),
+    path, fs, platform: process.platform, projectDir, tmpdir: os.tmpdir(),
+    tmpdirs: (() => { try { return [os.tmpdir(), fs.realpathSync(os.tmpdir())]; } catch { return [os.tmpdir()]; } })(),
     stateDir: () => resolveStateDir(path.join(projectDir, '.agentic-team'), envFs).dir,
   };
 }

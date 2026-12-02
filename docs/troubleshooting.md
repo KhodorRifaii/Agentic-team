@@ -42,6 +42,13 @@ The memory folder may not be under a link, so use the folder's real path:
 
 The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
 
+### Known false blocks and gaps
+
+- The builders' rule matches command text, so a command that only mentions a push is blocked too: `echo git push`, `git log --grep="git push"`, and also `git push --dry-run`. Rephrase, or run it yourself.
+- Windows paths in the `\\?\C:\...` long-path form are not normalised by the guard; such a path may be refused or let through. Not tested.
+- Links: the guard follows links in the part of the path that exists. A link created after the check, between the check and the write, is not caught.
+- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout allows every call.
+
 ## Claude cannot reach the memory folder
 
 The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.

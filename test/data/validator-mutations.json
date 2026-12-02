@@ -773,5 +773,12 @@
   "old": "## Expectation, written before any run",
   "new": "## Expectation",
   "expect": "docs/qa-gate-experiment.md says it was not run"
+ },
+ {
+  "id": "README drops the fail-open limit",
+  "file": "README.md",
+  "old": "It fails open: if `node` is missing",
+  "new": "If `node` is missing",
+  "expect": "hook fails open (README)"
  }
 ]
