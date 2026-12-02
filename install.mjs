@@ -141,7 +141,7 @@ export async function main(argv, io) {
   const stops = o.global ? [TARGET, path.dirname(CLAUDE_DIR)] : [TARGET];
 
   // ---- validate every third-party command before doing anything ----------
-  const cmds = [];
+  const allCmds = [];
   if (!o.noSkills) {
     for (const r of roles) {
       const tsv = path.join(SRC, 'agents', r, 'skills.tsv');
@@ -150,10 +150,12 @@ export async function main(argv, io) {
       if (errors.length) die(errors[0]);
       for (const { line, cols } of rows) {
         if (!CMD_RE.test(cols[3])) die(`refusing install command in ${tsv} line ${line}: '${cols[3]}' does not match the allowed pattern`);
-        cmds.push(cols[3]);
+        allCmds.push(cols[3]);
       }
     }
   }
+  // Several roles can link the same skill: run each command once.
+  const cmds = [...new Set(allCmds)];
 
   // ---- file operations (two passes: check conflicts, then apply) ----------
   let mode = 'check';
@@ -327,7 +329,7 @@ export async function main(argv, io) {
       return o.yes ? 1 : 0;
     }
     if (!o.yes) {
-      out(`Install ${cmds.length} third-party skills into ${TARGET}? [y/N] `);
+      out(`Install ${cmds.length} third-party skill${cmds.length === 1 ? '' : 's'} into ${TARGET}? [y/N] `);
       const answer = await readLine(stdin);
       if (!['y', 'Y', 'yes', 'YES'].includes(answer.trim())) { out('Skipped third-party skills.'); return 0; }
     }
@@ -339,7 +341,7 @@ export async function main(argv, io) {
       try { status = runSkillCommand(c, { cwd: TARGET, execPath, npxCli, platform, spawn }); } catch (e) { err(`error: ${e.message}`); status = 1; }
       if (status !== 0) { err(`warning: command failed: ${c}`); failed++; }
     }
-    if (failed) { err(`error: ${failed} skill install command(s) failed`); return 1; }
+    if (failed) { err(`error: ${failed} skill install command${failed === 1 ? '' : 's'} failed`); return 1; }
     return 0;
   }
 }

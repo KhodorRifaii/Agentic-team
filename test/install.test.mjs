@@ -40,13 +40,14 @@ function tree(dir) {
   return outList.sort();
 }
 
+// Number of distinct install commands (the installer runs a command shared by two roles once).
 function tsvRows(only) {
-  let n = 0;
+  const cmds = new Set();
   for (const r of only ? [only] : fs.readdirSync(path.join(ROOT, 'agents'))) {
     const t = path.join(ROOT, 'agents', r, 'skills.tsv');
-    if (fs.existsSync(t)) n += fs.readFileSync(t, 'utf8').split(/\r?\n/).slice(1).filter((l) => l.trim() !== '').length;
+    if (fs.existsSync(t)) for (const l of fs.readFileSync(t, 'utf8').split(/\r?\n/).slice(1)) if (l.trim() !== '') cmds.add(l.split('\t')[3]);
   }
-  return n;
+  return cmds.size;
 }
 
 test('win5: launchers only run claude --agent <role> from the project root', () => {
@@ -85,7 +86,7 @@ test('drafts/ only with marketing-specialist', async () => {
   assert.equal(fs.existsSync(path.join(t, 'drafts')), false);
 });
 
-test('dry run names both launchers, prints one RUN line per tsv row and changes nothing', async () => {
+test('dry run names both launchers, prints one RUN line per distinct install command and changes nothing', async () => {
   const t = path.join(tmpDir(), 'new project');
   const r = await run(['--all', '--dry-run', '--target', t]);
   assert.equal(r.code, 0, r.err);
@@ -504,4 +505,21 @@ test('win32 launcher: manager.cmd calls claude --agent manager with its argument
   const lines = res.stdout.split(/\r?\n/).filter(Boolean);
   assert.equal(lines[0], 'STUB --agent manager --version');
   assert.equal(fs.realpathSync.native(lines[1]).toLowerCase(), fs.realpathSync.native(proj).toLowerCase());
+});
+
+test('skills: a command listed by two roles runs once and the count matches', async () => {
+  const copy = repoCopy();
+  const mgr = fs.readFileSync(path.join(copy, 'agents', 'manager', 'skills.tsv'), 'utf8').split('\n');
+  const qaFile = path.join(copy, 'agents', 'qa-engineer', 'skills.tsv');
+  fs.writeFileSync(qaFile, fs.readFileSync(qaFile, 'utf8').replace(/\n?$/, '\n') + mgr[1] + '\n');
+  const dupCmd = mgr[1].split('\t')[3];
+  const r = await run(['manager', 'qa-engineer', '--dry-run', '--target', tmpDir()], { src: copy });
+  assert.equal(r.code, 0, r.err);
+  const runs = r.out.split('\n').filter((l) => l.startsWith('RUN '));
+  assert.equal(runs.filter((l) => l === `RUN ${dupCmd}`).length, 1);
+  assert.equal(new Set(runs).size, runs.length);
+  const ask = await run(['manager', 'qa-engineer', '--target', tmpDir()], { src: copy, stdin: Readable.from(['n\n']), execPath: process.execPath, env: { PATH: path.dirname(process.execPath) } });
+  const m = ask.out.match(/Install (\d+) third-party skills? into/);
+  assert.ok(m, ask.out);
+  assert.equal(Number(m[1]), runs.length);
 });
