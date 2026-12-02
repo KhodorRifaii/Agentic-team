@@ -21,6 +21,25 @@ const SCAN_SKIP = new Set(['scripts/validate.mjs']);
 export const NOREPLY_NAME = 'KhodorRifaii';
 export const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
 const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
+// Commits allowed to carry another identity. Only one, decided by the maintainer on
+// 2026-12-02: a LICENSE edit made in the GitHub web editor, already public, so the
+// history is not rewritten (see docs/open-items.md). Add nothing here without that decision.
+export const IDENTITY_ALLOWED_SHAS = new Set(['864356c040b0cd477ffafba66dbc7e5ae03ba6cd']);
+
+// logText: lines of "<sha> <name> <email>" (author and committer lines).
+// Returns the identities that are not the noreply one, skipping allow-listed commits.
+export function identityProblems(logText, allowed = IDENTITY_ALLOWED_SHAS) {
+  const bad = new Set();
+  for (const l of splitLines(logText || '')) {
+    if (!l.trim()) continue;
+    const sp = l.indexOf(' ');
+    const sha = sp < 0 ? l : l.slice(0, sp);
+    const id = sp < 0 ? '' : l.slice(sp + 1);
+    if (allowed.has(sha)) continue;
+    if (id !== `${NOREPLY_NAME} ${NOREPLY_EMAIL}`) bad.add(id);
+  }
+  return [...bad].sort();
+}
 
 export function validate(root, { release = false, privateWordsFile } = {}) {
   const lines = [];
@@ -626,9 +645,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   if (release) {
     const git = (args) => spawnSync('git', args, { cwd: root, encoding: 'utf8' });
     if (git(['rev-parse', '--git-dir']).status === 0) {
-      const idents = [...new Set(splitLines(git(['log', '--all', '--format=%an %ae%n%cn %ce']).stdout || ''))].sort();
-      if (!idents.length) fail('release: git history has commits');
-      else check(idents.length === 1 && idents[0] === `${NOREPLY_NAME} ${NOREPLY_EMAIL}`, 'release: every commit uses only the noreply identity', idents.join(';'));
+      const log = git(['log', '--all', '--format=%H %an %ae%n%H %cn %ce']).stdout || '';
+      if (!splitLines(log).some((l) => l.trim())) fail('release: git history has commits');
+      else { const bad = identityProblems(log); check(!bad.length, 'release: every commit uses only the noreply identity (one allow-listed web-edit commit)', bad.join(';')); }
       const gitdir = path.resolve(root, git(['rev-parse', '--git-dir']).stdout.trim());
       const cfg = fs.existsSync(path.join(gitdir, 'config')) ? fs.readFileSync(path.join(gitdir, 'config'), 'utf8') : '';
       const bad = splitLines(cfg).filter((l) => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|:\/\/[^/@ ]+@|token|password|ghp_|github_pat_/i.test(l) && !l.includes(NOREPLY_EMAIL));

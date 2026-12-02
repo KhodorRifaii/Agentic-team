@@ -37,6 +37,20 @@ test('release mode adds the git identity and .git/config checks', { skip: !fs.ex
   assert.ok(!validate(ROOT).lines.some((l) => / release: /.test(l)), 'normal mode runs no release check');
 });
 
+test('identity check: the one allow-listed commit passes, any other non-noreply commit fails', async () => {
+  const { identityProblems, IDENTITY_ALLOWED_SHAS, NOREPLY_NAME, NOREPLY_EMAIL } = await import('../scripts/validate.mjs');
+  assert.equal(IDENTITY_ALLOWED_SHAS.size, 1);
+  const [allowed] = [...IDENTITY_ALLOWED_SHAS];
+  const ok = `${NOREPLY_NAME} ${NOREPLY_EMAIL}`;
+  const other = `Someone ${['someone', 'example.org'].join('@')}`;
+  const gh = `GitHub ${['noreply', 'github.com'].join('@')}`;
+  const sha = (c) => c.repeat(40);
+  assert.deepEqual(identityProblems(`${sha('a')} ${ok}\n${sha('a')} ${ok}\n`), []);
+  assert.deepEqual(identityProblems(`${allowed} ${other}\n${allowed} ${gh}\n${sha('a')} ${ok}\n`), []);
+  assert.deepEqual(identityProblems(`${allowed} ${other}\n${sha('b')} ${other}\n`), [other]);
+  assert.deepEqual(identityProblems(`${sha('c')} ${gh}\n`), [gh]);
+});
+
 const mutations = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'data', 'validator-mutations.json'), 'utf8'));
 for (const m of mutations) {
   test(`mutation fails the validator: ${m.id}`, () => {

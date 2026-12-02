@@ -77,6 +77,8 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## The maintainer does personally
 
+- [x] Commit `864356c` (a LICENSE edit made in the GitHub web editor) carries the maintainer's personal author email and GitHub's committer identity. It is already public, so the history is not rewritten (decision 2026-12-02). The release identity check allow-lists exactly that full SHA in `scripts/validate.mjs` (`IDENTITY_ALLOWED_SHAS`); every other commit must still use the noreply identity. The maintainer was told to turn on "Keep my email addresses private" in GitHub's email settings before editing on the web again.
+
 - [x] Push the repository.
 - [ ] Set the repository description and topics.
 - [ ] Upload `docs/social-preview.png` as the social preview (Settings > General > Social preview).

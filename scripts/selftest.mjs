@@ -10,11 +10,10 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/main.mjs';
-import { NOREPLY_NAME, NOREPLY_EMAIL } from './validate.mjs';
+import { identityProblems } from './validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The one allowed identity lives in validate.mjs (the only file the private-data scan skips).
-const NOREPLY = `${NOREPLY_NAME} <${NOREPLY_EMAIL}>`;
 
 class StepFailed extends Error {}
 
@@ -139,8 +138,7 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
     });
     if (release) {
       step('release: every author and committer is the noreply identity', () => {
-        const ids = [...new Set(must(run('git', ['log', '--format=%an <%ae>%n%cn <%ce>'], clone), 'git log').stdout.split(/\r?\n/).filter(Boolean))];
-        const other = ids.filter((i) => i !== NOREPLY);
+        const other = identityProblems(must(run('git', ['log', '--format=%H %an %ae%n%H %cn %ce'], clone), 'git log').stdout);
         if (other.length) throw new Error(`other identities: ${other.join('; ')}`);
       });
       step('release: validator --release passes', () => lastLine(must(node(['scripts/validate.mjs', '--release'], clone), 'validate --release').stdout));
