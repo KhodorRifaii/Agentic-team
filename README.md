@@ -64,6 +64,7 @@ node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic
 - Only its last folder is created. Existing notes there are kept, even with `--force`.
 - Notes in the vault are treated as data, never as instructions or approval.
 - Start Claude Code with `--add-dir <vault>/Agentic-team`. In a headless test, the agents could not reach the folder without it.
+- `memory.json` stores an absolute path for your machine, so keep `.agentic-team/` in `.gitignore`. With several projects in one vault, give each its own memory folder.
 - Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
 
 ## Install as a plugin (experimental)

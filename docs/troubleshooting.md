@@ -30,6 +30,14 @@ Each refusal names the reason. What to do:
 - `memory.json already points to ...`: re-run with the same `--memory` folder, or add `--force` to switch. Old state files are not moved.
 - `memory.json is not valid JSON` or `must be exactly ...`: fix the file to `{"version":1,"memoryDir":"<absolute path>"}` or delete it. While it exists and is broken, nothing falls back to `.agentic-team/`.
 
+### Synced vaults (Dropbox, iCloud)
+
+The memory folder may not be under a link, so use the folder's real path:
+
+- Dropbox on current macOS lives under `~/Library/CloudStorage/` (for example `~/Library/CloudStorage/Dropbox/<vault>/Agentic-team`); a `~/Dropbox` shortcut, if you have one, may be a link and is then refused.
+- iCloud Drive: pass the real path under `~/Library/Mobile Documents/`, not a shortcut or alias.
+- Run `realpath <folder>` (or `pwd -P` inside it) to see the real path, and pass that. These paths are typical layouts, not tested here.
+
 ## Claude cannot reach the memory folder
 
 The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.
