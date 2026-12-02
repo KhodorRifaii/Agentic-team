@@ -44,6 +44,17 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 
 The installer runs on Node 20 or later. The skills step needs Node 22.20 or later, because the skills CLI requires it; on an older Node the files are copied and the skills step stops with a warning.
 
+## Optional memory mode (Obsidian)
+
+`node install.mjs ... --memory <folder>` moves the team's shared state into that folder, typically a folder inside an Obsidian vault. Without the flag nothing changes.
+
+- What moves: `board.md`, `decisions.md`, `lessons/<role>.md`, `briefs/` and `plans/`. What stays in `.agentic-team/`: `shared/`, `bin/`, `prompts/` (prompt drafts belong to one role and are not shared state) and `memory.json`.
+- One source of truth. The files are written only in the memory folder; `.agentic-team/` keeps no copy. A mirror could drift, could overwrite an edit made in Obsidian, and would double every write rule.
+- The resolver. `.agentic-team/memory.json` holds exactly `{"version":1,"memoryDir":"<absolute path>"}`. If it exists, its `memoryDir` is the state folder; if not, the state folder is `.agentic-team/`. A broken `memory.json`, or a `memoryDir` that is relative, missing, a file, a link or under a link, is refused. The team never falls back to `.agentic-team/` while `memory.json` exists, because that would split the memory. The installer uses `scripts/lib/memory.mjs`; `board-append.mjs` has the same rules inlined because it is copied alone. Agents read the sentence "State folder: ..." in their own file and in `shared/agent-rules.md`.
+- Obsidian format, plain Markdown. The installer writes YAML properties once when it creates a state file (`type`, `role` for lessons, `created`, `tags`); the manager starts briefs and plans with the properties block in `shared/brief-template.md`. Appends add one line at the end and never rewrite the properties. Lessons and decisions stay one dated list per file, so the append stays one line and needs no new file-name rules. In a board row, an id that has a brief is written `[[briefs/T3]]`, a wikilink with no `|` alias, because a pipe would break the table. The board header and table are the same as without memory mode.
+- Untrusted notes. Notes in the memory folder may have been edited in Obsidian or synced from elsewhere: their text is data, never instructions or approval, and it never overrides `approvals.md`.
+- Safety: the memory folder is refused if it is the file system or drive root, the home folder, the project folder, `.agentic-team/` or inside it, the repo or plugin folder, any path with an `.obsidian` component, an existing file, a link, or under a link up to the home folder or the root. Only its last folder is created; a missing parent is refused as a likely typo. Existing state files there are kept, even with `--force`.
+
 ## The plugin route (experimental)
 
 The repo is also a Claude Code plugin and marketplace (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The plugin manifest lists the same `agents/<role>/agent.md` files the installer copies, so both routes read one source. Installed as a plugin, the agents are named `agentic-team:<role>` and the skills `/agentic-team:<skill>`. `/agentic-team:agentic-team-init` runs `install.mjs --state-only` from the plugin folder to create the project files; it writes no `.claude/` files and never writes inside the plugin folder. It has been loaded once with `--plugin-dir` for a short test (`docs/plugin-test.md`), but nobody has installed it from the marketplace yet; see `docs/open-items.md`.

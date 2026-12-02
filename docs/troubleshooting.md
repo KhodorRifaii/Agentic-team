@@ -16,6 +16,22 @@ The skills CLI that installs third-party skills declares Node 22.20 or later. On
 - `refusing to write through a symlink` or `refusing a symlinked target`: point `--target` at the real folder.
 - `not a folder`: a file sits where the installer needs a folder. Move it and run again.
 
+## The installer refuses the memory folder (`--memory`)
+
+Each refusal names the reason. What to do:
+
+- Root, drive root or home folder itself: pick a folder inside your vault, for example `<vault>/Agentic-team`.
+- The project folder, `.agentic-team/` or the repo or plugin folder: use a folder outside them.
+- A path with `.obsidian` in it: that is Obsidian's settings folder. Use a normal folder in the vault.
+- Exists but is not a folder, or the parent does not exist: check the path for a typo. Only the last folder is created.
+- A link, or a folder under a link: use the real path. On macOS `/tmp` is a link to `/private/tmp`.
+- `memory.json already points to ...`: re-run with the same `--memory` folder, or add `--force` to switch. Old state files are not moved.
+- `memory.json is not valid JSON` or `must be exactly ...`: fix the file to `{"version":1,"memoryDir":"<absolute path>"}` or delete it. While it exists and is broken, nothing falls back to `.agentic-team/`.
+
+## Claude cannot reach the memory folder
+
+The memory folder is usually outside the project, and Claude Code may ask for permission or refuse to use it. Start Claude Code with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. See `docs/open-items.md` for what the live test showed.
+
 ## `/assemble` stops with a line starting with `STOP:`
 
 The block writer found something it will not change on its own: a symlinked or non-UTF-8 `CLAUDE.md`, or markers in an odd state (start without end, two blocks). Fix the file by hand and run `/assemble` again.

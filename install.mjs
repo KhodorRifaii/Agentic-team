@@ -11,6 +11,7 @@ import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
 import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive } from './scripts/lib/fsx.mjs';
+import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { isMain } from './scripts/lib/main.mjs';
 
 const USAGE = `Usage: node install.mjs <role> [options]
@@ -32,6 +33,12 @@ Options:
   --yes           do not ask before installing third-party skills
   --state-only    only the team files in DIR/.agentic-team (and drafts/): no
                   .claude/ files and no skills step; for the plugin route
+  --memory DIR    optional memory mode: keep board.md, decisions.md,
+                  lessons/, briefs/ and plans/ in DIR (for example a folder
+                  inside an Obsidian vault) instead of DIR/.agentic-team;
+                  writes .agentic-team/memory.json. Only the last folder of
+                  DIR is created. Existing state files are kept, never
+                  overwritten, and old .agentic-team/ state is not moved
   --help          show this help
 
 Installed layout (in the target project):
@@ -44,6 +51,9 @@ Installed layout (in the target project):
   .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
   .agentic-team/bin/board-append.mjs       (safe one-line board and lesson append)
   drafts/                                  (only when marketing-specialist is installed)
+  With --memory DIR: board.md, decisions.md, lessons/, briefs/ and plans/
+  are in DIR instead, with YAML properties for Obsidian, and
+  .agentic-team/memory.json records DIR.
 
 Skill commands run inside the target directory, without a shell. A row with -g
 installs globally for your user, and the installer says so before it runs. The
@@ -87,7 +97,7 @@ export async function main(argv, io) {
   const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -98,6 +108,7 @@ export async function main(argv, io) {
     else if (a === '--force') o.force = true;
     else if (a === '--yes') o.yes = true;
     else if (a === '--state-only') o.stateOnly = true;
+    else if (a === '--memory') { if (i + 1 >= argv.length) die('--memory needs a folder'); o.memory = argv[++i]; }
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
     else roles.push(a);
@@ -140,6 +151,36 @@ export async function main(argv, io) {
   const TEAM_DIR = path.join(TARGET, '.agentic-team');
   const stops = o.global ? [TARGET, path.dirname(CLAUDE_DIR)] : [TARGET];
 
+  // ---- optional memory mode: where board, decisions, lessons, briefs and plans live ----
+  const MEM_JSON = path.join(TEAM_DIR, MEMORY_FILE);
+  let existingMem = null;
+  try {
+    if (fs.lstatSync(MEM_JSON)) existingMem = parseMemoryJson(fs.readFileSync(MEM_JSON, 'utf8'), MEM_JSON);
+  } catch (e) {
+    if (e instanceof Refusal) die(`${e.message} (nothing was changed)`);
+    if (!e || e.code !== 'ENOENT') throw e;
+  }
+  const memCtx = { project: TARGET, teamDir: TEAM_DIR, srcDirs: [SRC, fs.realpathSync(SRC)], homedir };
+  let MEM = null;
+  try {
+    if (o.memory !== null) {
+      MEM = checkMemoryDir(o.memory, memCtx, pathEnv);
+      if (existingMem && !samePath(existingMem, MEM, pathEnv) && !o.force) {
+        die(`${MEM_JSON} already points to ${existingMem}; re-run with that --memory folder, or with --force to switch (old state files are not moved; nothing was changed)`);
+      }
+    } else if (existingMem) {
+      if (!path.isAbsolute(existingMem)) die(`memoryDir in ${MEM_JSON} must be an absolute path: ${existingMem} (nothing was changed)`);
+      MEM = checkMemoryDir(existingMem, memCtx, pathEnv);
+      if (!fs.existsSync(MEM)) die(`the memory folder in ${MEM_JSON} does not exist: ${MEM} (restore it, or re-run with --memory; nothing was changed)`);
+    }
+  } catch (e) {
+    if (e instanceof Refusal) die(`${e.message} (nothing was changed)`);
+    throw e;
+  }
+  const STATE_DIR = MEM || TEAM_DIR;
+  const stateStops = MEM ? [MEM] : stops;
+  const today = io.today || new Date().toISOString().slice(0, 10);
+
   // ---- validate every third-party command before doing anything ----------
   const allCmds = [];
   if (!o.noSkills) {
@@ -162,9 +203,9 @@ export async function main(argv, io) {
   let made = 0; // files and folders really created or overwritten in this run
   const conflicts = [];
   const say = (s) => { if (mode === 'apply') out(s); };
-  const g = (dst) => {
+  const g = (dst, st = stops) => {
     try {
-      guard(dst, stops, pathEnv, (dir) => (o.global && dir === CLAUDE_DIR
+      guard(dst, st, pathEnv, (dir) => (o.global && dir === CLAUDE_DIR
         ? '       --force will not help. Point --target at the real folder, or install per project without --global.'
         : null));
     } catch (e) {
@@ -202,20 +243,22 @@ export async function main(argv, io) {
       else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); made++; out(`copied     ${show(dst)}`); }
     }
   };
-  const seedFile = (src, dst, role) => {
-    g(dst);
+  const seedFile = (src, dst, role, props) => {
+    g(dst, props ? stateStops : stops);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
     if (exists(dst)) { say(`kept      ${show(dst)}`); return; }
     if (mode !== 'apply') return;
     if (o.dry) { out(`would create ${show(dst)}`); return; }
     fs.mkdirSync(path.dirname(dst), { recursive: true });
     const text = fs.readFileSync(src, 'utf8');
-    createExclusive(dst, { data: role ? text.split('ROLE-NAME').join(role) : text });
+    const body = role ? text.split('ROLE-NAME').join(role) : text;
+    // Memory mode only: YAML properties written once at creation, never rewritten.
+    createExclusive(dst, { data: props && MEM ? frontmatter(props) + body : body });
     made++;
     out(`created    ${show(dst)}`);
   };
-  const makeDir = (dir) => {
-    g(dir);
+  const makeDir = (dir, st = stops) => {
+    g(dir, st);
     if (exists(dir) && !isDir(dir)) die(`not a folder: ${dir} (nothing was changed)`);
     if (mode !== 'apply' || isDir(dir)) return;
     if (o.dry) out(`would create dir ${show(dir)}`); else { fs.mkdirSync(dir, { recursive: true }); made++; out(`created    ${show(dir)}/`); }
@@ -238,10 +281,25 @@ export async function main(argv, io) {
     out(`launcher   ${show(dst)}`);
   };
 
+  // memory.json: written after all checks pass; replaced only with --force (checked above).
+  const writeMemoryJson = () => {
+    const want = memoryJson(MEM);
+    g(MEM_JSON);
+    if (isDir(MEM_JSON)) die(`is a folder, not a file: ${MEM_JSON}`);
+    if (exists(MEM_JSON) && fs.readFileSync(MEM_JSON, 'utf8') === want) { say(`unchanged  ${show(MEM_JSON)}`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would write ${show(MEM_JSON)} (memory folder ${MEM})`); return; }
+    fs.mkdirSync(path.dirname(MEM_JSON), { recursive: true });
+    if (exists(MEM_JSON)) fs.unlinkSync(MEM_JSON);
+    createExclusive(MEM_JSON, { data: want });
+    made++;
+    out(`memory     ${show(MEM_JSON)} -> ${MEM}`);
+  };
+
   const installAllFiles = () => {
     for (const r of roles) {
       if (!o.stateOnly) putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
-      seedFile(path.join(SRC, 'templates', 'agent', 'lessons.md'), path.join(TEAM_DIR, 'lessons', `${r}.md`), r);
+      seedFile(path.join(SRC, 'templates', 'agent', 'lessons.md'), path.join(STATE_DIR, 'lessons', `${r}.md`), r, { type: 'lessons', role: r, created: today, tags: ['agentic-team', 'lessons'] });
       const agentName = o.stateOnly ? `${PLUGIN_NAME}:${r}` : r;
       writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(agentName), true);
       writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(agentName), false);
@@ -249,11 +307,12 @@ export async function main(argv, io) {
     for (const f of fs.readdirSync(path.join(SRC, 'shared')).sort()) {
       putFile(path.join(SRC, 'shared', f), path.join(TEAM_DIR, 'shared', f));
     }
-    seedFile(path.join(SRC, 'shared', 'board-template.md'), path.join(TEAM_DIR, 'board.md'));
-    seedFile(path.join(SRC, 'shared', 'decisions-template.md'), path.join(TEAM_DIR, 'decisions.md'));
+    if (MEM) { makeDir(MEM, [path.dirname(MEM)]); writeMemoryJson(); }
+    seedFile(path.join(SRC, 'shared', 'board-template.md'), path.join(STATE_DIR, 'board.md'), null, { type: 'board', created: today, tags: ['agentic-team', 'board'] });
+    seedFile(path.join(SRC, 'shared', 'decisions-template.md'), path.join(STATE_DIR, 'decisions.md'), null, { type: 'decisions', created: today, tags: ['agentic-team', 'decisions'] });
     putFile(path.join(SRC, 'scripts', 'board-append.mjs'), path.join(TEAM_DIR, 'bin', 'board-append.mjs'));
-    makeDir(path.join(TEAM_DIR, 'briefs'));
-    makeDir(path.join(TEAM_DIR, 'plans'));
+    makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
+    makeDir(path.join(STATE_DIR, 'plans'), stateStops);
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));
     if (roles.includes('prompt-engineer')) makeDir(path.join(TEAM_DIR, 'prompts'));
     if (o.all && !o.stateOnly) {
@@ -279,6 +338,11 @@ export async function main(argv, io) {
     const shown = show(TARGET);
     const where = shown === '.' ? 'the current folder' : shown;
     out('');
+    if (MEM) {
+      out(`Team memory (board, decisions, lessons, briefs, plans): ${MEM}`);
+      out('Existing .agentic-team/ state files are not moved there.');
+      out(`Claude Code may ask for permission to use a folder outside the project; if it does, start with --add-dir ${MEM} (UNVERIFIED)`);
+    }
     if (o.stateOnly) {
       const n = `${roles.length} role${roles.length === 1 ? '' : 's'}`;
       if (o.dry) out(`Dry run: would create team files for ${n} in ${where}. Nothing was changed.`);

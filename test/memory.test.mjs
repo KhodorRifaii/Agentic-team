@@ -1,0 +1,278 @@
+// Optional memory mode (--memory): installer, resolver, path refusals, board-append.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { Readable } from 'node:stream';
+import { main } from '../install.mjs';
+import { checkMemoryDir, resolveStateDir, parseMemoryJson, memoryJson, frontmatter } from '../scripts/lib/memory.mjs';
+import { ROOT, tmpDir, fakeFs } from './helpers.mjs';
+
+const symlinkOk = (() => { try { const d = tmpDir(); fs.symlinkSync(d, path.join(d, 'l')); return true; } catch { return false; } })();
+const real = (p) => fs.realpathSync(p);
+
+async function run(args, over = {}) {
+  const outLines = [];
+  const errLines = [];
+  const io = {
+    out: (s) => outLines.push(s), err: (s) => errLines.push(s), env: {}, platform: process.platform,
+    homedir: real(tmpDir('agentic-home-')), spawn: () => { throw new Error('runner must not be called'); },
+    execPath: process.execPath, stdin: Readable.from([]), nodeVersion: '22.20.0', src: ROOT, today: '2026-12-02', ...over,
+  };
+  let code;
+  try { code = await main(args, io); } catch (e) { if (typeof e.code === 'number') code = e.code; else throw e; }
+  return { code, out: outLines.join('\n'), err: errLines.join('\n') };
+}
+function setup() {
+  const base = real(tmpDir('agentic-mem-'));
+  const proj = path.join(base, 'my project');
+  const vault = path.join(base, 'My Vault');
+  fs.mkdirSync(proj);
+  fs.mkdirSync(vault);
+  return { base, proj, vault, mem: path.join(vault, 'Agentic team') };
+}
+const FM = (t) => { const m = t.match(/^---\n([\s\S]*?)\n---\n/); return m ? m[1] : null; };
+
+test('install --memory: memory.json exact, state files in the memory folder with properties, none in .agentic-team', async () => {
+  const { proj, mem } = setup();
+  const r = await run(['manager', 'qa-engineer', '--no-skills', '--target', proj, '--memory', mem]);
+  assert.equal(r.code, 0, r.err);
+  const team = path.join(proj, '.agentic-team');
+  assert.equal(fs.readFileSync(path.join(team, 'memory.json'), 'utf8'), `{"version":1,"memoryDir":${JSON.stringify(mem)}}\n`);
+  for (const f of ['board.md', 'decisions.md', 'lessons/manager.md', 'lessons/qa-engineer.md']) {
+    const t = fs.readFileSync(path.join(mem, f), 'utf8');
+    const fm = FM(t);
+    assert.ok(fm, `${f} starts with properties`);
+    assert.match(fm, /^type: (board|decisions|lessons)$/m);
+    assert.match(fm, /^created: 2026-12-02$/m);
+    assert.match(fm, /^tags:\n {2}- agentic-team\n/m);
+    assert.ok(fm.split('\n').every((l) => /^[a-z]+:( .+)?$/.test(l) || /^ {2}- \S+$/.test(l)), `${f}: simple key: value lines`);
+  }
+  assert.match(FM(fs.readFileSync(path.join(mem, 'lessons/qa-engineer.md'), 'utf8')), /^role: qa-engineer$/m);
+  assert.ok(fs.statSync(path.join(mem, 'briefs')).isDirectory() && fs.statSync(path.join(mem, 'plans')).isDirectory());
+  for (const f of ['board.md', 'decisions.md', 'lessons', 'briefs', 'plans']) assert.equal(fs.existsSync(path.join(team, f)), false, `no ${f} in .agentic-team`);
+  assert.ok(fs.existsSync(path.join(team, 'shared', 'agent-rules.md')) && fs.existsSync(path.join(team, 'bin', 'board-append.mjs')));
+  assert.match(r.out, /Team memory \(board, decisions, lessons, briefs, plans\): /);
+  assert.match(r.out, /not moved/);
+});
+
+test('install --memory: a re-run changes nothing; existing notes are kept even with --force', async () => {
+  const { proj, mem } = setup();
+  fs.mkdirSync(mem);
+  fs.mkdirSync(path.join(mem, 'lessons'));
+  fs.writeFileSync(path.join(mem, 'board.md'), 'my own board\n');
+  fs.writeFileSync(path.join(mem, 'lessons', 'manager.md'), 'my lessons\n');
+  let r = await run(['manager', '--no-skills', '--target', proj, '--memory', mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.readFileSync(path.join(mem, 'board.md'), 'utf8'), 'my own board\n');
+  assert.match(r.out, /kept/);
+  r = await run(['manager', '--no-skills', '--force', '--target', proj, '--memory', mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(fs.readFileSync(path.join(mem, 'board.md'), 'utf8'), 'my own board\n');
+  assert.equal(fs.readFileSync(path.join(mem, 'lessons', 'manager.md'), 'utf8'), 'my lessons\n');
+  r = await run(['manager', '--no-skills', '--target', proj]);
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.out, /created/);
+  assert.equal(fs.existsSync(path.join(proj, '.agentic-team', 'board.md')), false, 'a re-run without --memory still uses memory.json');
+});
+
+test('install --memory: a different folder is refused without --force and switches with it', async () => {
+  const { proj, mem, vault } = setup();
+  assert.equal((await run(['manager', '--no-skills', '--target', proj, '--memory', mem])).code, 0);
+  const other = path.join(vault, 'Other');
+  let r = await run(['manager', '--no-skills', '--target', proj, '--memory', other]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /already points to/);
+  assert.equal(fs.existsSync(other), false);
+  r = await run(['manager', '--no-skills', '--force', '--target', proj, '--memory', other]);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(proj, '.agentic-team', 'memory.json'), 'utf8')).memoryDir, other);
+});
+
+test('install --memory --dry-run names memory.json and the memory folder and writes nothing', async () => {
+  const { proj, mem } = setup();
+  const r = await run(['manager', '--no-skills', '--dry-run', '--target', proj, '--memory', mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /would write .*memory\.json \(memory folder /);
+  assert.match(r.out, /would create .*board\.md/);
+  assert.equal(fs.existsSync(mem), false);
+  assert.equal(fs.existsSync(path.join(proj, '.agentic-team')), false);
+});
+
+test('without --memory the state files are byte-identical to the templates and there is no memory.json', async () => {
+  const { proj } = setup();
+  assert.equal((await run(['manager', '--no-skills', '--target', proj])).code, 0);
+  const team = path.join(proj, '.agentic-team');
+  assert.equal(fs.readFileSync(path.join(team, 'board.md'), 'utf8'), fs.readFileSync(path.join(ROOT, 'shared', 'board-template.md'), 'utf8'));
+  assert.equal(fs.readFileSync(path.join(team, 'decisions.md'), 'utf8'), fs.readFileSync(path.join(ROOT, 'shared', 'decisions-template.md'), 'utf8'));
+  assert.equal(fs.readFileSync(path.join(team, 'lessons', 'manager.md'), 'utf8'), fs.readFileSync(path.join(ROOT, 'templates', 'agent', 'lessons.md'), 'utf8').split('ROLE-NAME').join('manager'));
+  assert.equal(fs.existsSync(path.join(team, 'memory.json')), false);
+});
+
+test('install --memory works with --global and with --state-only', async () => {
+  let s = setup();
+  let r = await run(['manager', '--no-skills', '--global', '--target', s.proj, '--memory', s.mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.existsSync(path.join(s.mem, 'board.md')));
+  s = setup();
+  r = await run(['--all', '--state-only', '--target', s.proj, '--memory', s.mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.existsSync(path.join(s.mem, 'lessons', 'prompt-engineer.md')));
+  assert.ok(fs.existsSync(path.join(s.proj, '.agentic-team', 'prompts')), 'prompts/ stays in .agentic-team');
+});
+
+test('installer refuses forbidden memory folders and changes nothing', async () => {
+  const { base, proj, vault } = setup();
+  const home = real(tmpDir('agentic-home-'));
+  const cases = [
+    [path.parse(base).root, /root/],
+    [home, /home folder/],
+    [proj, /project folder/],
+    [path.join(proj, '.agentic-team'), /\.agentic-team/],
+    [path.join(proj, '.agentic-team', 'mem'), /\.agentic-team/],
+    [path.join(ROOT, 'mem'), /repo or plugin/],
+    [path.join(vault, '.obsidian', 'mem'), /\.obsidian/],
+    [path.join(vault, 'missing', 'mem'), /parent of the memory folder does not exist/],
+  ];
+  fs.writeFileSync(path.join(vault, 'afile'), 'x');
+  cases.push([path.join(vault, 'afile'), /exists but is not a folder/]);
+  for (const [dir, re] of cases) {
+    const r = await run(['manager', '--no-skills', '--target', proj, '--memory', dir], { homedir: home });
+    assert.equal(r.code, 1, dir);
+    assert.match(r.err, re, dir);
+    assert.equal(fs.existsSync(path.join(proj, '.agentic-team')), false, `nothing written for ${dir}`);
+  }
+});
+
+test('installer refuses a symlinked memory folder and one under a symlink', { skip: !symlinkOk && 'symlinks cannot be created here' }, async () => {
+  const { proj, vault, base } = setup();
+  const realDir = path.join(base, 'real');
+  fs.mkdirSync(realDir);
+  fs.symlinkSync(realDir, path.join(vault, 'link'));
+  for (const dir of [path.join(vault, 'link'), path.join(vault, 'link', 'mem')]) {
+    const r = await run(['manager', '--no-skills', '--target', proj, '--memory', dir]);
+    assert.equal(r.code, 1, dir);
+    assert.match(r.err, /symlink/);
+  }
+  assert.deepEqual(fs.readdirSync(realDir), []);
+});
+
+test('checkMemoryDir on simulated Windows: drive root, reserved names, trailing dot or space, junctions, spaces are fine', () => {
+  const env = { path: path.win32, platform: 'win32', fs: fakeFs({
+    'C:\\': { type: 'dir' }, 'C:\\Home': { type: 'dir' }, 'C:\\Home\\me': { type: 'dir' },
+    'C:\\Home\\me\\My Vault': { type: 'dir' }, 'C:\\Home\\me\\proj': { type: 'dir' },
+    'C:\\Home\\me\\J': { type: 'junction', to: 'C:\\Elsewhere' }, 'C:\\Elsewhere': { type: 'dir' },
+  }) };
+  const ctx = { project: 'C:\\Home\\me\\proj', teamDir: 'C:\\Home\\me\\proj\\.agentic-team', srcDirs: ['C:\\repo'], homedir: 'C:\\Home\\me' };
+  assert.equal(checkMemoryDir('C:\\Home\\me\\My Vault\\Agentic team', ctx, env), 'C:\\Home\\me\\My Vault\\Agentic team');
+  assert.equal(checkMemoryDir('C:/Home/me/My Vault/Agentic team', ctx, env), 'C:\\Home\\me\\My Vault\\Agentic team');
+  assert.throws(() => checkMemoryDir('C:\\', ctx, env), /drive root/);
+  assert.throws(() => checkMemoryDir('c:\\home\\ME', ctx, env), /home folder/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\PROJ', ctx, env), /project folder/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\My Vault\\con', ctx, env), /reserved name/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\My Vault\\notes.', ctx, env), /dot or a space/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\My Vault\\notes ', ctx, env), /dot or a space/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\My Vault\\.Obsidian\\x', ctx, env), /\.obsidian/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\J', ctx, env), /symlink/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\J\\mem', ctx, env), /symlink/);
+  assert.throws(() => checkMemoryDir('C:\\repo\\mem', ctx, env), /repo or plugin/);
+  assert.throws(() => checkMemoryDir('C:\\Home\\me\\Nope\\mem', ctx, env), /parent/);
+});
+
+test('checkMemoryDir on simulated macOS: the home folder in NFD and NFC, and in another case, is the same folder', () => {
+  const nfc = '/Homes/caf\u00e9';
+  const nfd = '/Homes/cafe\u0301';
+  const env = { path: path.posix, platform: 'darwin', fs: fakeFs({ '/': { type: 'dir' }, '/Homes': { type: 'dir' }, [nfd]: { type: 'dir' } }, path.posix) };
+  const ctx = { project: '/p', teamDir: '/p/.agentic-team', srcDirs: [], homedir: nfd };
+  assert.throws(() => checkMemoryDir(nfc, ctx, env), /home folder/);
+  assert.throws(() => checkMemoryDir('/HOMES/CAFE\u0301', ctx, env), /home folder/);
+});
+
+test('resolveStateDir: no config, valid config, broken JSON, wrong shape, relative, missing, a file, a link, a junction', () => {
+  const W = (entries, files) => {
+    const f = fakeFs(entries);
+    f.readFileSync = (p) => { const k = Object.keys(files).find((x) => x.toLowerCase() === p.toLowerCase()); if (k === undefined) throw Object.assign(new Error('ENOENT'), { code: 'ENOENT' }); return files[k]; };
+    return { fs: f, path: path.win32, platform: 'win32' };
+  };
+  const base = { 'C:\\p': { type: 'dir' }, 'C:\\p\\.agentic-team': { type: 'dir' }, 'C:\\v': { type: 'dir' }, 'C:\\v\\m': { type: 'dir' }, 'C:\\v\\f': { type: 'file' }, 'C:\\v\\J': { type: 'junction', to: 'C:\\x' }, 'C:\\x': { type: 'dir' }, 'C:\\v\\L': { type: 'link', to: 'C:\\x' } };
+  const J = 'C:\\p\\.agentic-team\\memory.json';
+  const mj = (d) => memoryJson(d);
+  assert.deepEqual(resolveStateDir('C:\\p\\.agentic-team', W(base, {})), { dir: 'C:\\p\\.agentic-team', memory: false });
+  assert.deepEqual(resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\m') })), { dir: 'C:\\v\\m', memory: true });
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: '{nope' })), /not valid JSON/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: '{"version":1,"memoryDir":"C:\\\\v\\\\m","x":1}' })), /must be exactly/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('v\\m') })), /absolute/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\gone') })), /does not exist/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\f') })), /not a folder/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\L') })), /link/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\J') })), /link/);
+  assert.throws(() => resolveStateDir('C:\\p\\.agentic-team', W(base, { [J]: mj('C:\\v\\.obsidian') })), /\.obsidian/);
+  assert.throws(() => parseMemoryJson('[]', 'm.json'), /must be exactly/);
+});
+
+test('frontmatter writes simple key: value lines and a tag list', () => {
+  assert.equal(frontmatter({ type: 'lessons', role: 'qa-engineer', created: '2026-12-02', tags: ['agentic-team', 'lessons'] }),
+    '---\ntype: lessons\nrole: qa-engineer\ncreated: 2026-12-02\ntags:\n  - agentic-team\n  - lessons\n---\n');
+});
+
+// ---- board-append in memory mode -------------------------------------------------
+async function installed() {
+  const s = setup();
+  const r = await run(['manager', 'qa-engineer', '--no-skills', '--target', s.proj, '--memory', s.mem]);
+  assert.equal(r.code, 0, r.err);
+  return { ...s, team: path.join(s.proj, '.agentic-team') };
+}
+const append = (team, args, input) => spawnSync(process.execPath, [path.join(team, 'bin', 'board-append.mjs'), ...args], { input, encoding: 'utf8', cwd: path.dirname(team) });
+
+test('board-append in memory mode: rows and lessons land in the memory folder; an id with a brief becomes [[briefs/<id>]]', async () => {
+  const { team, mem } = await installed();
+  const before = fs.readFileSync(path.join(mem, 'board.md'), 'utf8');
+  let r = append(team, ['board', 'T1', 'qa-engineer', 'done', '2026-12-02'], 'plain id\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(r.stdout, /^appended to .+: \| T1 \|/);
+  fs.writeFileSync(path.join(mem, 'briefs', 'T2.md'), '# Brief\n');
+  r = append(team, ['board', 'T2', 'qa-engineer', 'ready', '2026-12-02'], 'linked id\n');
+  assert.equal(r.status, 0, r.stderr);
+  const after = fs.readFileSync(path.join(mem, 'board.md'), 'utf8');
+  assert.ok(after.startsWith(before), 'frontmatter and old content untouched');
+  assert.equal(after.slice(before.length), '| T1 | qa-engineer | done | plain id | 2026-12-02 |\n| [[briefs/T2]] | qa-engineer | ready | linked id | 2026-12-02 |\n');
+  assert.equal(after.split('\n').filter((l) => l.startsWith('| [[')).every((l) => l.split('|').length === 7), true, '5 cells, no alias pipe');
+  r = append(team, ['lesson', 'qa-engineer', '2026-12-02'], 'check exit codes (why: missed)\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.match(fs.readFileSync(path.join(mem, 'lessons', 'qa-engineer.md'), 'utf8'), /\n- 2026-12-02: check exit codes \(why: missed\)\n$/);
+  assert.equal(fs.existsSync(path.join(team, 'board.md')), false);
+});
+
+test('board-append refuses a broken memory.json, a missing memory folder, and a lessons file that links outside', async () => {
+  const { team, mem, base } = await installed();
+  const mj = path.join(team, 'memory.json');
+  const good = fs.readFileSync(mj, 'utf8');
+  fs.writeFileSync(mj, '{oops');
+  let r = append(team, ['board', 'T1', 'x', 'done', '2026-12-02'], 'text\n');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /not valid JSON/);
+  assert.equal(fs.existsSync(path.join(team, 'board.md')), false, 'no fallback to .agentic-team');
+  fs.writeFileSync(mj, memoryJson(path.join(base, 'gone')));
+  r = append(team, ['board', 'T1', 'x', 'done', '2026-12-02'], 'text\n');
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /does not exist/);
+  fs.writeFileSync(mj, good);
+  if (symlinkOk) {
+    const outside = path.join(base, 'outside.md');
+    fs.writeFileSync(outside, 'outside\n');
+    fs.rmSync(path.join(mem, 'lessons', 'qa-engineer.md'));
+    fs.symlinkSync(outside, path.join(mem, 'lessons', 'qa-engineer.md'));
+    r = append(team, ['lesson', 'qa-engineer', '2026-12-02'], 'x\n');
+    assert.equal(r.status, 1);
+    assert.equal(fs.readFileSync(outside, 'utf8'), 'outside\n');
+  }
+});
+
+test('board-append without memory.json prints the same line as before', async () => {
+  const { proj } = setup();
+  assert.equal((await run(['manager', '--no-skills', '--target', proj])).code, 0);
+  const r = append(path.join(proj, '.agentic-team'), ['board', 'T1', 'x', 'done', '2026-12-02'], 'text\n');
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, 'appended: | T1 | x | done | text | 2026-12-02 |\n');
+});

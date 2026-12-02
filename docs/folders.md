@@ -10,6 +10,18 @@
 | `.agentic-team/decisions.md` | manager | Dated one-line decisions with reasons |
 | `.agentic-team/lessons/<role>.md` | manager (subagent runs) | One dated line per lesson |
 
+Optional memory mode (`--memory <folder>`): `.agentic-team/memory.json` records the folder, and these move there; the rest stays in `.agentic-team/`.
+
+| File | Without `--memory` | With `--memory <folder>` |
+|---|---|---|
+| board | `.agentic-team/board.md` | `<folder>/board.md` |
+| decisions | `.agentic-team/decisions.md` | `<folder>/decisions.md` |
+| lessons | `.agentic-team/lessons/<role>.md` | `<folder>/lessons/<role>.md` |
+| briefs | `.agentic-team/briefs/<id>.md` | `<folder>/briefs/<id>.md` |
+| plans | `.agentic-team/plans/` | `<folder>/plans/` |
+| prompts, shared rules, launchers, `board-append.mjs` | `.agentic-team/` | `.agentic-team/` (unchanged) |
+| `memory.json` | not present | `.agentic-team/memory.json` |
+
 The installer (`node install.mjs`) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the installer only when `marketing-specialist` is installed. The rules behind this table are in `shared/agent-rules.md`.
 
 In the plugin route, `/agentic-team:agentic-team-init` creates the same `.agentic-team/` folders and `drafts/` (through `install.mjs --state-only`); the agents and skills stay in the plugin, so no `.claude/` files are written.

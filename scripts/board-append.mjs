@@ -11,6 +11,12 @@
 // backslashes and is cut to 120 characters; lesson text is cut to 300. It refuses a
 // symlinked file or folder (a real-path check is meant to catch Windows junctions too;
 // not tested with a real junction yet), refuses a missing file, and checks the file did not get shorter. Self-contained on purpose: the installer copies it alone.
+//
+// Memory mode: if .agentic-team/memory.json exists, the board and lessons live in its
+// memoryDir (same rules as scripts/lib/memory.mjs resolveStateDir, inlined here). A broken
+// memory.json, or a memoryDir that is relative, missing, a file, a link or under a link,
+// is refused; it never falls back to .agentic-team/. In memory mode a board id that has a
+// brief (briefs/<id>.md) is written as the wikilink [[briefs/<id>]] (no | alias).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -44,6 +50,40 @@ function refuseLink(p) {
   return st;
 }
 
+// The state folder: memoryDir from <teamDir>/memory.json, or teamDir itself.
+export function stateDir(teamDir) {
+  const file = path.join(teamDir, 'memory.json');
+  let text;
+  try { text = fs.readFileSync(file, 'utf8'); } catch (e) {
+    if (e && e.code === 'ENOENT') return { dir: teamDir, memory: false };
+    throw new Refuse(`cannot read ${file}`);
+  }
+  let j;
+  try { j = JSON.parse(text); } catch { throw new Refuse(`${file} is not valid JSON; fix or delete it`); }
+  const keys = j && typeof j === 'object' && !Array.isArray(j) ? Object.keys(j).sort().join(',') : '';
+  if (keys !== 'memoryDir,version' || j.version !== 1 || typeof j.memoryDir !== 'string' || !j.memoryDir) {
+    throw new Refuse(`${file} must be exactly {"version":1,"memoryDir":"<absolute path>"}`);
+  }
+  const dir = j.memoryDir;
+  if (!path.isAbsolute(dir)) throw new Refuse(`memoryDir must be an absolute path: ${dir}`);
+  if (dir.split(/[\\/]+/).some((c) => c.toLowerCase() === '.obsidian')) throw new Refuse(`memoryDir is inside an .obsidian folder: ${dir}`);
+  let st;
+  try { st = fs.lstatSync(dir); } catch { throw new Refuse(`the memory folder does not exist: ${dir}`); }
+  if (st.isSymbolicLink()) throw new Refuse(`the memory folder is a symlink: ${dir}`);
+  if (!st.isDirectory()) throw new Refuse(`the memory folder is not a folder: ${dir}`);
+  // The real path must be the path itself: no link or junction anywhere above it.
+  if (!same(path.normalize(fs.realpathSync.native(dir)), path.normalize(path.resolve(dir)))) throw new Refuse(`the memory folder is under a link or junction: ${dir}`);
+  return { dir, memory: true };
+}
+
+// A file must stay inside the state folder after resolving links.
+function insideOrRefuse(root, file) {
+  const realRoot = fs.realpathSync.native(root);
+  const realFile = path.join(fs.realpathSync.native(path.dirname(file)), path.basename(file));
+  const rel = path.relative(realRoot, realFile);
+  if (rel === '' || rel.startsWith('..') || path.isAbsolute(rel)) throw new Refuse(`refusing a path outside the state folder: ${file}`);
+}
+
 export function firstLine(input) {
   return (input.split(/\r?\n/)[0] || '').replace(/\r/g, ' ');
 }
@@ -51,6 +91,8 @@ export function firstLine(input) {
 // teamDir: the .agentic-team folder. Returns the appended line.
 export function append(teamDir, args, input) {
   const [kind, ...rest] = args;
+  const state = stateDir(teamDir);
+  const root = state.dir;
   let file;
   let line;
   let text = firstLine(input).trim();
@@ -61,8 +103,12 @@ export function append(teamDir, args, input) {
     }
     if (!realDate(date)) throw new Refuse('date must be a real calendar day: YYYY-MM-DD');
     text = text.replace(/['|\\]/g, '').slice(0, 120).trim();
-    file = path.join(teamDir, 'board.md');
-    line = `| ${id} | ${owner} | ${status} | ${text} | ${date} |`;
+    file = path.join(root, 'board.md');
+    let cell = id;
+    if (state.memory) {
+      try { if (fs.lstatSync(path.join(root, 'briefs', `${id}.md`)).isFile()) cell = `[[briefs/${id}]]`; } catch { /* no brief: plain id */ }
+    }
+    line = `| ${cell} | ${owner} | ${status} | ${text} | ${date} |`;
   } else if (kind === 'lesson') {
     const [role, date] = rest;
     if (rest.length !== 2 || !ROLE.test(role) || !DATE.test(date)) {
@@ -70,20 +116,21 @@ export function append(teamDir, args, input) {
     }
     if (!realDate(date)) throw new Refuse('date must be a real calendar day: YYYY-MM-DD');
     text = text.slice(0, 300).trim();
-    file = path.join(teamDir, 'lessons', `${role}.md`);
-    for (const d of [teamDir, path.dirname(file)]) refuseLink(d);
+    file = path.join(root, 'lessons', `${role}.md`);
+    for (const d of [root, path.dirname(file)]) refuseLink(d);
     line = `- ${date}: ${text}`;
   } else {
     throw new Refuse('first argument must be board or lesson');
   }
   if (!text) throw new Refuse('the text on stdin is empty');
-  refuseLink(teamDir);
+  refuseLink(root);
   let st;
   try { st = refuseLink(file); } catch (e) {
     if (e instanceof Refuse) throw e;
     throw new Refuse(`missing file: ${file} (run the installer first)`);
   }
   if (!st.isFile()) throw new Refuse(`not a regular file: ${file}`);
+  insideOrRefuse(root, file);
   const before = st.size;
   const current = fs.readFileSync(file, 'utf8');
   const lead = current.length && !current.endsWith('\n') ? '\n' : '';
@@ -112,7 +159,8 @@ if (isMain(import.meta.url)) {
   try { input = fs.readFileSync(0, 'utf8'); } catch { input = ''; }
   try {
     const line = append(teamDir, process.argv.slice(2), input);
-    process.stdout.write(`appended: ${line}\n`);
+    const { dir, memory } = stateDir(teamDir);
+    process.stdout.write(memory ? `appended to ${dir}: ${line}\n` : `appended: ${line}\n`);
   } catch (e) {
     process.stderr.write(`error: ${e.message}\n`);
     process.exitCode = 1;

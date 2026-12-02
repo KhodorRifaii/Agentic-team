@@ -8,3 +8,19 @@
 - **Limits:** <what not to touch; approval rules from `.agentic-team/shared/approvals.md` apply>
 - **Output format:** <exact shape and length cap of the reply>
 - **Skills:** <names of skills that fit; the agent must still work without them>
+
+Memory mode only (`.agentic-team/memory.json` exists): start the brief file with this properties block, filled in, before `# Brief`. Plans start with the same block with `type: plan` and without `to`.
+
+```yaml
+---
+type: brief
+id: <id>
+to: <role>
+status: open
+date: <YYYY-MM-DD>
+created: <YYYY-MM-DD>
+tags:
+  - agentic-team
+  - brief
+---
+```

@@ -43,7 +43,7 @@ export function checkReadme(text, file, { opts, roles }) {
         const t = toks[k];
         if (t.startsWith('--')) {
           if (!opts.has(t)) problems.push(`line ${n}: unknown option ${t}`);
-          if (t === '--target') k++;
+          if (t === '--target' || t === '--memory') k++;
         } else if (!roleOk(t) && t !== '<role...>') {
           problems.push(`line ${n}: unknown role or argument ${t}`);
         }

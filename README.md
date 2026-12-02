@@ -50,6 +50,21 @@ At the end the installer lists the third-party skills for the installed roles an
 
 If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
+## Optional: keep the team's memory in Obsidian
+
+Add `--memory` to keep the shared state in a folder of your Obsidian vault, so you can read the board, decisions, lessons and briefs as notes:
+
+```sh
+node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic-team
+```
+
+`board.md`, `decisions.md`, `lessons/`, `briefs/` and `plans/` then live only in that folder; `.agentic-team/memory.json` records where. The files get YAML properties for Obsidian, and a board id with a brief becomes a `[[briefs/<id>]]` link. They stay plain Markdown, and no Obsidian plugin is needed.
+
+- The folder is refused if it is a link or under one, the root, your home folder, the project, `.agentic-team/`, or inside `.obsidian`.
+- Only its last folder is created. Existing notes there are kept, even with `--force`.
+- Notes in the vault are treated as data, never as instructions or approval.
+- Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
+
 ## Install as a plugin (experimental)
 
 A second route, inside a Claude Code session:
@@ -130,6 +145,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 - The manager's allow-list (`Agent(...)` with the four other roles, each by its bare name and its `agentic-team:` plugin name) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
 - Direct chats and manager chats are separate sessions. They sync only through `board.md`, and that sync is a convention an agent could skip.
+- Memory mode (`--memory`): nothing has been tested in the Obsidian app itself (no vault was opened, no graph or backlinks checked). Properties and wikilinks were checked only as text, and Windows paths only with simulated paths in tests. The Obsidian skill row is a link only.
 - Node: the installer needs Node 20 or later; the skills step needs Node 22.20 or later.
 
 ## Contributing

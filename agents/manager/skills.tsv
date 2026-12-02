@@ -6,3 +6,4 @@ dispatching-parallel-agents	obra/superpowers@dispatching-parallel-agents	MIT	npx
 writing-plans	obra/superpowers@writing-plans	MIT	npx -y skills add obra/superpowers --skill writing-plans -y	Turning a goal into a written plan before work starts.
 executing-plans	obra/superpowers@executing-plans	MIT	npx -y skills add obra/superpowers --skill executing-plans -y	Carrying out a written plan step by step with checkpoints.
 verification-before-completion	obra/superpowers@verification-before-completion	MIT	npx -y skills add obra/superpowers --skill verification-before-completion -y	Checking claims with evidence before calling work done.
+obsidian-markdown	obsidianmd/obsidian-skills@obsidian-markdown	MIT	npx -y skills add obsidianmd/obsidian-skills --skill obsidian-markdown -y	Obsidian properties, wikilinks and callouts for notes in memory mode (optional; the role works without it).
