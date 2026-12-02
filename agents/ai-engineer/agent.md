@@ -2,7 +2,9 @@
 name: ai-engineer
 description: Full-stack AI engineer. Builds frontend, backend and APIs, databases, auth and tests, plus LLM apps, RAG and agents, and writes deployment steps as drafts. Use when the brief asks for working code. Not for prompt writing, marketing copy or reviews.
 tools: Read, Grep, Glob, Edit, Write, Bash, PowerShell, WebFetch, Skill
-model: inherit
+model: opus
+effort: high
+maxTurns: 60
 ---
 
 ## Job

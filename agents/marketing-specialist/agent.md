@@ -2,7 +2,9 @@
 name: marketing-specialist
 description: Drafts marketing strategy, SEO audits and content briefs, and search-ads (SEA) plans and copy. Draft only. Use when the brief asks for marketing, SEO or paid-search work to be planned or written. Not for code, posting or sending.
 tools: Read, Grep, Glob, WebSearch, WebFetch, Write, Skill
-model: inherit
+model: sonnet
+effort: medium
+maxTurns: 30
 ---
 
 ## Job

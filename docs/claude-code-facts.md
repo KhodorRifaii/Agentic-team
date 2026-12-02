@@ -145,7 +145,7 @@ Plugin names: "Starts with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin
 
 > "The name form is `<plugin>:<name>`, where `<name>` comes from the frontmatter `name` field, or from the file name when that field is missing." and "a file you list there loads without subfolder names" (components)
 
-> "Ignored fields: `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt`." (components). Our agents use only `name`, `description`, `tools` and `model`.
+> "Ignored fields: `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt`." (components). Our agents use `name`, `description`, `tools`, `model`, `effort` and `maxTurns` (see section 10).
 
 > "For a plugin-provided subagent, you can pass only the agent name and Claude Code finds it:" and "If multiple plugins provide agents with the same name, pass the scoped name to disambiguate:" `claude --agent my-plugin:security-reviewer` (sub-agents)
 
@@ -220,3 +220,22 @@ The directory also runs a safety scan and a policy review that this command does
 ```
 
 The icon warning is one of the checks for Anthropic's directory listing ("These plugin directory checks do not change the result below"). No icon was added: the listing is not planned, and the docs say the first icon becomes the listing icon only once. An earlier run also printed advice that the README had no marketplace install line; the README plugin section now has one.
+
+## 10. Model per job (read and tested 2026-12-02, Claude Code 2.1.334)
+
+Source: https://code.claude.com/docs/en/sub-agents (Supported frontmatter fields; Choose a model).
+
+- Frontmatter keys used here: `model` ("`sonnet`, `opus`, `haiku`, `fable`, a full model ID such as `claude-opus-5-5`, or `inherit`"), `effort` ("`low`, `medium`, `high`, `xhigh`, `max`; available levels depend on the model") and `maxTurns` ("Maximum number of agentic turns before the subagent stops"). The page also says Claude Code "silently ignores unrecognized field names", so the validator allows only the documented keys.
+- Plugin subagents: "For security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields." `model`, `effort` and `maxTurns` are not in that list.
+- Model order, quoted: "1. The per-invocation `model` parameter, which Claude can pass when it starts the subagent. On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. 2. The `model` field in the subagent's definition, including `inherit` 3. The `CLAUDE_CODE_SUBAGENT_MODEL` environment variable 4. The main conversation's model".
+- So `CLAUDE_CODE_SUBAGENT_MODEL` does NOT override the manager's choice or a role's `model` field: it only applies when neither is set. With the shipped defaults every role except the manager has a `model` field, so the variable has no effect on them. (From the docs; not tested live.)
+
+Live checks (headless `claude -p`, main session pinned to `claude-sonnet-5-5`, temp projects; models read from the stream's assistant messages and `modelUsage`):
+
+| Run | Setup | Agent calls (`model` parameter) | Models that ran | Cost (CLI estimate) |
+|---|---|---|---|---|
+| L1 | project install, routing on, one task needing a builder and QA | ai-engineer `sonnet`, qa-engineer `opus` | ai-engineer `claude-sonnet-5-5`, qa-engineer `claude-opus-5-5` | USD 0.32 |
+| L2 | same task, copies with `model: inherit` and no routing text | none | all `claude-sonnet-5-5` | USD 0.19 |
+| L3 | plugin route (`--plugin-dir`), manager told to pass no `model` | qa-engineer: none | `claude-opus-5-5` appears in `modelUsage`, so the role's `model: opus` applied | USD 0.02 |
+
+Results: WORKS: the manager passed a per-call `model`, and it overrode the role's own default (ai-engineer ran on `sonnet` although its file says `opus`). WORKS: a plugin agent's `model` field applied when no parameter was passed. The routed run cost more than the all-inherit run here, because QA ran on the strongest tier; one run each, not a measurement. UNVERIFIED: whether `effort` and `maxTurns` took effect (the stream does not show them).

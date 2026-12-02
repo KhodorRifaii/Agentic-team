@@ -8,6 +8,7 @@
 - **Limits:** <what not to touch; approval rules from `.agentic-team/shared/approvals.md` apply>
 - **Output format:** <exact shape and length cap of the reply>
 - **Skills:** <names of skills that fit; the agent must still work without them>
+- **Model:** <alias passed to the Agent tool, and a one-line reason by job; or `default` for the role's own model>
 
 Memory mode only (`.agentic-team/memory.json` exists): start the brief file with this properties block, filled in, before `# Brief`. Plans start with the same block with `type: plan` and without `to`.
 

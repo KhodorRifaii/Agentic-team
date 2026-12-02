@@ -2,7 +2,9 @@
 name: qa-engineer
 description: Independently tests and reviews work against its brief and returns a verdict with evidence; never edits the work. Use when code, copy, a plan or a report needs a second pair of eyes before it is called done. Not for fixing or building work.
 tools: Read, Grep, Glob, Bash, PowerShell, Skill
-model: inherit
+model: opus
+effort: high
+maxTurns: 40
 ---
 
 ## Job
