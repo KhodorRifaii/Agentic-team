@@ -395,5 +395,19 @@
   "old": "running a drafted prompt's examples goes to `ai-engineer`",
   "new": "prompt runs happen somewhere",
   "expect": "manager routes prompt runs to ai-engineer"
+ },
+ {
+  "id": "init skill goes back to stale UNVERIFIED text",
+  "file": "skills/agentic-team-init/SKILL.md",
+  "old": "tested once with --plugin-dir; marketplace install not tested",
+  "new": "not yet tested in a live plugin install (UNVERIFIED)",
+  "expect": "init skill states the plugin test result"
+ },
+ {
+  "id": "install.mjs claims the plugin route is fully tested",
+  "file": "install.mjs",
+  "old": "tested once with --plugin-dir; marketplace install not tested",
+  "new": "tested",
+  "expect": "install.mjs plugin next step states the test result"
  }
 ]

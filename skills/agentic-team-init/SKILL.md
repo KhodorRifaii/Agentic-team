@@ -40,7 +40,7 @@ What the installer guarantees, so you can tell the human:
 
 ## Finish
 
-Report in 4 lines or fewer: where the files were created, the next command (`claude --agent agentic-team:manager`), and that starting plugin agents this way and the manager's limit on which agents it may start are not yet tested in a live plugin install (UNVERIFIED).
+Report in 4 lines or fewer: where the files were created, the next command (`claude --agent agentic-team:manager`), and that the plugin route was tested once with --plugin-dir; marketplace install not tested.
 
 ## Limits
 

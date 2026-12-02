@@ -348,7 +348,7 @@ test('state-only: creates the team files and drafts/, no .claude/, plugin-scoped
   assert.ok(fs.readFileSync(path.join(t, '.agentic-team', 'bin', 'qa-engineer'), 'utf8').includes('exec claude --agent agentic-team:qa-engineer "$@"'));
   assert.ok(fs.readFileSync(path.join(t, '.agentic-team', 'bin', 'qa-engineer.cmd'), 'utf8').includes('call claude --agent agentic-team:qa-engineer %*'));
   assert.doesNotMatch(r.out, /^RUN /m);
-  assert.match(r.out, /UNVERIFIED: not yet tested in a live plugin install/);
+  assert.match(r.out, /tested once with --plugin-dir; marketplace install not tested/);
 });
 
 test('state-only: a second run changes nothing; an existing board.md stays byte-identical', async () => {

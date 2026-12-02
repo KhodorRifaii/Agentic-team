@@ -228,6 +228,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   needInSection(iText, IN, 'Install', 'init skill states the symlink refusal', 'It refuses to write through a symlink');
   needInSection(iText, IN, 'Find the project', 'init skill never targets the plugin folder', 'Never use a folder inside `${CLAUDE_PLUGIN_ROOT}`');
   needInSection(iText, IN, 'Find the project', 'init skill never targets the root or home folder', 'Never use the file system root');
+  needInSection(iText, IN, 'Finish', 'init skill states the plugin test result (tested once, marketplace not tested)', 'tested once with --plugin-dir; marketplace install not tested');
+  check(exists('install.mjs') && read('install.mjs').includes('tested once with --plugin-dir; marketplace install not tested'), 'install.mjs plugin next step states the test result (tested once, marketplace not tested)');
   check(fmGet(iText, 'disable-model-invocation') === 'true', 'init skill sets disable-model-invocation: true (only the human starts it)');
   check(!/writeFileSync|>>|\bcp\b|mkdir/.test(iText), 'init skill has no file-writing commands of its own (it runs install.mjs)');
 

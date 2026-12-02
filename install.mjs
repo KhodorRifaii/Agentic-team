@@ -281,7 +281,7 @@ export async function main(argv, io) {
       else out(`Created team files for ${n} in ${where}. Agents and skills come from the plugin.`);
       if (!o.dry) {
         const first = roles.includes('manager') ? 'manager' : roles[0];
-        out(`Next: claude --agent ${PLUGIN_NAME}:${first}${shown === '.' ? '' : ` (from ${shown})`} (UNVERIFIED: not yet tested in a live plugin install)`);
+        out(`Next: claude --agent ${PLUGIN_NAME}:${first}${shown === '.' ? '' : ` (from ${shown})`} (tested once with --plugin-dir; marketplace install not tested)`);
         out('Add .agentic-team/ to .gitignore if you do not want it committed.');
       }
       return;
