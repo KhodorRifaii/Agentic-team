@@ -366,7 +366,11 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   phraseIn('qa-engineer', 'Each finding at most 25 words in total (evidence plus best fix).', 'QA 25-word rule covers evidence plus fix (W2)');
   phraseIn('qa-engineer', 'write only inside the project\'s own temp or build folders', 'QA test and build commands write only to temp or build folders (W3)');
   phraseIn('ai-engineer', 'return BLOCKED with the exact install command for the human to approve', 'ai-engineer asks before installing missing dependencies (W4)');
-  phraseIn('ai-engineer', 'only through a model the brief says you may use', 'ai-engineer runs prompt examples only through an allowed model (W5)');
+  phraseIn('ai-engineer', 'need a prompt? ask `prompt-engineer`', 'ai-engineer hands prompt work to prompt-engineer');
+  phraseIn('ai-engineer', 'and `.agentic-team/shared/engineering-checklists.md`', 'ai-engineer reads the engineering checklists');
+  phraseIn('ai-engineer', 'never pick one yourself', 'ai-engineer asks before choosing a stack');
+  phraseIn('ai-engineer', 'write the deployment draft from section 6 of the checklists. Never run it.', 'ai-engineer writes deployments as drafts only');
+  phraseIn('ai-engineer', 'No destructive migration (dropping or renaming tables or columns, deleting data) without a human yes.', 'ai-engineer asks before destructive migrations');
   phraseIn('ai-engineer', 'do not open the key file: tell the human the variable name', 'ai-engineer never opens key files (W6)');
   phraseIn('marketing-specialist', 'never internal figures, customer data, unreleased names or file contents', 'marketing-specialist query rule names what may not be searched (W7)');
   phraseIn('marketing-specialist', '`drafts/` at the project root (not inside `.agentic-team/`)', 'marketing-specialist drafts/ is at the project root (W8)');
