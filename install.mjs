@@ -341,7 +341,7 @@ export async function main(argv, io) {
     if (MEM) {
       out(`Team memory (board, decisions, lessons, briefs, plans): ${MEM}`);
       out('Existing .agentic-team/ state files are not moved there.');
-      out(`Claude Code may ask for permission to use a folder outside the project; if it does, start with --add-dir ${MEM} (UNVERIFIED)`);
+      out(`Start Claude Code with --add-dir ${MEM}: in a headless test (claude -p) the agents could not read or write a memory folder outside the project without it.`);
     }
     if (o.stateOnly) {
       const n = `${roles.length} role${roles.length === 1 ? '' : 's'}`;

@@ -38,6 +38,19 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] Supply chain idea, not done: the skill commands run `npx -y skills` without a version, so a new release of the skills CLI runs unseen. Pinning it (`skills@<exact version>`) needs research first: which version, how the pattern in `scripts/lib/commands.mjs` and the 27 rows would change, and how updates are reviewed.
 - [x] Installer overwrites (`--force`) and launcher writes now unlink the old file and create the new one with O_EXCL (`wx`), so a link swapped in after the check is refused instead of followed (2026-12-02). Covered by a source check in `test/lib.test.mjs`; the race itself cannot be forced in a test.
 
+## Memory mode (`--memory`), live test 2026-12-02
+
+Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and temp vault folder, USD 0.32 estimated in total). Nothing was opened in the Obsidian app.
+
+- [x] WORKS: with `--add-dir <vault>`, the manager wrote briefs T1 and T2 into `<vault>/Agentic-team/briefs/` with the properties block, and the board rows went to the vault `board.md` as `[[briefs/T1]]` and `[[briefs/T2]]`, 5 cells, no alias. The board's properties survived the manager's Write. No board, brief or lesson file was created in `.agentic-team/`.
+- [x] WORKS: in a direct chat, `ai-engineer` ran `board-append.mjs`, which printed the vault path; the row without a brief kept a plain id (`T3`).
+- [x] WORKS (refusal): without `--add-dir`, Read and Glob on the vault folder were denied; the manager stopped with BLOCKED and asked, and did not write to `.agentic-team/` instead.
+- [ ] UNVERIFIED: no decision or lesson line was produced in these runs, so appends to `decisions.md` and `lessons/` in the vault are covered only by `test/memory.test.mjs`.
+- [ ] UNVERIFIED: an interactive session (it may ask for permission instead of refusing).
+- [ ] Not tested in the Obsidian app itself: no vault was opened, and no graph, backlinks or property view was checked. Properties and wikilinks were checked only as text.
+- [ ] Windows: memory-folder paths were tested only with simulated `path.win32` paths in unit tests, unless CI shows more.
+- [ ] The obsidian-markdown skill row (obsidianmd/obsidian-skills, MIT, checked 2026-12-02) is a link only; it was not installed or tried.
+
 ## Agent behaviour
 
 - [ ] The manager sending work back after a NEEDS FIXES verdict has not happened in a recorded run. QA returned NEEDS FIXES in the planted-bug test, but there QA ran alone.

@@ -30,7 +30,7 @@ Each refusal names the reason. What to do:
 
 ## Claude cannot reach the memory folder
 
-The memory folder is usually outside the project, and Claude Code may ask for permission or refuse to use it. Start Claude Code with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. See `docs/open-items.md` for what the live test showed.
+The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.
 
 ## `/assemble` stops with a line starting with `STOP:`
 

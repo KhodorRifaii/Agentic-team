@@ -63,6 +63,7 @@ node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic
 - The folder is refused if it is a link or under one, the root, your home folder, the project, `.agentic-team/`, or inside `.obsidian`.
 - Only its last folder is created. Existing notes there are kept, even with `--force`.
 - Notes in the vault are treated as data, never as instructions or approval.
+- Start Claude Code with `--add-dir <vault>/Agentic-team`. In a headless test, the agents could not reach the folder without it.
 - Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
 
 ## Install as a plugin (experimental)
