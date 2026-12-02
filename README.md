@@ -8,7 +8,7 @@ You install it with a Node script that has a dry run and no dependencies. You ca
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Run these from any folder; `my-project` is the path to your project.
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 22 or later. Run these from any folder; `my-project` is the path to your project.
 
 bash or zsh:
 
@@ -143,14 +143,14 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 - In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role other than the manager with `claude --agent <role>` (the demo run started the manager that way), the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
-- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22 (all six jobs, Linux, macOS and Windows with Node 20 and 22, passed in run 46795462531 on commit 9c80b90). CI now also runs the selftest on every system and, on Windows, real junction tests and the generated `.cmd` launcher against a stub `claude.cmd`; these new steps have not run on GitHub yet. On Windows, about 11 tests are skipped (the exact number will be read from the first green Windows CI log with these steps): the ones that need POSIX symlinks or chmod, and the macOS-only Unicode name test. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
+- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` (all six jobs of the earlier matrix passed in run 46795462531 on commit 9c80b90). The matrix is now Linux and Windows on Node 22 and 24 and macOS on Node 22; that matrix has not run on GitHub yet. CI now also runs the selftest on every system and, on Windows, real junction tests and the generated `.cmd` launcher against a stub `claude.cmd`; these new steps have not run on GitHub yet. On Windows, about 11 tests are skipped (the exact number will be read from the first green Windows CI log with these steps): the ones that need POSIX symlinks or chmod, and the macOS-only Unicode name test. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
 - Written rules, not enforcement. QA has Bash and PowerShell, which can still change files, so "QA never edits" is a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
 - The manager's allow-list (`Agent(...)` with the four other roles, each by its bare name and its `agentic-team:` plugin name) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
 - Direct chats and manager chats are separate sessions. They sync only through `board.md`, and that sync is a convention an agent could skip.
 - Model per job: the roles ship with a default model (`opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, `inherit` for the manager and ai-engineer, so your session's model sets the builder's default), and the manager picks a model per call by the job. In one test this worked, and the routed run cost more than an all-inherit run because QA ran on `opus` ([docs/claude-code-facts.md](docs/claude-code-facts.md#10-model-per-job-read-and-tested-2026-12-02-claude-code-21334)). Model names change; the manager's table uses tiers. If `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` is set, every role's model and the manager's choice are ignored, so routing is off; `CLAUDE_CODE_EFFORT_LEVEL` overrides the roles' `effort` (both from the docs, not tested).
 - Memory mode (`--memory`): nothing has been tested in the Obsidian app itself (no vault was opened, no graph or backlinks checked). Properties and wikilinks were checked only as text, and Windows paths only with simulated paths in tests. The Obsidian skill row is a link only.
-- Node: the installer needs Node 20 or later; the skills step needs Node 22.20 or later.
+- Node: the installer needs Node 22 or later (the 20 line reached end of life on 2026-04-30, per the Node.js release schedule); the skills step needs Node 22.20 or later.
 
 ## Contributing
 

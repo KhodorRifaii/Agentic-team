@@ -549,7 +549,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const probs = checkReadme(read('README.md'), P('README.md'), helpOptions(root));
     check(!probs.length, 'README.md passes check-readme (options, roles, links, 180 lines, no hype words)', probs.slice(0, 3).join('; '));
     const rm = read('README.md');
-    check(rm.includes('pass in GitHub Actions on `windows-latest` with Node 20 and 22') && rm.includes('Not yet tried by hand on a real Windows machine') && rm.includes('junction handling and the plugin route are unverified'), 'README.md Limits states the Windows CI result and that Windows is not tried by hand');
+    check(rm.includes('pass in GitHub Actions on `windows-latest`') && rm.includes('Not yet tried by hand on a real Windows machine') && rm.includes('junction handling and the plugin route are unverified'), 'README.md Limits states the Windows CI result and that Windows is not tried by hand');
     // Honest-limits lines that must stay (a deleted line fails the build).
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
@@ -630,7 +630,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       return m ? m[1].split(',').map((x) => x.trim()).filter(Boolean).sort().join(',') : '';
     };
     check(listOf('os') === 'macos-latest,ubuntu-latest,windows-latest', 'workflow matrix runs ubuntu, macos and windows', `os: ${listOf('os')}`);
-    check(listOf('node') === '20,22', 'workflow matrix runs Node 20 and 22', `node: ${listOf('node')}`);
+    check(listOf('node') === '22,24', 'workflow matrix runs Node 22 and 24', `node: ${listOf('node')}`);
+    check(/exclude:\n\s+- os: macos-latest\n\s+node: 24\n/.test(wf), 'workflow runs macOS on Node 22 only (excludes macos-latest with Node 24)');
+    check(/^ {4}timeout-minutes: 15$/m.test(wf), 'workflow job has timeout-minutes: 15');
     check(!/continue-on-error/.test(wf), 'workflow has no continue-on-error');
     check(wl.some((l) => l.trim() === 'persist-credentials: false'), 'workflow checkout sets persist-credentials: false');
     check(!/pull_request_target/.test(wf), 'workflow never uses pull_request_target');

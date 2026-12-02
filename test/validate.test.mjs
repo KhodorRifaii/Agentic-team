@@ -183,7 +183,7 @@ test('the README rules are part of the validator', () => {
   assert.ok(fails(validate(root2)).some((x) => x.includes('Windows is not tried by hand')));
   const root4 = repoCopy();
   const rd4 = path.join(root4, 'README.md');
-  fs.writeFileSync(rd4, fs.readFileSync(rd4, 'utf8').replace('pass in GitHub Actions on `windows-latest` with Node 20 and 22', 'pass everywhere'));
+  fs.writeFileSync(rd4, fs.readFileSync(rd4, 'utf8').replace('pass in GitHub Actions on `windows-latest`', 'pass everywhere'));
   assert.ok(fails(validate(root4)).some((x) => x.includes('Windows CI result')));
   const root3 = repoCopy();
   const ex = path.join(root3, 'examples', 'brief.md');
@@ -207,7 +207,7 @@ const readmeMutations = [
   ['the board.md sync limit is removed', (t) => t.replace('They sync only through `board.md`', 'They sync'), 'sync only through board.md'],
   ['a shields.io badge is added', (t) => t.replace('# Agentic-team\n', '# Agentic-team\n\n![tests](https://img.shields.io/badge/tests-passing-green)\n'), 'no shields.io badge'],
   ['a star count is added', (t) => t + '\nOver 100 stars on GitHub.\n', 'no shields.io badge and no star count'],
-  ['the README Node version changes', (t) => t.replace('Node.js 20 or later', 'Node.js 18 or later'), 'README.md Node versions match'],
+  ['the README Node version changes', (t) => t.replace('Node.js 22 or later', 'Node.js 18 or later'), 'README.md Node versions match'],
   ['the skills Node version changes', (t) => t.replace('the skills step needs Node 22.20 or later', 'the skills step needs Node 22 or later'), 'README.md Node versions match'],
 ];
 for (const [name, mutate, expect] of readmeMutations) {
@@ -225,7 +225,7 @@ for (const [name, mutate, expect] of readmeMutations) {
 test('README rule bites: package.json engines change without a README update', () => {
   const root = repoCopy();
   const pj = path.join(root, 'package.json');
-  fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=20"', '">=22"'));
+  fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=22"', '">=24"'));
   assert.ok(fails(validate(root)).some((x) => x.includes('README.md Node versions match')));
 });
 
@@ -242,7 +242,9 @@ const ciMutations = [
   ['an email in SECURITY.md', 'SECURITY.md', (t) => t + `\nWrite to ${['security', 'example.org'].join('@')}.\n`, 'SECURITY.md has no email address'],
   ['SECURITY.md loses private reporting', 'SECURITY.md', (t) => t.split('private vulnerability reporting').join('issues'), 'private vulnerability reporting'],
   ['windows dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('[ubuntu-latest, macos-latest, windows-latest]', '[ubuntu-latest, macos-latest]'), 'ubuntu, macos and windows'],
-  ['Node 20 dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('node: [20, 22]', 'node: [22]'), 'Node 20 and 22'],
+  ['Node 24 dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('node: [22, 24]', 'node: [22]'), 'Node 22 and 24'],
+  ['macOS back on every Node version', '.github/workflows/validate.yml', (t) => t.replace('        exclude:\n          - os: macos-latest\n            node: 24\n', ''), 'macOS on Node 22 only'],
+  ['job timeout back to 10 minutes', '.github/workflows/validate.yml', (t) => t.replace('    timeout-minutes: 15', '    timeout-minutes: 10'), 'timeout-minutes: 15'],
   ['permissions widened', '.github/workflows/validate.yml', (t) => t.replace('  contents: read', '  contents: write'), 'contents: read only'],
   ['pull_request_target added', '.github/workflows/validate.yml', (t) => t.replace('  pull_request:\n', '  pull_request_target:\n'), 'never uses pull_request_target'],
   ['a secret used', '.github/workflows/validate.yml', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          TOKEN: ${{ secrets.TOKEN }}'), 'no secrets'],
@@ -276,12 +278,12 @@ test('CI behaviour: without .private-words the scan is skipped (not failed) and 
 });
 
 const ciMutations2 = [
-  ['continue-on-error added', (t) => t.replace('    timeout-minutes: 10', '    timeout-minutes: 10\n    continue-on-error: true'), 'no continue-on-error'],
+  ['continue-on-error added', (t) => t.replace('    timeout-minutes: 15', '    timeout-minutes: 15\n    continue-on-error: true'), 'no continue-on-error'],
   ['github.token used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          T: ${{ github.token }}'), 'no secrets or token'],
   ['GITHUB_TOKEN used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          GITHUB_TOKEN: x'), 'no secrets or token'],
   ['persist-credentials removed', (t) => t.replace('        with:\n          persist-credentials: false\n', ''), 'persist-credentials: false'],
-  ['matrix reordered (must still pass)', (t) => t.replace('node: [20, 22]', 'node: [22, 20]').replace('[ubuntu-latest, macos-latest, windows-latest]', '[windows-latest, ubuntu-latest, macos-latest]'), null],
-  ['matrix gains an extra node', (t) => t.replace('node: [20, 22]', 'node: [20, 22, 18]'), 'Node 20 and 22'],
+  ['matrix reordered (must still pass)', (t) => t.replace('node: [22, 24]', 'node: [24, 22]').replace('[ubuntu-latest, macos-latest, windows-latest]', '[windows-latest, ubuntu-latest, macos-latest]'), null],
+  ['matrix gains an extra node', (t) => t.replace('node: [22, 24]', 'node: [20, 22, 24]'), 'Node 22 and 24'],
 ];
 for (const [name, mutate, expect] of ciMutations2) {
   test(`workflow rule: ${name}`, () => {

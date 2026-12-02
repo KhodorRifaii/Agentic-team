@@ -115,7 +115,7 @@ Decision: the shell might be POSIX or PowerShell, so the board and lesson recipe
 
 `npm view skills engines` (2026-12-01) prints `{ node: '>=22.20.0' }` for skills 1.9.1. The docs say the npm package of Claude Code "requires Node.js 22 or later" (https://code.claude.com/docs/en/setup); the native installer does not need Node.
 
-Decision (the maintainer's): `package.json` sets `"engines": { "node": ">=20" }` for this repo's own code, which uses only long-standing Node APIs. Node 18 and 20 were not run locally (only Node 24); the Step 6 CI matrix runs Node 20 and 22. Before it runs any skill command, `install.mjs` checks the running Node against the skills CLI's `>=22.20.0`: on an older Node the files are still copied, the skill step is skipped with a warning, and the exit code is 1.
+Update 2026-12-02: Node 20 reached end of life on 2026-04-30 ("end": "2026-04-30" for v20 in https://raw.githubusercontent.com/nodejs/Release/main/schedule.json, read 2026-12-02; v22 ends 2027-04-30, v24 2028-04-30). `engines` is now `>=22` and CI runs Node 22 and 24 (macOS: 22 only). Earlier decision (the maintainer's): `package.json` set `"engines": { "node": ">=20" }` for this repo's own code, which uses only long-standing Node APIs. Node 18 and 20 were not run locally (only Node 24); the Step 6 CI matrix runs Node 20 and 22. Before it runs any skill command, `install.mjs` checks the running Node against the skills CLI's `>=22.20.0`: on an older Node the files are still copied, the skill step is skipped with a warning, and the exit code is 1.
 
 ### 8.7 Long paths
 

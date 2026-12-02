@@ -6,14 +6,14 @@ Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). It al
 
 ## Before you start
 
-You need Node.js 20 or later and git. Run the checks once on a fresh clone:
+You need Node.js 22 or later and git. Run the checks once on a fresh clone:
 
 ```sh
 node --test
 node scripts/validate.mjs
 ```
 
-Both must pass before you open a pull request. CI runs the same two commands on Linux, macOS and Windows with Node 20 and 22. If you add files, also run `node scripts/build-skills-md.mjs --check` and `node scripts/check-readme.mjs`. After you commit, `node scripts/selftest.mjs` checks a clean clone of your last commit end to end.
+Both must pass before you open a pull request. CI runs the same two commands, plus the selftest, on Linux and Windows with Node 22 and 24 and on macOS with Node 22. If you add files, also run `node scripts/build-skills-md.mjs --check` and `node scripts/check-readme.mjs`. After you commit, `node scripts/selftest.mjs` checks a clean clone of your last commit end to end.
 
 ## Add a role
 

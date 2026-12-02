@@ -42,7 +42,7 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 
 `node install.mjs <role ...>` or `node install.mjs --all` copies the files above into a project. It checks every third-party skill command against one pattern before it writes anything, refuses to write through a symlink, never overwrites lessons, `board.md` or `decisions.md`, and asks before it runs any skill command. `--dry-run` prints the plan and changes nothing. `--global` puts agents and skills in your user Claude folder; the team state stays in the project.
 
-The installer runs on Node 20 or later. The skills step needs Node 22.20 or later, because the skills CLI requires it; on an older Node the files are copied and the skills step stops with a warning.
+The installer runs on Node 22 or later. The skills step needs Node 22.20 or later, because the skills CLI requires it; on an older Node the files are copied and the skills step stops with a warning.
 
 ## Optional memory mode (Obsidian)
 
