@@ -76,14 +76,17 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
     step('SKILLS.md is up to date', () => lastLine(must(node(['scripts/build-skills-md.mjs', '--check'], clone), 'build-skills-md --check').stdout));
     step('README check passes', () => lastLine(must(node(['scripts/check-readme.mjs'], clone), 'check-readme').stdout));
 
-    const rows = fs.readdirSync(path.join(clone, 'agents')).reduce((n, r) => {
+    // Distinct install commands: a skill linked by two roles is listed and run once.
+    const cmdSet = new Set();
+    for (const r of fs.readdirSync(path.join(clone, 'agents'))) {
       const t = path.join(clone, 'agents', r, 'skills.tsv');
-      return n + (fs.existsSync(t) ? fs.readFileSync(t, 'utf8').split(/\r?\n/).slice(1).filter((l) => l.trim()).length : 0);
-    }, 0);
+      if (fs.existsSync(t)) for (const l of fs.readFileSync(t, 'utf8').split(/\r?\n/).slice(1)) if (l.trim()) cmdSet.add(l.split('\t')[3]);
+    }
+    const rows = cmdSet.size;
     step('dry run changes nothing and lists every skill command', () => {
       const r = must(node(['install.mjs', '--all', '--dry-run', '--target', target], clone), 'install --dry-run');
       const runs = (r.stdout.match(/^RUN /gm) || []).length;
-      if (runs !== rows) throw new Error(`${runs} RUN lines for ${rows} skills.tsv rows`);
+      if (runs !== rows) throw new Error(`${runs} RUN lines for ${rows} distinct skill commands`);
       if (fs.existsSync(target)) throw new Error('the dry run created the target');
       return `${runs} RUN lines`;
     });
