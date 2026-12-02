@@ -676,5 +676,39 @@
   "file": ".github/dependabot.yml",
   "delete": true,
   "expect": "dependabot updates only github-actions, weekly"
+ },
+ {
+  "id": "plugin hooks.json points somewhere else",
+  "file": "hooks/hooks.json",
+  "old": "${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs",
+  "new": "${CLAUDE_PLUGIN_ROOT}/other.mjs",
+  "expect": "plugin hooks/hooks.json holds exactly the guardrail entry"
+ },
+ {
+  "id": "plugin hooks.json gains a shell-form hook",
+  "file": "hooks/hooks.json",
+  "old": "\"command\": \"node\",",
+  "new": "\"command\": \"node evil.mjs\",",
+  "expect": "plugin hooks/hooks.json holds exactly the guardrail entry"
+ },
+ {
+  "id": "guard loses the not-a-sandbox sentence",
+  "file": "scripts/hooks/guard.mjs",
+  "old": "A GUARDRAIL, NOT A SANDBOX",
+  "new": "A SANDBOX",
+  "expect": "says it is a guardrail, not a sandbox"
+ },
+ {
+  "id": "project hook path changes",
+  "file": "scripts/lib/settings.mjs",
+  "old": "'${CLAUDE_PROJECT_DIR}/.agentic-team/bin/hooks/guard.mjs'",
+  "new": "'.agentic-team/guard.mjs'",
+  "expect": "project settings hook points to the installed guard"
+ },
+ {
+  "id": "guard deleted",
+  "file": "scripts/hooks/guard.mjs",
+  "delete": true,
+  "expect": "scripts/hooks/guard.mjs exists"
  }
 ]

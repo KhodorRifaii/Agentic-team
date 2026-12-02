@@ -38,6 +38,10 @@ The memory folder may not be under a link, so use the folder's real path:
 - iCloud Drive: pass the real path under `~/Library/Mobile Documents/`, not a shortcut or alias.
 - Run `realpath <folder>` (or `pwd -P` inside it) to see the real path, and pass that. These paths are typical layouts, not tested here.
 
+## A tool call fails with "Agentic-team guardrail: ..."
+
+The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
+
 ## Claude cannot reach the memory folder
 
 The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.

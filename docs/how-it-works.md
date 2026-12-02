@@ -32,11 +32,18 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 |---|---|
 | Which tools a role has | Claude Code's `tools` field in the agent file |
 | The manager may start only the four other roles | The `Agent(...)` allow-list, only when the manager is the main session |
-| QA never edits | Written. QA has Bash and PowerShell, which can change files |
-| Draft-only, `drafts/` folder, no external action without your yes | Written instructions |
+| QA never edits | The guardrail hook refuses QA's Write and Edit outside the temp folder and `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`. QA's Bash and PowerShell can still change files |
+| `drafts/` folder for marketing | The guardrail hook refuses the marketing specialist's writes outside `drafts/` (tested once live) |
+| The manager writes only state files | The guardrail hook refuses the manager's writes outside the state folder |
+| No `git push`, `npm publish` or download piped into a shell by the builders | The guardrail hook matches the Bash command text; easy to get around |
+| Draft-only, no external action without your yes | Written instructions |
 | Board lines never shrink the file | `board-append.mjs` checks it; the manager's read-then-write-back rule is written |
 | Skill install commands match one allow-list pattern | The installer and the validator enforce it |
 | No install through a symlink, no overwrite without `--force` | The installer enforces it |
+
+## The guardrail hook
+
+`scripts/hooks/guard.mjs` runs before Write, Edit, MultiEdit, NotebookEdit and Bash calls. It takes the role from the hook input's `agent_type` and blocks a call by exiting 2 with the reason on stderr. Project install: the installer copies it to `.agentic-team/bin/hooks/` and merges one entry into `.claude/settings.json` (other settings and hooks stay; `--no-hooks` skips it; not with `--global` or `--state-only`). Plugin route: `hooks/hooks.json` runs it from the plugin folder, because plugin agents ignore hooks in their own frontmatter. It is a guardrail, not a sandbox: it matches paths and command text, and a variable, base64, another tool or another language gets around it. It stops honest mistakes, not a hostile model. When the role is unknown (no `agent_type`, for example a plain `claude` session), it allows the call and notes "role unknown".
 
 ## The installer
 

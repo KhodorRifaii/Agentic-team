@@ -175,7 +175,7 @@ No minimum version is stated for the two-step `/plugin marketplace add` then `/p
 
 > "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." (plugins/security)
 
-This plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts that run code by themselves. Its agents and skills still enter Claude's context as instructions.
+Update 2026-12-02: the plugin now ships one hook (`hooks/hooks.json`, the guardrail; see section 11). Earlier text: this plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts that run code by themselves. Its agents and skills still enter Claude's context as instructions.
 
 ### 9.6 Read-only plugin commands (confirmed in `claude plugin --help`, 2.1.333)
 
@@ -241,3 +241,15 @@ Live checks (headless `claude -p`, main session pinned to `claude-sonnet-5-5`, t
 | L3 | plugin route (`--plugin-dir`), manager told to pass no `model` | qa-engineer: none | inferred from `modelUsage`: `claude-opus-5-5` appears next to the main session's `claude-sonnet-5-5`, so the role's `model: opus` most likely applied (the subagent's own messages were not in the stream) | USD 0.02 |
 
 Results: WORKS: the manager passed a per-call `model`, and it overrode the role's own default (ai-engineer ran on `sonnet` although its file then said `opus`; after this test ai-engineer moved to `model: inherit`, so the human's session model sets the builder's default and the manager can still pick a tier). WORKS (inferred from `modelUsage`): a plugin agent's `model` field applied when no parameter was passed. The routed run cost more than the all-inherit run here, because QA ran on the strongest tier; one run each, not a measurement. UNVERIFIED: whether `effort` and `maxTurns` took effect (the stream does not show them).
+
+## 11. Hooks: the guardrail (read and tested 2026-12-02, Claude Code 2.1.334)
+
+Source: https://code.claude.com/docs/en/hooks.
+
+- Role field: "`agent_type` | Agent name (for example, `\"Explore\"` or `\"security-reviewer\"`). Present when the session uses `--agent` or the hook fires inside a subagent. For subagents, the subagent's type takes precedence over the session's `--agent` value."
+- Block: exit code 2 is a "Blocking error ... On events that can block, Claude Code stops the action. The message that comes with the block is your hook's stderr." For PreToolUse it "Blocks the tool call." Any other non-zero exit is a non-blocking error, so the guard uses exit 2. (The JSON `hookSpecificOutput.permissionDecision` form also exists; not used.)
+- Inputs: Write and Edit carry `tool_input.file_path` ("Absolute path to the file"); Bash carries `tool_input.command`. The NotebookEdit field name (`notebook_path`) was not found on the page: UNVERIFIED; the guard reads `file_path` or `notebook_path`.
+- Exec form: "Exec form runs when `args` is present ... There is no shell, so each `args` element is one argument exactly as written."
+- Plugins: the plugin manifest reference says `hooks/hooks.json` is the default hook file, wrapped in a top-level `"hooks"` key, and that hook commands resolve `${CLAUDE_PLUGIN_ROOT}` "Anywhere in `command` and `args`". The sub-agents page says plugin subagents ignore `hooks` in their frontmatter, which is why the plugin uses `hooks/hooks.json`.
+
+Live check (run G2: headless `claude -p --agent marketing-specialist`, project install in a temp folder, `--setting-sources project,local`): told to write `LAUNCH.md` at the project root, the Write call came back with "PreToolUse:Write hook error: ... Agentic-team guardrail: marketing-specialist may write only under <project>/drafts; refused: ..." and no file was written. So: WORKS: the project hook fired in `-p` mode in a folder that was never trusted interactively, `agent_type` was present for `--agent`, and `${CLAUDE_PROJECT_DIR}` was substituted inside `args`. In an earlier run (G1) the role refused on its own written rule and never called Write, so the hook did not need to act. No trust dialog appeared in `-p` mode; an interactive first run may show the workspace trust prompt (not tested). Not tested live: the plugin route's `hooks/hooks.json`, subagents started by the manager, Windows.

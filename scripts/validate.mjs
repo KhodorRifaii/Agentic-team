@@ -270,8 +270,16 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const eng = plugin.engines && plugin.engines['claude-code'];
     const engVer = typeof eng === 'string' ? (eng.match(/^>=(\d+\.\d+\.\d+)$/) || [])[1] : null;
     check(!!engVer && Object.keys(plugin.engines).length === 1 && exists('README.md') && read('README.md').includes(`Tested with Claude Code ${engVer}`), 'plugin.json engines is ">=<tested version>" and the README names that version', `engines: ${JSON.stringify(plugin.engines)}`);
-    const runDirs = ['bin', 'hooks', 'monitors', '.mcp.json', '.lsp.json'].filter((d) => exists(d));
-    check(!runDirs.length, 'plugin root has no bin/, hooks/, monitors/, .mcp.json or .lsp.json', runDirs.join(' '));
+    const runDirs = ['bin', 'monitors', '.mcp.json', '.lsp.json'].filter((d) => exists(d));
+    check(!runDirs.length, 'plugin root has no bin/, monitors/, .mcp.json or .lsp.json', runDirs.join(' '));
+    // hooks/ holds only hooks.json: the one guardrail entry, exec form, run from the plugin root.
+    let hj = null;
+    try { hj = JSON.parse(read('hooks/hooks.json')); } catch { hj = null; }
+    const hooksFiles = listFiles(root).filter((f) => f.startsWith('hooks/'));
+    const wantHooks = JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit|Bash', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'] }] }] } });
+    check(hooksFiles.join(' ') === 'hooks/hooks.json' && JSON.stringify(hj) === wantHooks, 'plugin hooks/hooks.json holds exactly the guardrail entry (exec form, ${CLAUDE_PLUGIN_ROOT})', hooksFiles.join(' '));
+    check(exists('scripts/hooks/guard.mjs') && read('scripts/hooks/guard.mjs').includes('A GUARDRAIL, NOT A SANDBOX'), 'scripts/hooks/guard.mjs exists and says it is a guardrail, not a sandbox');
+    check(exists('scripts/lib/settings.mjs') && read('scripts/lib/settings.mjs').includes("export const PROJECT_GUARD_ARG = '${CLAUDE_PROJECT_DIR}/.agentic-team/bin/hooks/guard.mjs';"), 'project settings hook points to the installed guard (exec form, ${CLAUDE_PROJECT_DIR})');
     // one source of truth: the manifest lists exactly the roster's agents/<role>/agent.md files
     const want = agents.map((a) => `./agents/${a.name}/agent.md`).sort();
     const got = Array.isArray(plugin.agents) ? [...plugin.agents].sort() : [];
@@ -570,6 +578,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
       ['no manager NEEDS FIXES loop shown', 'Neither shows the manager sending work back after a NEEDS FIXES verdict.'],
       ['refused compound shell commands', 'Claude Code refused many compound shell commands'],
+      ['hook is a guardrail, not a sandbox', 'The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
       ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],
