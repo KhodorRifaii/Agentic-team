@@ -456,3 +456,12 @@ test('.agentic-team/prompts/ is created only when prompt-engineer is installed (
   await run(['--all', '--state-only', '--target', t3]);
   assert.ok(fs.lstatSync(path.join(t3, '.agentic-team', 'prompts')).isDirectory());
 });
+
+test('a folder stored as NFD (café) and typed as NFC installs, not "symlinked target" (macOS)', { skip: process.platform !== 'darwin' && 'NFC/NFD name folding is a macOS file-system behaviour' }, async () => {
+  const base = tmpDir();
+  fs.mkdirSync(path.join(base, 'café'));
+  const r = await run(['manager', '--no-skills', '--yes', '--target', path.join(base, 'café')]);
+  assert.equal(r.code, 0, r.err);
+  assert.doesNotMatch(r.err, /symlinked target/);
+  assert.ok(fs.existsSync(path.join(base, 'café', '.claude', 'agents', 'manager.md')));
+});

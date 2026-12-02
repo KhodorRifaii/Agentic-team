@@ -23,7 +23,7 @@ class Refuse extends Error {}
 
 function same(a, b) {
   const ci = process.platform === 'win32' || process.platform === 'darwin';
-  return ci ? a.toLowerCase() === b.toLowerCase() : a === b;
+  return ci ? a.toLowerCase().normalize('NFC') === b.toLowerCase().normalize('NFC') : a === b;
 }
 
 // lstat plus a realpath check, so a junction that lstat does not report is still caught.

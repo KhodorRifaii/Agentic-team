@@ -8,11 +8,12 @@ export function realEnv() {
   return { fs: nodeFs, path: nodePath, platform: process.platform };
 }
 
-// win32 and darwin file systems are case-insensitive by default.
+// win32 and darwin file systems are case-insensitive by default, and macOS may
+// store a name in a different Unicode form (NFD) than the one typed (NFC).
 export function pathKey(p, env) {
   const n = env.path.normalize(env.path.resolve(p));
   const t = n.length > 1 && /[\\/]$/.test(n) && env.path.dirname(n) !== n ? n.slice(0, -1) : n;
-  return env.platform === 'win32' || env.platform === 'darwin' ? t.toLowerCase() : t;
+  return env.platform === 'win32' || env.platform === 'darwin' ? t.toLowerCase().normalize('NFC') : t;
 }
 
 export function samePath(a, b, env) {

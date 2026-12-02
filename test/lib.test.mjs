@@ -272,3 +272,13 @@ test('rewriteInPlace refuses when the opened file is not the file lstat saw (swa
   assert.throws(() => rewriteInPlace(f, 'x', spy), /changed while it was being opened/);
   assert.equal(fs.readFileSync(f, 'utf8'), 'keep\n');
 });
+
+test('pathKey treats NFC and NFD names as the same on darwin and win32, not on linux', () => {
+  const nfc = '/p/café';
+  const nfd = '/p/café';
+  for (const platform of ['darwin', 'win32']) {
+    const env = { path: path.posix, platform };
+    assert.equal(pathKey(nfc, env), pathKey(nfd, env), platform);
+  }
+  assert.notEqual(pathKey(nfc, { path: path.posix, platform: 'linux' }), pathKey(nfd, { path: path.posix, platform: 'linux' }));
+});
