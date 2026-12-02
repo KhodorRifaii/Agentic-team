@@ -467,6 +467,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     // Only claim phrases count, so neutral text such as "tests verified in CI" is fine.
     const CLAIM_RE = /\b(we|I)\s+(have\s+)?(ran|run|tested|verified|confirmed|checked|tried)\b|\b(was|were)\s+(tested|verified|confirmed|run)\s+by\s+us\b|\bran successfully\b|\bresults of our runs?\b/i;
     check(!CLAIM_RE.test(tl.split('\n').slice(1).join('\n')), 'docs/try-it-live.md claims no runs');
+    const route = section(tl, 'Solo or team: routing table').join('\n');
+    check((route.match(/^\| `[^`]+` \| (solo: [a-z-]+|team) \| [^|]+ \|$/gm) || []).length >= 5 && route.includes('Not run'), 'docs/try-it-live.md has a solo-or-team routing table with 5 prompts, marked not run');
+    check(exists('README.md') && read('README.md').includes('Solo mode: one file, one step or one role means a direct chat with that role.'), 'README.md states the solo-mode rule');
     const linkers = ['README.md', 'docs/open-items.md', 'examples/README.md'].filter((f) => !(exists(f) && read(f).includes('try-it-live.md)')));
     check(!linkers.length, 'docs/try-it-live.md is linked from the README, open items and examples', `not linked from: ${linkers.join(' ')}`);
   }

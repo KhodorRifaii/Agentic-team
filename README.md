@@ -108,6 +108,7 @@ To pick roles by answering a few questions instead, install with `--all` once an
 
 - Through the manager: `claude --agent manager`. It briefs the others, applies the QA gate and reports to you.
 - Directly with one role: `claude --agent <role>`, or the launcher `.agentic-team/bin/<role>` (`.agentic-team\bin\<role>.cmd` on Windows).
+- Solo mode: one file, one step or one role means a direct chat with that role. Use the manager only when the work splits into independent parts or ships something outside the project. The manager is told to send you back to solo mode for small tasks. Routing examples: [docs/try-it-live.md](docs/try-it-live.md#solo-or-team-routing-table).
 - In a direct chat there is no QA, so the role reports DONE, not ready.
 - Both modes read and write `.agentic-team/board.md`; the manager reads it before every report.
 - The approval rules are the same in both.

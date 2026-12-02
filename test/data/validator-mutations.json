@@ -558,5 +558,26 @@
   "old": "- **Model:** <alias passed to the Agent tool",
   "new": "- **Notes:** <",
   "expect": "brief template has the Model line"
+ },
+ {
+  "id": "routing table loses rows",
+  "file": "docs/try-it-live.md",
+  "old": "| `Add rate limiting to the API and update the deploy docs.` | team | Several files, and it changes how the service runs |\n",
+  "new": "",
+  "expect": "solo-or-team routing table with 5 prompts"
+ },
+ {
+  "id": "routing table claims a run",
+  "file": "docs/try-it-live.md",
+  "old": "Not run: these five",
+  "new": "These five",
+  "expect": "solo-or-team routing table with 5 prompts"
+ },
+ {
+  "id": "README loses the solo-mode rule",
+  "file": "README.md",
+  "old": "Solo mode: one file, one step or one role means a direct chat with that role.",
+  "new": "Solo mode exists.",
+  "expect": "README.md states the solo-mode rule"
  }
 ]
