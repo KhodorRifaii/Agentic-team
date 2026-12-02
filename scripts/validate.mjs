@@ -84,7 +84,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'README.md', 'docs/try-it-live.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
     'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/prompt-engineer-prompt.md', 'agents/prompt-engineer/agent.md',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
-    'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', 'docs/demo-run.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
+    'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', 'docs/demo-run.md', 'docs/plugin-test.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -260,7 +260,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   check(placeholders.length > 0, placeholders.length ? `template placeholders read (${placeholders.length})` : 'template placeholders read', 'none found in templates/agent/agent.md');
 
   const SECTIONS = 'Job|Use when / Do not use when|Inputs it needs|Process|Output format|Approval and limits|Skills|Lessons|Untrusted input|Board|Direct chat mode';
-  const MANAGER_ALLOW = ['ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer'].sort().join(' ');
+  // Bare names work for a project install; a plugin install names its agents agentic-team:<role>, so both sets are listed.
+  const MANAGER_OTHERS = ['ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer'];
+  const MANAGER_ALLOW = [...MANAGER_OTHERS, ...MANAGER_OTHERS.map((n) => `agentic-team:${n}`)].sort().join(' ');
   for (const f of agentFiles) {
     const role = path.basename(path.dirname(P(f)));
     const text = read(f);
@@ -282,7 +284,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     if (role === 'manager') {
       const ag = agentToks.filter((t) => t.startsWith('Agent('));
       const nms = ag.length === 1 ? ag[0].replace(/^Agent\(|\)$/g, '').split(',').map((x) => x.trim()).sort().join(' ') : '';
-      check(agentToks.length === 1 && ag.length === 1 && nms === MANAGER_ALLOW, 'manager tools: Agent( with exactly the four allowed names', `got: ${agentToks.join(' ')}`);
+      check(agentToks.length === 1 && ag.length === 1 && nms === MANAGER_ALLOW, 'manager tools: Agent( with exactly the four other roles, bare and agentic-team: scoped', `got: ${agentToks.join(' ')}`);
     } else {
       check(!agentToks.length, `no Agent or Task tool in ${role}`, `found: ${agentToks.join(' ')}`);
     }
@@ -471,8 +473,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     // The plugin section stays honest: untested, unverified names, the docs' security sentence.
     const plug = section(rm, 'Install as a plugin (experimental)').join('\n');
     for (const [label, phrase] of [
-      ['plugin route not tested', 'Not tested by us: nobody has installed this plugin in a real Claude Code yet.'],
-      ['plugin agent names unverified', 'are UNVERIFIED and need a live test'],
+      ['plugin route only partly tested', 'Tested only partly:'],
+      ['plugin marketplace install not tested', 'Not tested by us: installing from the marketplace, `/agentic-team:agentic-team-init` in a real session, and any real task through the plugin.'],
       ['plugin security sentence', '"A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges."'],
     ]) check(plug.includes(phrase), `README.md plugin section keeps: ${label}`, `missing: ${phrase}`);
     // No badges or star counts.
@@ -579,7 +581,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const mgr = agents.find((a) => a.name === 'manager');
   const mgrAgent = mgr && Array.isArray(mgr.tools) ? mgr.tools.find((t) => /^Agent\(/.test(t)) || '' : '';
   const mgrNames = mgrAgent.replace(/^Agent\(|\)$/g, '').split(',').map((x) => x.trim()).sort().join(' ');
-  check(mgrNames === coreNames.filter((n) => n !== 'manager').join(' '), 'roster.json manager allow-list names the four other core roles', mgrAgent);
+  const others = coreNames.filter((n) => n !== 'manager');
+  const pluginName = exists('.claude-plugin/plugin.json') ? (() => { try { return JSON.parse(read('.claude-plugin/plugin.json')).name; } catch { return ''; } })() : '';
+  check(mgrNames === [...others, ...others.map((n) => `${pluginName}:${n}`)].sort().join(' '), 'roster.json manager allow-list names the four other core roles, bare and plugin-scoped', mgrAgent);
   const crlf = texts.filter(([rel, t]) => !rel.endsWith('.cmd') && !rel.endsWith('.bat') && t.includes('\r\n')).map(([rel]) => rel);
   check(!crlf.length, 'text files use LF line endings (CRLF only in .cmd and .bat)', crlf.slice(0, 3).join(' '));
 

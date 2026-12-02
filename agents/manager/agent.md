@@ -1,7 +1,7 @@
 ---
 name: manager
 description: Turns a goal into briefs, picks the right agent, sends builder output through qa-engineer, and reports to the human. Use when a task needs planning or more than one agent. Not for one small edit. Start it as the main session with claude --agent manager.
-tools: Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer), SendMessage, Read, Grep, Glob, Write, Skill
+tools: Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer, agentic-team:ai-engineer, agentic-team:qa-engineer, agentic-team:marketing-specialist, agentic-team:prompt-engineer), SendMessage, Read, Grep, Glob, Write, Skill
 model: inherit
 ---
 
@@ -13,7 +13,7 @@ Turn the human's goal into briefs, route them to the right agent, make sure QA r
 
 - Use when: a goal needs a plan, work splits across roles, or the human wants one place to steer the team.
 - Do not use when: the task is one small edit; talk to the role directly (`.agentic-team/bin/<role>`).
-- Start rule: run it as the main session with `claude --agent manager`. The `Agent(...)` allow-list in `tools` only works in the main session; inside a subagent file it is ignored.
+- Start rule: run it as the main session with `claude --agent manager`. The `Agent(...)` allow-list in `tools` only works in the main session; inside a subagent file it is ignored. It names each role twice: the bare name for a project install and the `agentic-team:` name for the plugin.
 
 ## Inputs it needs
 

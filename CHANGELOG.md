@@ -22,7 +22,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 - Docs: README, how it works, design decisions with quoted sources, open items, troubleshooting, and format examples for every role.
 - Community files: contributing and security guides, issue and pull request templates.
 - CI: `node --test` and the validator on Linux, macOS and Windows with Node 20 and 22.
-- Plugin route (experimental): the repo is also a Claude Code plugin and marketplace, with `/agentic-team:agentic-team-init` to create the project files through `install.mjs --state-only`. `claude plugin validate` passes; nobody has installed it live yet.
+- Plugin route (experimental): the repo is also a Claude Code plugin and marketplace, with `/agentic-team:agentic-team-init` to create the project files through `install.mjs --state-only`. `claude plugin validate` passes; it was loaded once with `--plugin-dir` for a short test and has not been installed from the marketplace.
 
 ### Changed
 
@@ -36,6 +36,7 @@ Planned as 0.1.0, the first release. Nothing has been tagged yet.
 
 ### Fixed
 
+- Plugin route: the manager's `Agent(...)` allow-list named the roles by bare names only, and a plugin names them `agentic-team:<role>`, so the plugin manager could start no agent. The list now holds both name sets; the validator requires both in `agents/manager/agent.md` and `roster.json` and checks the plugin name. After the fix, one `qa-engineer` round trip passed on the project install and on `--plugin-dir` (2026-12-02, `docs/plugin-test.md`). Marketplace install and `/agentic-team:agentic-team-init` are still not tested.
 - The block writer failed on Windows with `EINVAL` when it rewrote an existing file; it now opens the file read-write and truncates after a same-file check (verified by GitHub Actions on `windows-latest` with Node 20 and 22: unit tests and validator only).
 - Scripts started through a symlinked folder (for example macOS `/tmp`) did nothing; they now compare real paths.
 

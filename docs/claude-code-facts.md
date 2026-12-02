@@ -149,7 +149,7 @@ Plugin names: "Starts with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin
 
 > "For a plugin-provided subagent, you can pass only the agent name and Claude Code finds it:" and "If multiple plugins provide agents with the same name, pass the scoped name to disambiguate:" `claude --agent my-plugin:security-reviewer` (sub-agents)
 
-UNVERIFIED: whether the manager's `Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)` allow-list matches the plugin's scoped names (`agentic-team:ai-engineer`). The sub-agents page explains the allow-list ("The `Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`.") but says nothing about scoped plugin names. Needs a live test.
+Tested 2026-12-02 (Claude Code 2.1.334, see `docs/plugin-test.md`): the allow-list matches names literally. With bare names only, the plugin manager reported no agents it could start; with `agentic-team:<role>` names it listed the four roles and a `qa-engineer` round trip worked. The manager's list now holds both sets, and both routes passed one round trip. The sub-agents page explains the allow-list ("The `Agent(agent_type)` allowlist syntax applies only to an agent running as the main thread with `claude --agent`.") but says nothing about scoped plugin names, so this is from the test, not the docs.
 
 ### 9.3 Skills, paths and state (confirmed)
 

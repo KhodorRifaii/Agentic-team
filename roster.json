@@ -6,7 +6,7 @@
       "pack": "core",
       "job": "Turns a goal into briefs, picks the agent, sends builder output through QA, and is the only agent that talks to the human.",
       "tools": [
-        "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
+        "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer, agentic-team:ai-engineer, agentic-team:qa-engineer, agentic-team:marketing-specialist, agentic-team:prompt-engineer)",
         "SendMessage",
         "Read",
         "Grep",

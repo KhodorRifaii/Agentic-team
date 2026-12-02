@@ -302,16 +302,44 @@
  {
   "id": "roster manager allow-list loses prompt-engineer",
   "file": "roster.json",
-  "old": "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
-  "new": "Agent(ai-engineer, qa-engineer, marketing-specialist)",
-  "expect": "roster.json manager allow-list names the four other core roles"
+  "old": "prompt-engineer, agentic-team:ai-engineer",
+  "new": "agentic-team:ai-engineer",
+  "expect": "roster.json manager allow-list names the four other core roles, bare and plugin-scoped"
  },
  {
   "id": "manager agent file allow-list loses prompt-engineer",
   "file": "agents/manager/agent.md",
-  "old": "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer)",
-  "new": "Agent(ai-engineer, qa-engineer, marketing-specialist)",
-  "expect": "manager tools: Agent( with exactly the four allowed names"
+  "old": "prompt-engineer, agentic-team:ai-engineer",
+  "new": "agentic-team:ai-engineer",
+  "expect": "manager tools: Agent( with exactly the four other roles, bare and agentic-team: scoped"
+ },
+ {
+  "id": "roster manager allow-list loses the plugin-scoped names",
+  "file": "roster.json",
+  "old": ", agentic-team:ai-engineer, agentic-team:qa-engineer, agentic-team:marketing-specialist, agentic-team:prompt-engineer)",
+  "new": ")",
+  "expect": "roster.json manager allow-list names the four other core roles, bare and plugin-scoped"
+ },
+ {
+  "id": "manager agent file loses the plugin-scoped names",
+  "file": "agents/manager/agent.md",
+  "old": ", agentic-team:ai-engineer, agentic-team:qa-engineer, agentic-team:marketing-specialist, agentic-team:prompt-engineer)",
+  "new": ")",
+  "expect": "manager tools: Agent( with exactly the four other roles, bare and agentic-team: scoped"
+ },
+ {
+  "id": "manager agent file loses the bare names",
+  "file": "agents/manager/agent.md",
+  "old": "Agent(ai-engineer, qa-engineer, marketing-specialist, prompt-engineer, ",
+  "new": "Agent(",
+  "expect": "manager tools: Agent( with exactly the four other roles, bare and agentic-team: scoped"
+ },
+ {
+  "id": "plugin renamed without updating the scoped names",
+  "file": ".claude-plugin/plugin.json",
+  "old": "\"name\": \"agentic-team\"",
+  "new": "\"name\": \"agent-team\"",
+  "expect": "roster.json manager allow-list names the four other core roles, bare and plugin-scoped"
  },
  {
   "id": "plugin manifest loses prompt-engineer",

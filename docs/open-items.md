@@ -44,8 +44,8 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [x] `claude plugin validate .` and `claude plugin validate --strict .` pass (Claude Code 2.1.333, 2026-12-02); output in `docs/claude-code-facts.md` section 9.7. Its one plugin-directory warning (no icon) is for Anthropic's directory listing only and was not acted on.
 - [ ] A live install of the plugin from the marketplace (`/plugin marketplace add`, `/plugin install`) has not been done.
-- [ ] Whether the manager's `Agent(...)` allow-list matches plugin-scoped names (`agentic-team:ai-engineer`) is unknown; needs a live test.
-- [ ] `claude --agent agentic-team:<role>` (and the plugin-mode launchers) has not been run.
+- [x] The manager's `Agent(...)` allow-list and plugin-scoped names: bare names alone failed on the plugin route, so the list now holds both sets; one round trip passed on each route (2026-12-02, [plugin-test.md](plugin-test.md)).
+- [ ] `claude --agent agentic-team:manager` ran headless with `--plugin-dir` (2026-12-02). The other roles started directly as `agentic-team:<role>`, and the plugin-mode launchers, have not been run.
 - [ ] `/agentic-team:agentic-team-init` has not been run in a real session (its installer path is covered by `node --test`).
 - [ ] The scoped skill names (`/agentic-team:assemble`, `/agentic-team:new-agent`, `/agentic-team:agentic-team-init`) were listed by `claude plugin validate`, not used in a session.
 - [ ] Follow-up: add `claude plugin validate --strict .` to CI once the runner can install Claude Code; not done, because the CI runner may not have it.

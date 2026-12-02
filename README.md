@@ -62,7 +62,7 @@ A second route, inside a Claude Code session:
 
 On Claude Code 2.1.275 or later one step also works: `/plugin install agentic-team --marketplace KhodorRifaii/Agentic-team`. Then run `/agentic-team:agentic-team-init` in your project to create the team files.
 
-Not tested by us: nobody has installed this plugin in a real Claude Code yet. `claude --agent agentic-team:manager` and the manager's allow-list with plugin-scoped agent names are UNVERIFIED and need a live test. The plugin docs say: "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." ([plugin security](https://code.claude.com/docs/en/plugins/security.md)) This plugin ships no hooks, MCP servers or `bin/`.
+Tested only partly: on 2026-12-02 the plugin was loaded from the repo with `--plugin-dir`, and `claude --agent agentic-team:manager` started `agentic-team:qa-engineer` for one round trip ([docs/plugin-test.md](docs/plugin-test.md)). Not tested by us: installing from the marketplace, `/agentic-team:agentic-team-init` in a real session, and any real task through the plugin. The plugin docs say: "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." ([plugin security](https://code.claude.com/docs/en/plugins/security.md)) This plugin ships no hooks, MCP servers or `bin/`.
 
 ## Try it
 
@@ -127,7 +127,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 - Not yet tested end to end: a live skill install, starting each role other than the manager with `claude --agent <role>` (the demo run started the manager that way), the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
 - Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22 (all six jobs, Linux, macOS and Windows with Node 20 and 22, passed in run 46795462531 on commit 9c80b90). Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher, `claude --agent` on Windows, junction handling and the plugin route are unverified.
 - Written rules, not enforcement. QA has Bash and PowerShell, which can still change files, so "QA never edits" is a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
-- The manager's allow-list (`Agent(...)` with the four other roles) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
+- The manager's allow-list (`Agent(...)` with the four other roles, each by its bare name and its `agentic-team:` plugin name) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
 - Direct chats and manager chats are separate sessions. They sync only through `board.md`, and that sync is a convention an agent could skip.
 - Node: the installer needs Node 20 or later; the skills step needs Node 22.20 or later.

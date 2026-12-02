@@ -46,7 +46,7 @@ The installer runs on Node 20 or later. The skills step needs Node 22.20 or late
 
 ## The plugin route (experimental)
 
-The repo is also a Claude Code plugin and marketplace (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The plugin manifest lists the same `agents/<role>/agent.md` files the installer copies, so both routes read one source. Installed as a plugin, the agents are named `agentic-team:<role>` and the skills `/agentic-team:<skill>`. `/agentic-team:agentic-team-init` runs `install.mjs --state-only` from the plugin folder to create the project files; it writes no `.claude/` files and never writes inside the plugin folder. Nobody has installed the plugin in a real Claude Code yet; see `docs/open-items.md`.
+The repo is also a Claude Code plugin and marketplace (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`). The plugin manifest lists the same `agents/<role>/agent.md` files the installer copies, so both routes read one source. Installed as a plugin, the agents are named `agentic-team:<role>` and the skills `/agentic-team:<skill>`. `/agentic-team:agentic-team-init` runs `install.mjs --state-only` from the plugin folder to create the project files; it writes no `.claude/` files and never writes inside the plugin folder. It has been loaded once with `--plugin-dir` for a short test (`docs/plugin-test.md`), but nobody has installed it from the marketplace yet; see `docs/open-items.md`.
 
 ## Checks
 

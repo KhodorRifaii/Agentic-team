@@ -372,8 +372,8 @@ for (const [name, mutate, expect] of pluginMutations) {
 }
 
 const readmePluginMutations = [
-  ['the untested line is removed', 'Not tested by us: nobody has installed this plugin in a real Claude Code yet. ', '', 'plugin route not tested'],
-  ['the unverified names line is weakened', 'are UNVERIFIED and need a live test', 'work', 'plugin agent names unverified'],
+  ['the partly-tested label is removed', 'Tested only partly: on', 'On', 'plugin route only partly tested'],
+  ['the not-tested line is weakened', 'Not tested by us: installing from the marketplace', 'Also works: installing from the marketplace', 'plugin marketplace install not tested'],
   ['the security quote is removed', '"A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges."', 'plugins are safe.', 'plugin security sentence'],
 ];
 for (const [name, from, to, expect] of readmePluginMutations) {
