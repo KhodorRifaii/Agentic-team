@@ -465,3 +465,43 @@ test('a folder stored as NFD (café) and typed as NFC installs, not "symlinked t
   assert.doesNotMatch(r.err, /symlinked target/);
   assert.ok(fs.existsSync(path.join(base, 'café', '.claude', 'agents', 'manager.md')));
 });
+
+// Windows only: real junctions (no admin rights needed) must be refused like symlinks.
+test('win32 junctions: a junction target and a junction .agentic-team folder are refused', { skip: process.platform !== 'win32' && 'junctions exist only on Windows' }, async () => {
+  const base = tmpDir();
+  fs.mkdirSync(path.join(base, 'real'));
+  fs.symlinkSync(path.join(base, 'real'), path.join(base, 'jt'), 'junction');
+  let r = await run(['manager', '--no-skills', '--force', '--target', path.join(base, 'jt')]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /symlinked target|symlink|junction/);
+  assert.deepEqual(tree(path.join(base, 'real')), []);
+
+  const t = tmpDir();
+  const away = tmpDir();
+  fs.symlinkSync(away, path.join(t, '.agentic-team'), 'junction');
+  r = await run(['manager', '--no-skills', '--force', '--target', t]);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /symlink|junction/);
+  assert.deepEqual(tree(away), []);
+});
+
+// Windows only: the generated .cmd launcher starts `claude --agent <role>` from the
+// project folder and passes its arguments on. A stub claude.cmd stands in for Claude
+// Code, so no model is started.
+test('win32 launcher: manager.cmd calls claude --agent manager with its arguments from the project folder', { skip: process.platform !== 'win32' && 'the .cmd launcher runs only on Windows' }, async () => {
+  const { spawnSync } = await import('node:child_process');
+  const proj = tmpDir();
+  const r = await run(['manager', '--no-skills', '--yes', '--target', proj]);
+  assert.equal(r.code, 0, r.err);
+  const stub = tmpDir();
+  fs.writeFileSync(path.join(stub, 'claude.cmd'), ['@echo off', 'echo STUB %*', 'cd', ''].join('\r\n'));
+  const env = { ...process.env };
+  const key = Object.keys(env).find((k) => k.toLowerCase() === 'path') || 'PATH';
+  env[key] = `${stub};${env[key] || ''}`;
+  const launcher = path.join(proj, '.agentic-team', 'bin', 'manager.cmd');
+  const res = spawnSync(process.env.ComSpec || 'cmd.exe', ['/d', '/c', launcher, '--version'], { env, encoding: 'utf8', cwd: stub });
+  assert.equal(res.status, 0, res.stderr);
+  const lines = res.stdout.split(/\r?\n/).filter(Boolean);
+  assert.equal(lines[0], 'STUB --agent manager --version');
+  assert.equal(fs.realpathSync.native(lines[1]).toLowerCase(), fs.realpathSync.native(proj).toLowerCase());
+});

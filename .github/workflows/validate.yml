@@ -1,4 +1,6 @@
-# Runs the tests and the repo validator on Linux, macOS and Windows with Node 20 and 22.
+# Runs the tests, the repo validator and the selftest on Linux, macOS and Windows with
+# Node 20 and 22. On Windows the unit tests also run real junctions and the generated
+# .cmd launcher against a stub claude.cmd (no model is started).
 # Actions are pinned to commit SHAs (checked 2026-12-01 with the GitHub tags API and
 # git ls-remote): actions/checkout v7.0.1, actions/setup-node v7.1.0.
 # No secrets, no skill installs, no model calls. --release is never passed here.
@@ -32,3 +34,5 @@ jobs:
         run: node --test
       - name: Repo validator
         run: node scripts/validate.mjs
+      - name: Selftest (clean clone of the last commit)
+        run: node scripts/selftest.mjs

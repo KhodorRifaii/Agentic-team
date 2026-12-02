@@ -409,5 +409,12 @@
   "old": "tested once with --plugin-dir; marketplace install not tested",
   "new": "tested",
   "expect": "install.mjs plugin next step states the test result"
+ },
+ {
+  "id": "selftest dropped from CI",
+  "file": ".github/workflows/validate.yml",
+  "old": "        run: node scripts/selftest.mjs\n",
+  "new": "        run: node --version\n",
+  "expect": "workflow runs node scripts/selftest.mjs"
  }
 ]

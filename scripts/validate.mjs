@@ -559,6 +559,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(!/secrets\.|github\.token|GITHUB_TOKEN/.test(wf) && !/--release/.test(wl.filter((l) => !/^\s*#/.test(l)).join('\n')), 'workflow uses no secrets or token and never passes --release');
     check(!/skills\s+(add|a|i|install)(\s|$)/i.test(wf), 'workflow installs no skills');
     check(wl.some((l) => l.trim() === 'run: node --test') && wl.some((l) => l.trim() === 'run: node scripts/validate.mjs'), 'workflow runs node --test and node scripts/validate.mjs');
+    check(wl.some((l) => l.trim() === 'run: node scripts/selftest.mjs'), 'workflow runs node scripts/selftest.mjs');
     const uses = wl.filter((l) => /^\s*-?\s*uses:/.test(l));
     check(uses.length >= 2 && uses.every((l) => /uses: [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/.test(l)), 'workflow actions are pinned to a full commit SHA with the tag in a comment', uses.join(' | '));
   }
