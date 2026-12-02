@@ -56,6 +56,10 @@ The block writer found something it will not change on its own: a symlinked or n
 - Plugin agents are named `agentic-team:<role>`, for example `claude --agent agentic-team:manager`. This form is documented for plugin agents but not yet tested with this plugin.
 - The plugin does not create the project files on its own: run `/agentic-team:agentic-team-init` first.
 
+## Teammates appear instead of subagents (agent teams)
+
+Agent teams are a separate, experimental Claude Code feature: "Agent teams are experimental and disabled by default. Enable them by setting `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`" (https://code.claude.com/docs/en/agent-teams). Teammates are separate Claude Code instances that message each other and share a task list; subagents, which this team uses, report back to the session that started them. The docs also say: "while agent teams are enabled, a subagent that Claude names launches as a teammate, so teams can form even when you didn't ask for one", and that in `-p` mode "Claude doesn't spawn teammates". This team is built and tested for subagents only. If the manager's helpers show up as teammates, set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `0` in your settings.
+
 ## Windows
 
 The unit tests and the validator pass in GitHub Actions on `windows-latest`. These notes are still unverified, because nothing has been tried by hand on a real Windows machine (see `docs/open-items.md`).

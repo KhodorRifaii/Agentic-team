@@ -33,6 +33,14 @@ A new role is draft-only for anything external, never gets the `Agent` tool, and
 - Do not weaken the validator to make a change pass. If a rule is wrong, change it in its own pull request and explain why.
 - LF line endings in all text files (`.gitattributes` sets this), except `.cmd` files.
 
+## How we work
+
+- One branch per change set (for example `feature/hooks`); no direct pushes to `main`.
+- Changes reach `main` through a pull request, merged with a merge commit (no squash), so each commit keeps its author.
+- Batches of about 15 commits per pull request, each commit small and leaving `node scripts/selftest.mjs` green.
+- Put `Fixes #<n>` in the pull request body for each issue it closes.
+- Review before merge, with this checklist: every claim in docs is verified or marked UNVERIFIED; every new validator rule has a mutation test; no private names, emails or home paths; no Claude credit lines; `node --test`, `node scripts/validate.mjs` and `node scripts/selftest.mjs` pass; the Limits section still matches what was tested.
+
 ## Pull requests
 
 Keep each pull request to one change. Describe what changed, why, and what you ran. The template asks for this.

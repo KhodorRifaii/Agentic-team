@@ -18,7 +18,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [x] CI fully green: run 46795462531 on commit 9c80b90 passed all six jobs (`ubuntu-latest`, `macos-latest` and `windows-latest`, each with Node 20 and 22): `node --test` and `node scripts/validate.mjs`. This supersedes the cancelled `macos-latest` Node 20 job of run 46751488743 described below.
 - [x] Windows CI: run 46751488743 (dde4508) passed `node --test` and `node scripts/validate.mjs` on `windows-latest` with Node 20 and 22, and on ubuntu with Node 20 and 22. In run 46751488743 the job `test (macos-latest, 20)` was cancelled after 15 minutes with zero steps run: GitHub never allocated a runner (started 21:40:36Z, completed 21:55:37Z), so it is a queueing problem, not a code failure. The overall run 3 conclusion is therefore `failure`, only because of that cancelled job. macos-latest with Node 20 passed in runs 46748439985 and 46750426048, and macos-latest with Node 22 passed in all three runs. The next push re-runs all six jobs. Earlier red runs: 46748439985 failed 6 tests on Windows (the onPath test bug from different drives on Windows CI, and 5 block-writer tests whose cause was hidden there); 46750426048 still failed the block-writer tests, now with the visible cause (the numeric truncate open, `EINVAL`). Both causes are fixed.
-- [ ] Windows by hand: nothing has been tried on a real Windows machine (the installer in PowerShell or CMD, the `.cmd` launcher, `claude --agent` on Windows).
+- [ ] Windows by hand: nothing has been tried on a real Windows machine (the installer in PowerShell or CMD, the `.cmd` launcher, `claude --agent` on Windows). Tracked in [issue #1](https://github.com/KhodorRifaii/Agentic-team/issues/1).
 - [ ] The PowerShell form of the board and lesson append (single-quoted here-string piped to `board-append.mjs`) has not been run.
 - [ ] `claude --agent <role>` through the `.cmd` launcher on Windows has not been run.
 - [ ] Whether `fs.lstat` reports a Windows junction as a symbolic link is not documented; the guard also compares real paths, which is tested only with a simulated junction.
@@ -47,7 +47,7 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 - [x] WORKS (refusal): without `--add-dir`, Read and Glob on the vault folder were denied; the manager stopped with BLOCKED and asked, and did not write to `.agentic-team/` instead.
 - [ ] UNVERIFIED: no decision or lesson line was produced in these runs, so appends to `decisions.md` and `lessons/` in the vault are covered only by `test/memory.test.mjs`.
 - [ ] UNVERIFIED: an interactive session (it may ask for permission instead of refusing).
-- [ ] Not tested in the Obsidian app itself: no vault was opened, and no graph, backlinks or property view was checked. Properties and wikilinks were checked only as text.
+- [ ] Not tested in the Obsidian app itself: no vault was opened, and no graph, backlinks or property view was checked. Properties and wikilinks were checked only as text. Tracked in [issue #2](https://github.com/KhodorRifaii/Agentic-team/issues/2).
 - [ ] Windows: memory-folder paths were tested only with simulated `path.win32` paths in unit tests, unless CI shows more.
 - [ ] The obsidian-markdown skill row (obsidianmd/obsidian-skills, MIT, checked 2026-12-02) is a link only; it was not installed or tried.
 
@@ -60,14 +60,14 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 - [x] The second bug set of the planted-bug QA test (an orders API with 3 bugs) ran as an addendum (2026-12-02): 3 of 3 caught with and without the builder's summary.
 - [ ] The comparison used small, well-specified tasks written by the team's author, one run per cell. Harder tasks, repeated runs and outside tasks are not done.
 
-- [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live.
+- [ ] Agent behaviour per [docs/try-it-live.md](try-it-live.md) has not been run: none of its 25 prompts was tried live. Tracked in [issue #3](https://github.com/KhodorRifaii/Agentic-team/issues/3).
 
 - [ ] W16 (repeated text in the five agent files) is only partly done. The files grew from 327 lines before the prompt-quality order to 435 now, because each now carries a format sample and the exact commands. The PowerShell command forms moved into `shared/agent-rules.md` behind a pointer, and the shared paragraphs are shorter, but the Untrusted input, Board, Lessons and Direct chat mode sections still repeat in every file on purpose: each agent must stay safe if the rules file is missing.
 
 ## Plugin route (experimental)
 
 - [x] `claude plugin validate .` and `claude plugin validate --strict .` pass (Claude Code 2.1.333, 2026-12-02); output in `docs/claude-code-facts.md` section 9.7. Its one plugin-directory warning (no icon) is for Anthropic's directory listing only and was not acted on.
-- [ ] A live install of the plugin from the marketplace (`/plugin marketplace add`, `/plugin install`) has not been done.
+- [ ] A live install of the plugin from the marketplace (`/plugin marketplace add`, `/plugin install`) has not been done. Tracked in [issue #4](https://github.com/KhodorRifaii/Agentic-team/issues/4).
 - [x] The manager's `Agent(...)` allow-list and plugin-scoped names: bare names alone failed on the plugin route, so the list now holds both sets; one round trip passed on each route (2026-12-02, [plugin-test.md](plugin-test.md)).
 - [ ] `claude --agent agentic-team:manager` ran headless with `--plugin-dir` (2026-12-02). The other roles started directly as `agentic-team:<role>`, and the plugin-mode launchers, have not been run.
 - [ ] `/agentic-team:agentic-team-init` has not been run in a real session (its installer path is covered by `node --test`).

@@ -45,6 +45,10 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 
 `scripts/hooks/guard.mjs` runs before Write, Edit, MultiEdit, NotebookEdit and Bash calls. It takes the role from the hook input's `agent_type` and blocks a call by exiting 2 with the reason on stderr. Project install: the installer copies it to `.agentic-team/bin/hooks/` and merges one entry into `.claude/settings.json` (other settings and hooks stay; `--no-hooks` skips it; not with `--global` or `--state-only`). Plugin route: `hooks/hooks.json` runs it from the plugin folder, because plugin agents ignore hooks in their own frontmatter. It is a guardrail, not a sandbox: it matches paths and command text, and a variable, base64, another tool or another language gets around it. It stops honest mistakes, not a hostile model. When the role is unknown (no `agent_type`, for example a plain `claude` session), it allows the call and notes "role unknown".
 
+## Optional: worktree isolation for the builder
+
+Claude Code's `isolation: worktree` frontmatter field runs a subagent "in a temporary git worktree, giving it an isolated copy of the repository. By default, the copy branches from your default branch rather than the parent session's `HEAD`." (https://code.claude.com/docs/en/sub-agents). It is off by default here because unmerged work on your current branch would be invisible to the builder. To opt in, add the line `isolation: worktree` to `.claude/agents/ai-engineer.md` in your project (the validator allows the key). Not tested here.
+
 ## The installer
 
 `node install.mjs <role ...>` or `node install.mjs --all` copies the files above into a project. It checks every third-party skill command against one pattern before it writes anything, refuses to write through a symlink, never overwrites lessons, `board.md` or `decisions.md`, and asks before it runs any skill command. `--dry-run` prints the plan and changes nothing. `--global` puts agents and skills in your user Claude folder; the team state stays in the project.

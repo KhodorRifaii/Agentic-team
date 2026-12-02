@@ -710,5 +710,54 @@
   "file": "scripts/hooks/guard.mjs",
   "delete": true,
   "expect": "scripts/hooks/guard.mjs exists"
+ },
+ {
+  "id": "qa-engineer loses the plain-command rule",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "- Shell commands: prefer one plain command per call",
+  "new": "- Shell commands: anything goes",
+  "expect": "shell role prefers plain node commands and a temp folder inside the project: qa-engineer (issue #5)"
+ },
+ {
+  "id": "ai-engineer back to /tmp",
+  "file": "agents/ai-engineer/agent.md",
+  "old": "Keep temporary files in `.agentic-team/tmp/` inside the project",
+  "new": "Keep temporary files in /tmp",
+  "expect": "shell role prefers plain node commands and a temp folder inside the project: ai-engineer (issue #5)"
+ },
+ {
+  "id": "agent-rules loses the shell-command rule",
+  "file": "shared/agent-rules.md",
+  "old": "## 6b. Shell commands (roles with a shell)",
+  "new": "## 6b. Notes",
+  "expect": "agent-rules.md has the shell-command rule (issue #5)"
+ },
+ {
+  "id": "misbehaved template drops the scrub warning",
+  "file": ".github/ISSUE_TEMPLATE/agent_misbehaved.yml",
+  "old": "Scrub private paths",
+  "new": "Paste everything",
+  "expect": "agent-misbehaved issue template asks for the version"
+ },
+ {
+  "id": "open items lose the issue #3 link",
+  "file": "docs/open-items.md",
+  "old": "/Agentic-team/issues/3)",
+  "new": "/Agentic-team/issues)",
+  "expect": "open items link issues #1 to #4"
+ },
+ {
+  "id": "enforced table claims the push rule is solid",
+  "file": "README.md",
+  "old": "Hook, by matching the command text: bypassable (variables, base64, other tools, other languages)",
+  "new": "Hook",
+  "expect": "enforced-vs-written table"
+ },
+ {
+  "id": "worktree limit removed",
+  "file": "README.md",
+  "old": "Worktree isolation is opt-in and off by default",
+  "new": "Worktree isolation is on",
+  "expect": "worktree isolation is opt-in"
  }
 ]

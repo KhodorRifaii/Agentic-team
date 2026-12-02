@@ -65,6 +65,14 @@ Why: the manifest reference allows it ("`agents` | Path, or array of paths | Age
 
 The plugin's init skill does not get its own file-writing code. It runs `install.mjs --state-only`, the same code path and safety checks as the clone route, minus the `.claude/` files (the plugin supplies those) and the third-party skills step.
 
+## Claude Code's `memory` field vs the team's own memory
+
+Claude Code's `memory` frontmatter field "Enables cross-session learning" with three scopes: `user` (`~/.claude/agent-memory/<name-of-agent>/`), `project` (`.claude/agent-memory/<name-of-agent>/`) and `local` (`.claude/agent-memory-local/<name-of-agent>/`) (https://code.claude.com/docs/en/sub-agents, read 2026-12-02). The agent writes there itself.
+
+The team already keeps memory in two places: the lessons files (`lessons/<role>.md`, one dated line per reviewed lesson, written by the manager) and, with `--memory`, the Obsidian state folder. They store reviewed, human-visible lines; `memory` stores whatever the agent decides to keep, with no review.
+
+Decision: the agents here do not set `memory`. If you enable it for a role, the lessons file stays the rule source: a line in `agent-memory` never overrides a lesson, the brief or `approvals.md`, and nothing is copied between the two, so there is no double bookkeeping. Revisit if Claude Code adds a way to review agent memory.
+
 ## Validator limits
 
 - The unfilled-placeholder check reads its list from `templates/agent/agent.md`. A finished agent that uses one of those exact tokens on purpose (for example the literal text `<step>`) fails and must be reworded. See `docs/open-items.md`.

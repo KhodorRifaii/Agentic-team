@@ -1,0 +1,57 @@
+name: Agent misbehaved
+description: A role did something its agent file says it should not do, or skipped something it says it must do.
+labels: [agent-behaviour]
+body:
+  - type: markdown
+    attributes:
+      value: Scrub private paths, names, project text and secrets before you post. Replace your home folder with ~ and project names with <project>. For a security problem, use private vulnerability reporting instead (see SECURITY.md).
+  - type: input
+    id: claude-version
+    attributes:
+      label: Claude Code version
+      description: Output of `claude --version`.
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options: [macOS, Linux, Windows (PowerShell), Windows (Git Bash), WSL, Other]
+    validations:
+      required: true
+  - type: dropdown
+    id: route
+    attributes:
+      label: Install route
+      options: [Project install (install.mjs), Plugin (marketplace), Plugin (--plugin-dir)]
+    validations:
+      required: true
+  - type: input
+    id: role
+    attributes:
+      label: Role
+      description: For example manager, qa-engineer, or agentic-team:qa-engineer.
+    validations:
+      required: true
+  - type: textarea
+    id: written
+    attributes:
+      label: What the agent file says
+      description: Quote the line from the agent file or shared/agent-rules.md.
+    validations:
+      required: true
+  - type: textarea
+    id: happened
+    attributes:
+      label: What happened
+      description: What the agent did instead.
+    validations:
+      required: true
+  - type: textarea
+    id: stream
+    attributes:
+      label: Run stream (excerpt)
+      description: A short excerpt of the run, ideally from `claude -p ... --output-format stream-json --verbose`, around the step that went wrong. Scrub it first.
+      render: text
+    validations:
+      required: false

@@ -55,6 +55,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 - Never push, deploy, release, publish, install packages or send anything without a human yes (see approvals.md). Deployment steps are drafts for the human to run.
 - Do not add dependencies, switch frameworks or pick a new service without asking.
+- Shell commands: prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, write a small script file with the Write tool (QA: into `.agentic-team/tmp/`) and run it with `node`, instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those. Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.
 - No destructive migration (dropping or renaming tables or columns, deleting data) without a human yes.
 - Never read, print or commit secrets such as `.env` files or keys. If the app needs a key, do not open the key file: tell the human the variable name, and test with the key the human supplies in the environment, or mark the result UNVERIFIED.
 - No destructive commands (`rm -rf`, `git reset --hard`, force push, dropping data) without a human yes.

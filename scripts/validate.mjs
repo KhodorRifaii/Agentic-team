@@ -116,7 +116,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
     'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', 'docs/demo-run.md', 'docs/demo-run-2.md', 'docs/comparison.md', 'docs/plugin-test.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
-    '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
+    '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/agent_misbehaved.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));
   check(!missing.length, 'required files exist', `missing: ${missing.join(' ')}`);
 
@@ -426,6 +426,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   check(exists('install.mjs') && read('install.mjs').includes('--memory DIR') && exists('README.md') && read('README.md').includes('--memory'), 'memory mode: --memory in the installer usage and the README');
   check(exists('agents/manager/agent.md') && read('agents/manager/agent.md').includes('write the id cell as `[[briefs/T3]]`, with no `|` alias'), 'memory mode: manager writes wikilink ids without a | alias');
   check(new RegExp(`^${ID_CELL}$`).test('[[briefs/T3]]') && !new RegExp(`^${ID_CELL}$`).test('[[briefs/T3|T3]]'), 'memory mode: the row rule accepts [[briefs/<id>]] and refuses an alias');
+  check(rulesText.includes('## 6b. Shell commands (roles with a shell)') && rulesText.includes('Keep temporary files in `.agentic-team/tmp/` inside the project'), 'agent-rules.md has the shell-command rule (issue #5)');
   check(rulesText.includes('`Lesson: YYYY-MM-DD: <rule> (why: <what happened>)`') && rulesText.includes('End your report with these lines, in this order'), 'agent-rules.md gives the end-of-report order and the dated Lesson format');
   check(rulesText.includes('`board-append.mjs` refuses `YYYY-MM-DD` as it stands'), 'agent-rules.md command blocks use a date placeholder the tool refuses');
   check(rulesText.includes('`status`: one of `done`, `partial`, `blocked`, `ready`, `ready-with-unverified`, `needs-fixes`. No other words.'), 'agent-rules.md lists the board status words');
@@ -455,6 +456,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       check(text.includes('end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.'), `subagent report ends Board row, Decision, Lesson: ${role}`);
       check(text.includes('`Lesson: YYYY-MM-DD: <rule> (why: <what happened>)`') && !/`Lesson: <rule>/.test(text), `Lesson format has the date: ${role}`);
     }
+    if (toks.includes('Bash')) check(text.includes('Shell commands: prefer one plain command per call') && text.includes('Keep temporary files in `.agentic-team/tmp/` inside the project'), `shell role prefers plain node commands and a temp folder inside the project: ${role} (issue #5)`);
     if (toks.includes('Bash')) check(text.includes('or `.agentic-team/shared/agent-rules.md` is missing, do not edit `board.md` yourself'), `shell role falls back to printing the row if the rules file is missing: ${role}`);
     if (role !== 'manager') check(section(text, 'Board').join('\n').includes('`UNKNOWN-DATE` if you cannot see one'), `Board section has the UNKNOWN-DATE rule: ${role} (W11)`);
     if (toks.includes('Bash')) {
@@ -579,6 +581,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     // Honest-limits lines that must stay (a deleted line fails the build).
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
+    const enf = section(rm, 'What is enforced and what is only written').join('\n');
+    check(enf.includes('| Only prompt text |') && enf.includes('bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
     const intro = rm.slice(0, rm.indexOf('## Install'));
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
@@ -589,6 +593,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
       ['no manager NEEDS FIXES loop shown', 'Neither shows the manager sending work back after a NEEDS FIXES verdict.'],
       ['refused compound shell commands', 'Claude Code refused many compound shell commands'],
+      ['worktree isolation is opt-in', 'Worktree isolation is opt-in and off by default'],
       ['hook is a guardrail, not a sandbox', 'The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
@@ -646,6 +651,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(coc.includes('The issue itself is public') && coc.includes('Report abuse'), 'CODE_OF_CONDUCT.md says the report issue is public and gives a route for reports about the maintainer');
     check(['README.md', 'CONTRIBUTING.md'].every((f) => exists(f) && read(f).includes('](CODE_OF_CONDUCT.md)')), 'README.md and CONTRIBUTING.md link CODE_OF_CONDUCT.md');
   }
+  const AM = '.github/ISSUE_TEMPLATE/agent_misbehaved.yml';
+  check(exists(AM) && ['claude --version', 'Install route', 'stream-json', 'Scrub private paths'].every((w) => read(AM).includes(w)), 'agent-misbehaved issue template asks for the version, route and stream, and warns to scrub');
+  check(exists('docs/open-items.md') && [1, 2, 3, 4].every((n) => read('docs/open-items.md').includes(`/Agentic-team/issues/${n})`)), 'open items link issues #1 to #4');
   const DB = '.github/dependabot.yml';
   check(exists(DB) && /^version: 2$/m.test(read(DB)) && /- package-ecosystem: github-actions\n {4}directory: \/\n {4}schedule:\n {6}interval: weekly$/m.test(read(DB)) && !/package-ecosystem: (?!github-actions)/.test(read(DB)), 'dependabot updates only github-actions, weekly');
   const WF = '.github/workflows/validate.yml';
