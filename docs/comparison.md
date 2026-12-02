@@ -101,6 +101,6 @@ Over both sets: 6 of 6 planted bugs caught with the brief only, and 6 of 6 with 
 
 - Several runs per cell, and harder tasks where the single agent fails sometimes.
 - Tasks written by someone other than the team's author.
-- Bug sets where the bugs are harder to see, and several runs per QA variant.
+- Bug sets where the bugs are harder to see, and several runs per QA variant: a design is in [qa-gate-experiment.md](qa-gate-experiment.md) (not run).
 - A real sandbox (a container with no network except the model API) instead of detection.
 - Other models.

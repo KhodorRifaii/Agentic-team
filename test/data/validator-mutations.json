@@ -759,5 +759,19 @@
   "old": "Worktree isolation is opt-in and off by default",
   "new": "Worktree isolation is on",
   "expect": "worktree isolation is opt-in"
+ },
+ {
+  "id": "QA-gate design claims it ran",
+  "file": "docs/qa-gate-experiment.md",
+  "old": "Nothing in this file has been run. It is a design",
+  "new": "This was run. It is a design",
+  "expect": "docs/qa-gate-experiment.md says it was not run"
+ },
+ {
+  "id": "QA-gate design loses the pre-registered expectation",
+  "file": "docs/qa-gate-experiment.md",
+  "old": "## Expectation, written before any run",
+  "new": "## Expectation",
+  "expect": "docs/qa-gate-experiment.md says it was not run"
  }
 ]

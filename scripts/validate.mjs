@@ -651,6 +651,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(coc.includes('The issue itself is public') && coc.includes('Report abuse'), 'CODE_OF_CONDUCT.md says the report issue is public and gives a route for reports about the maintainer');
     check(['README.md', 'CONTRIBUTING.md'].every((f) => exists(f) && read(f).includes('](CODE_OF_CONDUCT.md)')), 'README.md and CONTRIBUTING.md link CODE_OF_CONDUCT.md');
   }
+  const QX = 'docs/qa-gate-experiment.md';
+  check(exists(QX) && splitLines(read(QX))[2] === 'Nothing in this file has been run. It is a design for the maintainer to approve or reject; running it uses the maintainer\'s Claude plan.' && read(QX).includes('## Expectation, written before any run') && read(QX).includes('deliberately false'), 'docs/qa-gate-experiment.md says it was not run, pre-registers an expectation and has a false-summary bug set');
   const AM = '.github/ISSUE_TEMPLATE/agent_misbehaved.yml';
   check(exists(AM) && ['claude --version', 'Install route', 'stream-json', 'Scrub private paths'].every((w) => read(AM).includes(w)), 'agent-misbehaved issue template asks for the version, route and stream, and warns to scrub');
   check(exists('docs/open-items.md') && [1, 2, 3, 4].every((n) => read('docs/open-items.md').includes(`/Agentic-team/issues/${n})`)), 'open items link issues #1 to #4');

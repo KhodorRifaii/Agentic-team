@@ -53,6 +53,7 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 
 ## Agent behaviour
 
+- [ ] A larger QA-gate experiment is designed but not run: [qa-gate-experiment.md](qa-gate-experiment.md) (3 arms, 8+ bug sets, 5+ runs per cell). The maintainer decides whether to run it.
 - [ ] The manager sending work back after a NEEDS FIXES verdict has not happened in a recorded run. QA returned NEEDS FIXES in the planted-bug test, but there QA ran alone.
 - [ ] In the recorded runs Claude Code refused many compound shell commands (a loop, a variable, a redirect, a heredoc), so QA's live checks were sometimes skipped and reported as UNVERIFIED. The agent files could tell shell roles to prefer one plain `node` command or a script file over compound shell commands. Not done: a separate change.
 - [ ] QA tried to write a temp script under `/tmp`, outside the project, with a heredoc; the command was refused (as a compound command). The agent files could name a temp folder inside the project and suggest the Write tool for scripts.
