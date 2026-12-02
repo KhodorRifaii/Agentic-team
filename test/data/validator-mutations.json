@@ -508,7 +508,7 @@
   "file": "agents/prompt-engineer/agent.md",
   "old": "\nmodel: sonnet\n",
   "new": "\nmodel: gpt-best\n",
-  "expect": "agent model is an alias, a full id or inherit: agents/prompt-engineer/agent.md"
+  "expect": "agent model is set to an alias, a full id or inherit: agents/prompt-engineer/agent.md"
  },
  {
   "id": "a made-up effort level",
@@ -579,5 +579,68 @@
   "old": "Solo mode: one file, one step or one role means a direct chat with that role.",
   "new": "Solo mode exists.",
   "expect": "README.md states the solo-mode rule"
+ },
+ {
+  "id": "a role without a model",
+  "file": "agents/manager/agent.md",
+  "old": "\nmodel: inherit\n",
+  "new": "\n",
+  "expect": "agent model is set to an alias, a full id or inherit: agents/manager/agent.md"
+ },
+ {
+  "id": "a blank frontmatter value",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "\neffort: high\n",
+  "new": "\neffort:\n",
+  "expect": "agent frontmatter has no blank value: agents/qa-engineer/agent.md"
+ },
+ {
+  "id": "a duplicate frontmatter key",
+  "file": "agents/marketing-specialist/agent.md",
+  "old": "\nmaxTurns: 30\n",
+  "new": "\nmaxTurns: 30\nmaxTurns: 31\n",
+  "expect": "agent frontmatter has no duplicate key: agents/marketing-specialist/agent.md"
+ },
+ {
+  "id": "a key plugin subagents ignore",
+  "file": "agents/ai-engineer/agent.md",
+  "old": "\neffort: high\n",
+  "new": "\neffort: high\npermissionMode: acceptEdits\n",
+  "expect": "agent frontmatter has no key that plugin subagents ignore: agents/ai-engineer/agent.md"
+ },
+ {
+  "id": "QA default drifts from the table",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "\nmodel: opus\n",
+  "new": "\nmodel: haiku\n",
+  "expect": "agent defaults match the shipped model table: qa-engineer"
+ },
+ {
+  "id": "prompt-engineer maxTurns drifts",
+  "file": "agents/prompt-engineer/agent.md",
+  "old": "\nmaxTurns: 30\n",
+  "new": "\nmaxTurns: 90\n",
+  "expect": "agent defaults match the shipped model table: prompt-engineer"
+ },
+ {
+  "id": "routing table sends a team task solo to the manager",
+  "file": "docs/try-it-live.md",
+  "old": "| team | Several files, and it changes how the service runs |",
+  "new": "| solo: manager | Several files, and it changes how the service runs |",
+  "expect": "routing table: at least 3 solo rows naming a non-manager role and 2 team rows"
+ },
+ {
+  "id": "manager loses the partial-report rule",
+  "file": "agents/manager/agent.md",
+  "old": "If a report is marked partial because the agent ran out of turns, continue it with SendMessage, or tell the human",
+  "new": "",
+  "expect": "phrase 'If a report is marked partial because the agent ran out of turns, continue it with SendMessage, or tell the human' in manager"
+ },
+ {
+  "id": "manager claims haiku was tested",
+  "file": "agents/manager/agent.md",
+  "old": "Tested: `sonnet` and `opus`; `haiku` not tested.",
+  "new": "Tested: all.",
+  "expect": "phrase 'Tested: `sonnet` and `opus`; `haiku` not tested.' in manager"
  }
 ]

@@ -38,11 +38,14 @@ Model per job: pick the cheapest tier that fits, by the job, not the role.
 | Job | Tier (alias) | Why |
 |---|---|---|
 | Drafts, summaries, formatting, notes | fast (`haiku`) or balanced (`sonnet`) | Low risk and easy to check |
+| A one-file build or fix | balanced (`sonnet`) | Small scope; QA still checks it |
 | Prompt drafts, marketing copy | balanced (`sonnet`) | Wording work; QA still reviews it |
 | Builds that touch several files, auth, security, data | strongest (`opus`) | Mistakes cost more than the model |
 | All QA and review | strongest (`opus`) | The review is the gate |
 
-If the human names a model, use it. Without a `model` parameter, the role's own default in its file applies. A stronger tier costs more per token. Model names and availability change: use the tiers; the aliases are the ones this team was tested with.
+The table is a guide, not a rule. If the human names a model, use it. Without a `model` parameter, the role's own default in its file applies. A stronger tier costs more per token. Model names and availability change, so use the tiers. Tested: `sonnet` and `opus`; `haiku` not tested.
+
+If a report is marked partial because the agent ran out of turns, continue it with SendMessage, or tell the human; never report partial work as done.
 
 ## Output format
 

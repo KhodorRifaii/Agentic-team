@@ -170,18 +170,46 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const AGENT_FM_KEYS = ['name', 'description', 'tools', 'disallowedTools', 'model', 'permissionMode', 'maxTurns', 'autoCompactWindow', 'skills', 'mcpServers', 'hooks', 'memory', 'background', 'omitClaudeMd', 'effort', 'isolation', 'color', 'initialPrompt', 'experimental'];
   const MODEL_VALUES = /^(sonnet|opus|haiku|fable|inherit|claude-[a-z0-9-]+)$/;
   const EFFORT_VALUES = ['low', 'medium', 'high', 'xhigh', 'max'];
+  // Plugin subagents ignore these keys ("For security reasons, plugin subagents don't support
+  // the hooks, mcpServers, or permissionMode frontmatter fields"; initialPrompt is "Ignored for
+  // plugin subagents"), and every agent here also ships in the plugin, so none may use them.
+  const PLUGIN_IGNORED_KEYS = ['hooks', 'mcpServers', 'permissionMode', 'initialPrompt'];
+  // Shipped defaults, one place. They follow the manager's tier table (all QA on the strongest
+  // tier; wording roles balanced; the manager and the builder follow the human's session model).
+  const EXPECTED_DEFAULTS = {
+    manager: { model: 'inherit' },
+    'ai-engineer': { model: 'inherit', effort: 'high', maxTurns: '60' },
+    'qa-engineer': { model: 'opus', effort: 'high', maxTurns: '40' },
+    'prompt-engineer': { model: 'sonnet', effort: 'medium', maxTurns: '30' },
+    'marketing-specialist': { model: 'sonnet', effort: 'medium', maxTurns: '30' },
+  };
+  const unquote = (s) => s.replace(/^(["'])(.*)\1$/, '$2');
   for (const f of agentFiles) {
+    const role = path.basename(path.dirname(P(f)));
     const fm = frontmatter(read(f)) || [];
-    const keys = fm.filter((l) => /^[A-Za-z][A-Za-z0-9_-]*:/.test(l)).map((l) => l.slice(0, l.indexOf(':')));
+    const keyLines = fm.filter((l) => /^[A-Za-z][A-Za-z0-9_-]*:/.test(l));
+    const keys = keyLines.map((l) => l.slice(0, l.indexOf(':')));
     const unknown = keys.filter((k) => !AGENT_FM_KEYS.includes(k));
     check(!unknown.length, `agent frontmatter uses only documented keys: ${f}`, `unknown: ${unknown.join(' ')}`);
+    const dup = keys.filter((k, i) => keys.indexOf(k) !== i);
+    check(!dup.length, `agent frontmatter has no duplicate key: ${f}`, `duplicate: ${dup.join(' ')}`);
+    const blank = keyLines.filter((l) => !/^tools:/.test(l) && l.slice(l.indexOf(':') + 1).trim() === '').map((l) => l.slice(0, l.indexOf(':')));
+    check(!blank.length, `agent frontmatter has no blank value: ${f}`, `blank: ${blank.join(' ')}`);
+    const ignored = keys.filter((k) => PLUGIN_IGNORED_KEYS.includes(k));
+    check(!ignored.length, `agent frontmatter has no key that plugin subagents ignore: ${f}`, `ignored by plugins: ${ignored.join(' ')}`);
     const t = read(f);
-    const model = fmGet(t, 'model');
-    if (model) check(MODEL_VALUES.test(model), `agent model is an alias, a full id or inherit: ${f}`, `model: ${model}`);
-    const effort = fmGet(t, 'effort');
+    const model = unquote(fmGet(t, 'model'));
+    check(MODEL_VALUES.test(model), `agent model is set to an alias, a full id or inherit: ${f}`, `model: ${model || '(missing)'}`);
+    const effort = unquote(fmGet(t, 'effort'));
     if (effort) check(EFFORT_VALUES.includes(effort), `agent effort is a documented level: ${f}`, `effort: ${effort}`);
-    const mt = fmGet(t, 'maxTurns');
+    const mt = unquote(fmGet(t, 'maxTurns'));
     if (mt) check(/^[1-9][0-9]*$/.test(mt), `agent maxTurns is a positive whole number: ${f}`, `maxTurns: ${mt}`);
+    const want = EXPECTED_DEFAULTS[role];
+    if (want) {
+      const got = { model, effort, maxTurns: mt };
+      const diff = ['model', 'effort', 'maxTurns'].filter((k) => (want[k] || '') !== (got[k] || '')).map((k) => `${k}: ${got[k] || '(none)'} (expected ${want[k] || '(none)'})`);
+      check(!diff.length, `agent defaults match the shipped model table: ${role}`, diff.join('; '));
+    }
   }
 
   // ---- 3b. setup skills: line cap (150) and a "Use when" description --------
@@ -336,7 +364,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     needPhrase('Board row:');
     needPhrase('does not count');
     if (role !== 'manager' && role !== 'qa-engineer') needPhrase('DONE, not ready');
-    if (role === 'manager') { needPhrase("Pass the Agent tool's `model` parameter for the job"); needPhrase('All QA and review | strongest (`opus`)'); needPhrase('If the human names a model, use it.'); needPhrase('Solo mode: if the task is one file, one step or one role'); needPhrase('5 pipe-separated fields'); needPhrase('(or `agentic-team:<role>` when running as the plugin)'); }
+    if (role === 'manager') { needPhrase("Pass the Agent tool's `model` parameter for the job"); needPhrase('All QA and review | strongest (`opus`)'); needPhrase('If the human names a model, use it.'); needPhrase('If a report is marked partial because the agent ran out of turns, continue it with SendMessage, or tell the human'); needPhrase('Tested: `sonnet` and `opus`; `haiku` not tested.'); needPhrase('Solo mode: if the task is one file, one step or one role'); needPhrase('5 pipe-separated fields'); needPhrase('(or `agentic-team:<role>` when running as the plugin)'); }
     if (toks.includes('Bash')) {
       needPhrase(`node .agentic-team/bin/board-append.mjs board`);
       needPhrase(`node .agentic-team/bin/board-append.mjs lesson ${role}`);
@@ -468,7 +496,11 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const CLAIM_RE = /\b(we|I)\s+(have\s+)?(ran|run|tested|verified|confirmed|checked|tried)\b|\b(was|were)\s+(tested|verified|confirmed|run)\s+by\s+us\b|\bran successfully\b|\bresults of our runs?\b/i;
     check(!CLAIM_RE.test(tl.split('\n').slice(1).join('\n')), 'docs/try-it-live.md claims no runs');
     const route = section(tl, 'Solo or team: routing table').join('\n');
-    check((route.match(/^\| `[^`]+` \| (solo: [a-z-]+|team) \| [^|]+ \|$/gm) || []).length >= 5 && route.includes('Not run'), 'docs/try-it-live.md has a solo-or-team routing table with 5 prompts, marked not run');
+    const routeRows = (route.match(/^\| `[^`]+` \| (solo: [a-z-]+|team) \| [^|]+ \|$/gm) || []).map((l) => l.split(' | ')[1]);
+    check(routeRows.length >= 5 && route.includes('Not run'), 'docs/try-it-live.md has a solo-or-team routing table with 5 prompts, marked not run');
+    const coreNames = agents.filter((a) => a.pack === 'core' && a.name !== 'manager').map((a) => a.name);
+    const soloRows = routeRows.filter((r) => r.startsWith('solo: '));
+    check(soloRows.length >= 3 && routeRows.filter((r) => r === 'team').length >= 2 && soloRows.every((r) => coreNames.includes(r.slice(6))), 'docs/try-it-live.md routing table: at least 3 solo rows naming a non-manager role and 2 team rows', routeRows.join(', '));
     check(exists('README.md') && read('README.md').includes('Solo mode: one file, one step or one role means a direct chat with that role.'), 'README.md states the solo-mode rule');
     const linkers = ['README.md', 'docs/open-items.md', 'examples/README.md'].filter((f) => !(exists(f) && read(f).includes('try-it-live.md)')));
     check(!linkers.length, 'docs/try-it-live.md is linked from the README, open items and examples', `not linked from: ${linkers.join(' ')}`);

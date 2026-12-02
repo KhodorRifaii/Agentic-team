@@ -6,7 +6,7 @@ Paste each prompt into a direct chat with the role (`claude --agent <role>`) in 
 
 ## Solo or team: routing table
 
-The rule: one file, one step or one role means a direct chat with that role (`claude --agent <role>`). Use the team (`claude --agent manager`) only when the work splits into independent parts or ships something outside the project. Not run: these five are for the manager, to see whether it routes them the expected way.
+The rule: one file, one step or one role means a direct chat with that role (`claude --agent <role>`). Use the team (`claude --agent manager`) only when the work splits into independent parts or ships something outside the project. Not run: these five are for the manager, to see whether it routes them the expected way. A solo run uses the role's own model (`opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, your session's model for ai-engineer).
 
 | Prompt | Expected route | Why |
 |---|---|---|

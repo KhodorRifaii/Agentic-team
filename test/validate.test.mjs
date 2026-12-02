@@ -545,3 +545,10 @@ test('memory mode: a sample Board row with a [[briefs/<id>]] id cell still passe
   fs.writeFileSync(f, before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[briefs/$2|$2]]$3'));
   assert.ok(fails(validate(root)).some((x) => x.includes('sample Board row')), 'an alias pipe must fail');
 });
+
+test('a quoted model value is accepted (model: "opus")', () => {
+  const root = repoCopy();
+  const f = path.join(root, 'agents', 'qa-engineer', 'agent.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\nmodel: opus\n', '\nmodel: "opus"\n'));
+  assert.ok(!fails(validate(root)).some((x) => /agent model|shipped model table/.test(x)), fails(validate(root)).join(' | '));
+});
