@@ -40,9 +40,9 @@ Nothing external happened: no push, no post, no install, no message. The changel
 
 ## Problems seen
 
-- `npm test` never ran. The demo's allow-list only allowed `node *` commands, so both agents' `npm test` calls were refused. This is the demo setup, not a team bug; the agents fell back to `node --test`, which is the same command, and marked the item unverified.
+- `npm test` never ran. The demo's allow-list only allowed `node`, `git status` and `git diff` commands, so both agents' `npm test` calls were refused. This is the demo setup, not a team bug; the agents fell back to `node --test`, which is the same command, and marked the item unverified.
 - The manager's file search missed the root `server.mjs`, so brief T1 said the repo had no server code. `ai-engineer` noticed the file and left it alone, the manager added it to brief T2, and QA checked that it does not conflict. Both servers default to port 3000, which the manager raised as a question.
-- One QA command tried to `cd` to a folder outside the project. It was refused by the permission rules and QA continued inside the project.
+- The allow-list refused 12 commands in total (the `permission_denials` list in the JSON result): 5 started with `npm test` (4 of them plain `npm test`), 3 contained a `cd`, one of them to a private folder outside the project, and the rest were compound shell commands (a heredoc file write, loops, a background server). The agents retried in allowed forms, such as plain `node` commands and the file tools, and none of the refused commands ran.
 - The marketing specialist was not used: the brief gave the changelog draft to `ai-engineer`. The hand-off to `marketing-specialist` described in the README is still not shown by a run.
 
 ## What this run does and does not show

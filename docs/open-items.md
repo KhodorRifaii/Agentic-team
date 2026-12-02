@@ -6,7 +6,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 ## Unverified
 
-- [ ] `claude --agent <role>` starts each of the five roles with its own tools (live check; all five now list `Skill` in `tools`).
+- [ ] `claude --agent <role>` starts each role other than the manager with its own tools (live check; all five now list `Skill` in `tools`). The manager was started this way, headless with `-p`, in the [demo run](demo-run.md).
 - [ ] The manager continues a subagent with `SendMessage` end to end.
 - [ ] Agent behaviour is untested live: no eval set yet (does a subagent really return Board row lines, does QA ignore a builder's self-report, does the manager write the board without shrinking it).
 - [ ] `/new-agent` with the Write-based roster step, run headless. The first headless run created a valid agent file but its roster edit was refused (Edit was not allowed). The roster entry, the SKILLS.md build and the validator run were then done by hand in a scratch copy (with the bash tools that Step P replaced). The fixed skill text, including the role-name rule, has not been run.

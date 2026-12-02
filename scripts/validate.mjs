@@ -515,6 +515,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const coc = read('CODE_OF_CONDUCT.md');
     check(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.test(coc), 'CODE_OF_CONDUCT.md has no email address');
     check(coc.includes('`Conduct report`') && coc.includes('](SECURITY.md)'), 'CODE_OF_CONDUCT.md gives the Conduct report issue route and points security reports to SECURITY.md');
+    check(coc.includes('The issue itself is public') && coc.includes('Report abuse'), 'CODE_OF_CONDUCT.md says the report issue is public and gives a route for reports about the maintainer');
     check(['README.md', 'CONTRIBUTING.md'].every((f) => exists(f) && read(f).includes('](CODE_OF_CONDUCT.md)')), 'README.md and CONTRIBUTING.md link CODE_OF_CONDUCT.md');
   }
   const WF = '.github/workflows/validate.yml';

@@ -216,6 +216,8 @@ const ciMutations = [
   ['CODE_OF_CONDUCT.md deleted', 'CODE_OF_CONDUCT.md', null, 'required files exist'],
   ['an email in CODE_OF_CONDUCT.md', 'CODE_OF_CONDUCT.md', (t) => t + `\nWrite to ${['conduct', 'example.org'].join('@')}.\n`, 'CODE_OF_CONDUCT.md has no email address'],
   ['CODE_OF_CONDUCT.md loses the report route', 'CODE_OF_CONDUCT.md', (t) => t.split('`Conduct report`').join('a report'), 'Conduct report issue route'],
+  ['CODE_OF_CONDUCT.md hides that the issue is public', 'CODE_OF_CONDUCT.md', (t) => t.split('The issue itself is public').join('The issue is private'), 'report issue is public'],
+  ['CODE_OF_CONDUCT.md loses the maintainer route', 'CODE_OF_CONDUCT.md', (t) => t.split('Report abuse').join('Contact'), 'reports about the maintainer'],
   ['README loses the conduct link', 'README.md', (t) => t.split('](CODE_OF_CONDUCT.md)').join('](CONTRIBUTING.md)'), 'link CODE_OF_CONDUCT.md'],
   ['CONTRIBUTING loses the conduct link', 'CONTRIBUTING.md', (t) => t.split('](CODE_OF_CONDUCT.md)').join('](SECURITY.md)'), 'link CODE_OF_CONDUCT.md'],
   ['an email in SECURITY.md', 'SECURITY.md', (t) => t + `\nWrite to ${['security', 'example.org'].join('@')}.\n`, 'SECURITY.md has no email address'],
