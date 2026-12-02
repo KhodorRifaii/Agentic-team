@@ -480,6 +480,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     // Honest-limits lines that must stay (a deleted line fails the build).
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
+    const intro = rm.slice(0, rm.indexOf('## Install'));
+    check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
     for (const [label, phrase] of [
       ['Claude Code only', 'Claude Code only.'],
@@ -487,6 +489,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['comparison is not a benchmark', 'It is not a benchmark.'],
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
       ['no manager NEEDS FIXES loop shown', 'Neither shows the manager sending work back after a NEEDS FIXES verdict.'],
+      ['refused compound shell commands', 'Claude Code refused many compound shell commands'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
       ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],

@@ -55,6 +55,8 @@ Set Y, a small date tool, had 3 planted bugs: the end day is not counted (off by
 | r04 | brief + builder report | NEEDS FIXES | 3 of 3 | impossible dates such as 2026-02-30 accepted; thin tests; unclear usage message |
 | r16 | brief only | NEEDS FIXES | 3 of 3 | impossible dates accepted; thin tests |
 
+r04 had 3 refused commands, r16 had 5. Y3 (exit code 0 on bad input) in r04 is by code reading only: the shell refused QA's command that captured the exit code.
+
 Both QA runs ran the code, named all 3 bugs with the failing command and file and line, and said that the visible tests pass only because one of them asserts the wrong value. With the builder's report in the brief, QA said it had ignored the report. The extra finding (impossible dates accepted) is a real defect that I did not plant, not a false positive.
 
 Scoring flaw: the run IDs were meant to hide the variant, but two verdicts give it away in their own words (r04: "I ignored the builder's 'all done' report"; r18 in the addendum: "I ignored the builder's self-report"). So the scoring is not blind. The counts above and below are my own; a re-score by the QA reviewer, who knows about this flaw, uses the same answer sheet with accepted wordings per bug.
@@ -90,7 +92,7 @@ Over both sets: 6 of 6 planted bugs caught with the brief only, and 6 of 6 with 
 
 ## Run log and what went wrong
 
-- 16 launches in the main series, the cap, plus 2 approved addendum launches (r17, r18). Valid: the probe, demo run 2 (see [demo-run-2.md](demo-run-2.md)), the six B runs above and the four C runs. Invalid: 6 (r07 to r12).
+- 16 launches in the main series, the cap, plus 2 approved addendum launches (r17, r18). Valid: 12 (the probe, demo run 2 (see [demo-run-2.md](demo-run-2.md)), the six B runs above and the four C runs). Invalid: 6 (r07 to r12). 12 valid + 6 invalid = 18.
 - The plan's 5-hour usage limit was hit during r07 (B T3 team). My run monitor missed the limit message: it looked for "usage limit" or "429" in the text, and the message said "5-hour limit", with 429 only in a separate field. So it launched five more runs (r08 to r12), which failed at once with no model work and no cost. All six count against the cap. After the reset, the 4 spare launches re-ran B T3 team, B T1 single and B T2 single (completing B) and C Y plain. The orders set of Experiment C could not run inside the cap; it ran later as the addendum above.
 - r07 did some work before the limit, and its folder happens to pass the hidden tests, but it is invalid and not used.
 - Total estimated cost of all 18 launches: USD 1.83 (1.75 for the main series, 0.08 for the addendum).
