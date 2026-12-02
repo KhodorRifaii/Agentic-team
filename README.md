@@ -140,7 +140,7 @@ node --test
 node scripts/validate.mjs
 ```
 
-Report security problems privately: see [SECURITY.md](SECURITY.md).
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## Licence
 

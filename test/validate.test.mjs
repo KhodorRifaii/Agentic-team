@@ -212,6 +212,11 @@ test('README rule bites: package.json engines change without a README update', (
 const ciMutations = [
   ['CONTRIBUTING.md deleted', 'CONTRIBUTING.md', null, 'required files exist'],
   ['an issue template deleted', '.github/ISSUE_TEMPLATE/skill_suggestion.yml', null, 'required files exist'],
+  ['CODE_OF_CONDUCT.md deleted', 'CODE_OF_CONDUCT.md', null, 'required files exist'],
+  ['an email in CODE_OF_CONDUCT.md', 'CODE_OF_CONDUCT.md', (t) => t + `\nWrite to ${['conduct', 'example.org'].join('@')}.\n`, 'CODE_OF_CONDUCT.md has no email address'],
+  ['CODE_OF_CONDUCT.md loses the report route', 'CODE_OF_CONDUCT.md', (t) => t.split('`Conduct report`').join('a report'), 'Conduct report issue route'],
+  ['README loses the conduct link', 'README.md', (t) => t.split('](CODE_OF_CONDUCT.md)').join('](CONTRIBUTING.md)'), 'link CODE_OF_CONDUCT.md'],
+  ['CONTRIBUTING loses the conduct link', 'CONTRIBUTING.md', (t) => t.split('](CODE_OF_CONDUCT.md)').join('](SECURITY.md)'), 'link CODE_OF_CONDUCT.md'],
   ['an email in SECURITY.md', 'SECURITY.md', (t) => t + `\nWrite to ${['security', 'example.org'].join('@')}.\n`, 'SECURITY.md has no email address'],
   ['SECURITY.md loses private reporting', 'SECURITY.md', (t) => t.split('private vulnerability reporting').join('issues'), 'private vulnerability reporting'],
   ['windows dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('[ubuntu-latest, macos-latest, windows-latest]', '[ubuntu-latest, macos-latest]'), 'ubuntu, macos and windows'],

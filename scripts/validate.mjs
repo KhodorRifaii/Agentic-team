@@ -84,7 +84,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     'README.md', 'docs/try-it-live.md', 'docs/how-it-works.md', 'docs/design-decisions.md', 'docs/open-items.md', 'examples/README.md',
     'examples/walkthrough.md', 'examples/ai-engineer-report.md', 'examples/prompt-engineer-prompt.md', 'agents/prompt-engineer/agent.md',
     '.claude-plugin/plugin.json', '.claude-plugin/marketplace.json', 'skills/agentic-team-init/SKILL.md',
-    'CONTRIBUTING.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
+    'CONTRIBUTING.md', 'CODE_OF_CONDUCT.md', 'SECURITY.md', 'CHANGELOG.md', '.editorconfig', 'docs/troubleshooting.md', '.github/PULL_REQUEST_TEMPLATE.md', '.github/workflows/validate.yml',
     '.github/ISSUE_TEMPLATE/bug_report.yml', '.github/ISSUE_TEMPLATE/agent_proposal.yml',
     '.github/ISSUE_TEMPLATE/skill_suggestion.yml', '.github/ISSUE_TEMPLATE/config.yml'];
   const missing = REQUIRED.filter((f) => !exists(f));
@@ -509,6 +509,12 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.test(sec), 'SECURITY.md has no email address');
     check(sec.includes('private vulnerability reporting'), 'SECURITY.md points to private vulnerability reporting');
     check(sec.includes('## Third-party skills') && sec.includes('written instructions'), 'SECURITY.md covers third-party skills and the written draft-only rule');
+  }
+  if (exists('CODE_OF_CONDUCT.md')) {
+    const coc = read('CODE_OF_CONDUCT.md');
+    check(!/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}/.test(coc), 'CODE_OF_CONDUCT.md has no email address');
+    check(coc.includes('`Conduct report`') && coc.includes('](SECURITY.md)'), 'CODE_OF_CONDUCT.md gives the Conduct report issue route and points security reports to SECURITY.md');
+    check(['README.md', 'CONTRIBUTING.md'].every((f) => exists(f) && read(f).includes('](CODE_OF_CONDUCT.md)')), 'README.md and CONTRIBUTING.md link CODE_OF_CONDUCT.md');
   }
   const WF = '.github/workflows/validate.yml';
   if (exists(WF)) {

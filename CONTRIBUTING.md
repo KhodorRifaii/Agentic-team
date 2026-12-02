@@ -2,6 +2,8 @@
 
 Contributions are welcome: new roles, fixes to the installer or the validator, better wording in the agent files, and skill suggestions.
 
+Everyone who takes part follows the [code of conduct](CODE_OF_CONDUCT.md). It also says how to report a problem privately.
+
 ## Before you start
 
 You need Node.js 20 or later and git. Run the checks once on a fresh clone:

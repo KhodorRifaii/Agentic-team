@@ -73,7 +73,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [x] `.github/workflows/validate.yml` is configured (ubuntu, macos and windows with Node 20 and 22; actions pinned to `actions/checkout` v7.0.1 `3d3c42e5aac5ba805825da76410c181273ba90b1` and `actions/setup-node` v7.1.0 `949feb2413d6458794dcd2491c4babbbce0c15c1`, checked 2026-12-01 with the GitHub tags API and `git ls-remote`). It has run on GitHub: ubuntu, macos and windows pass on Node 20 and 22 (see the Windows CI item above).
 - [ ] The workflow was not linted with `actionlint` (not installed). The YAML files parse with Ruby's YAML loader, and the validator checks their shape and the workflow's rules.
-- [ ] No code of conduct file: the maintainer decides.
+- [x] `CODE_OF_CONDUCT.md` added (2026-12-02, maintainer approved): original text, reports through a `Conduct report` issue with no details.
 
 ## The maintainer does personally
 
@@ -84,5 +84,5 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] Decide whether to approve the demo run (Step 5b). It uses the maintainer's plan; without it the README keeps "No recorded run".
 - [ ] Record a GIF of a real run (after Step 5b).
 - [ ] Approve and run one live skill install test.
-- [ ] Decide whether to add a code of conduct.
+- [x] Decide whether to add a code of conduct (approved 2026-12-02).
 - [ ] Decide whether to publish through a plugin marketplace.
