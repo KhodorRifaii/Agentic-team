@@ -2,7 +2,9 @@
 name: prompt-engineer
 description: Writes, tests and improves prompts for the other roles and for the user's own AI features, as drafts. Use when a task needs a new prompt, a better prompt, or test cases for one. Not for building the feature or running the model calls.
 tools: Read, Grep, Glob, Write, Skill
-model: inherit
+model: sonnet
+effort: medium
+maxTurns: 30
 ---
 
 ## Job

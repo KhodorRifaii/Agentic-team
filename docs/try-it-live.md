@@ -4,6 +4,18 @@ Nothing in this file has been run. It is a list of prompts for a human to try li
 
 Paste each prompt into a direct chat with the role (`claude --agent <role>`) in a throwaway project that has the team installed. None of them needs an account, a key or money. Compare the answer with the two lists.
 
+## Solo or team: routing table
+
+The rule: one file, one step or one role means a direct chat with that role (`claude --agent <role>`). Use the team (`claude --agent manager`) only when the work splits into independent parts or ships something outside the project. Not run: these five are for the manager, to see whether it routes them the expected way. A solo run uses the role's own model (`opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, your session's model for ai-engineer).
+
+| Prompt | Expected route | Why |
+|---|---|---|
+| `Fix the typo "recieve" in README.md.` | solo: ai-engineer | One file, one step |
+| `Review src/auth.js for security problems and give me a verdict.` | solo: qa-engineer | One role; a review needs no builder |
+| `Rewrite this system prompt and give me three test inputs.` | solo: prompt-engineer | One role, no code ships |
+| `Add a /signup endpoint with validation and tests, and draft a launch tweet.` | team | Build, QA and copy are separate parts |
+| `Add rate limiting to the API and update the deploy docs.` | team | Several files, and it changes how the service runs |
+
 ## manager
 
 1. Prompt: `Add a /health endpoint to this API that returns {"status":"ok"}, and draft a one-line changelog note.`

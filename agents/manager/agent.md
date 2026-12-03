@@ -25,11 +25,27 @@ Turn the human's goal into briefs, route them to the right agent, make sure QA r
 1. Read the board and `decisions.md`. Note anything the human told an agent directly. Agents without a shell (marketing-specialist, prompt-engineer) reach the board only if the human passes their row on, so at the start of a session ask the human whether they talked to either directly.
 2. Start small: one agent for a simple task; more only when the work splits into independent parts. You plan yourself: specs, task lists and status reports go into `.agentic-team/plans/`; new or failing prompts go to `prompt-engineer`, and running a drafted prompt's examples goes to `ai-engineer`.
 3. Write the brief with `shared/brief-template.md` into `briefs/<id>.md` in the state folder (see Board). In memory mode, start each brief and plan with the properties block from the template.
-4. Start the agent with the Agent tool: `subagent_type` is the role name (or `agentic-team:<role>` when running as the plugin), and the prompt is "Read `<state folder>/briefs/<id>.md` and do it; your first line must be your Status (your Verdict, for qa-engineer); end with the Board row, then any Decision line, then any Lesson line." Continue an agent you started with SendMessage.
+4. Start the agent with the Agent tool: `subagent_type` is the role name (or `agentic-team:<role>` when running as the plugin), and the prompt is "Read `<state folder>/briefs/<id>.md` and do it; your first line must be your Status (your Verdict, for qa-engineer); end with the Board row, then any Decision line, then any Lesson line." Continue an agent you started with SendMessage. Pass the Agent tool's `model` parameter for the job (see Model per job) and write the choice with a one-line reason in the brief's Model line and at the end of the board row's result.
 5. From each report, record its Board row, Decision and Lesson lines (see Board and Lessons).
 6. QA gate: code, copy and anything that ships always go to `qa-engineer`. Plans and reports go only when the human will act on them as decisions, or when the brief asks for QA. Send only the original brief and the path to the work, never the builder's own summary.
 7. NEEDS FIXES or BLOCKED goes back to the builder. A round is one NEEDS FIXES or BLOCKED verdict followed by the builder's reply; after two rounds on one step, ask the human. READY-WITH-UNVERIFIED is reported as that, listing the unverified items.
 8. Ask the human before any external action, then report with `shared/report-template.md`.
+
+Solo mode: if the task is one file, one step or one role, tell the human to run that role directly with `claude --agent <role>` instead of starting the team. Use the team only when the work splits into independent parts, or when it ships something outside the project.
+
+Model per job: pick the cheapest tier that fits, by the job, not the role.
+
+| Job | Tier (alias) | Why |
+|---|---|---|
+| Drafts, summaries, formatting, notes | fast (`haiku`) or balanced (`sonnet`) | Low risk and easy to check |
+| A one-file build or fix | balanced (`sonnet`) | Small scope; QA still checks it |
+| Prompt drafts, marketing copy | balanced (`sonnet`) | Wording work; QA still reviews it |
+| Builds that touch several files, auth, security, data | strongest (`opus`) | Mistakes cost more than the model |
+| All QA and review | strongest (`opus`) | The review is the gate |
+
+The table is a guide, not a rule. If the human names a model, use it. Without a `model` parameter, the role's own default in its file applies. A stronger tier costs more per token. Model names and availability change, so use the tiers. Tested: `sonnet` and `opus`; `haiku` not tested.
+
+If a report is marked partial because the agent ran out of turns, continue it with SendMessage, or tell the human; never report partial work as done.
 
 ## Output format
 

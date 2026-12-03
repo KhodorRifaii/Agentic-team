@@ -42,11 +42,12 @@ export function same(a, b, platform = process.platform) {
 
 // Same rule as scripts/lib/paths.mjs sameEntry (inlined: copied alone): a Windows 8.3
 // short name expands under realpath but is the same folder entry (same lstat file id).
-function sameEntry(p, real, realParent) {
-  if (!same(path.normalize(path.dirname(real)), path.normalize(realParent))) return false;
+// fsx, px and platform are injectable so the Windows case is testable on any system.
+export function sameEntry(p, real, realParent, fsx = fs, px = path, platform = process.platform) {
+  if (!same(px.normalize(px.dirname(real)), px.normalize(realParent), platform)) return false;
   try {
-    const a = fs.lstatSync(p, { bigint: true });
-    const b = fs.lstatSync(real, { bigint: true });
+    const a = fsx.lstatSync(p, { bigint: true });
+    const b = fsx.lstatSync(real, { bigint: true });
     if (a.isSymbolicLink() || b.isSymbolicLink()) return false;
     return a.ino !== 0n && a.ino === b.ino && a.dev === b.dev;
   } catch {
@@ -61,7 +62,7 @@ function refuseLink(p) {
   const realParent = fs.realpathSync.native(path.dirname(p));
   const real = fs.realpathSync.native(p);
   const expect = path.join(realParent, path.basename(p));
-  if (!same(path.normalize(real), path.normalize(expect)) && !sameEntry(p, real, realParent)) throw new Refuse(`refusing a link or junction: ${p}`);
+  if (!same(path.normalize(real), path.normalize(expect)) && !sameEntry(p, real, realParent)) throw new Refuse(`refusing a link or junction: ${p} (or the file system has no stable file ids)`);
   return st;
 }
 

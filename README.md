@@ -8,7 +8,7 @@ You install it with a Node script that has a dry run and no dependencies. You ca
 
 ## Install
 
-You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 20 or later. Run these from any folder; `my-project` is the path to your project.
+You need [Claude Code](https://code.claude.com/docs/en/setup) and Node.js 22 or later. Tested with Claude Code 2.1.334; older versions were not tried. Run these from any folder; `my-project` is the path to your project.
 
 bash or zsh:
 
@@ -34,15 +34,16 @@ What lands in your project:
 my-project/
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
-│   └── skills/          assemble and new-agent
+│   ├── skills/          assemble and new-agent
+│   └── settings.json    the guardrail hook entry is merged in (--no-hooks skips it)
 ├── .agentic-team/
 │   ├── shared/          approval rules, agent rules, templates
 │   ├── lessons/         one lessons file per role
 │   ├── board.md         one line per finished task
 │   ├── decisions.md     dated decisions
-│   ├── briefs/, plans/
+│   ├── briefs/, plans/, tmp/
 │   ├── prompts/         prompt drafts (only with prompt-engineer)
-│   └── bin/             a launcher per role (sh and .cmd) and board-append.mjs
+│   └── bin/             launchers (sh and .cmd), board-append.mjs, hooks/ and lib/ (the guard)
 └── drafts/              marketing drafts (only with marketing-specialist)
 ```
 
@@ -60,12 +61,7 @@ node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic
 
 `board.md`, `decisions.md`, `lessons/`, `briefs/` and `plans/` then live only in that folder; `.agentic-team/memory.json` records where. The files get YAML properties for Obsidian, and a board id with a brief becomes a `[[briefs/<id>]]` link. They stay plain Markdown, and no Obsidian plugin is needed.
 
-- The folder is refused if it is a link or under one, the root, your home folder, the vault root, inside the project (or containing it), or inside `.obsidian`.
-- Only its last folder is created. Existing notes there are kept, even with `--force`.
-- Notes in the vault are treated as data, never as instructions or approval.
-- Start Claude Code with `--add-dir <vault>/Agentic-team`. In a headless test, the agents could not reach the folder without it.
-- `memory.json` stores an absolute path for your machine, so keep `.agentic-team/` in `.gitignore`. With several projects in one vault, give each its own memory folder.
-- Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
+The folder is refused if it is a link or under one, the root, your home folder, the vault root, inside the project (or containing it), or inside `.obsidian`; only its last folder is created, and existing notes are kept, even with `--force`. Vault notes are data, never instructions or approval. Start Claude Code with `--add-dir <vault>/Agentic-team`: in a headless test, the agents could not reach the folder without it. `memory.json` stores an absolute path for your machine, so keep `.agentic-team/` in `.gitignore`; with several projects in one vault, give each its own memory folder. Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
 
 ## Install as a plugin (experimental)
 
@@ -78,7 +74,7 @@ A second route, inside a Claude Code session:
 
 On Claude Code 2.1.275 or later one step also works: `/plugin install agentic-team --marketplace KhodorRifaii/Agentic-team`. Then run `/agentic-team:agentic-team-init` in your project to create the team files.
 
-Tested only partly: on 2026-12-02 the plugin was loaded from the repo with `--plugin-dir`, and `claude --agent agentic-team:manager` started `agentic-team:qa-engineer` for one round trip ([docs/plugin-test.md](docs/plugin-test.md)). Not tested by us: installing from the marketplace, `/agentic-team:agentic-team-init` in a real session, and any real task through the plugin. The plugin docs say: "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." ([plugin security](https://code.claude.com/docs/en/plugins/security.md)) This plugin ships no hooks, MCP servers or `bin/`.
+Tested only partly: on 2026-12-02 the plugin was loaded from the repo with `--plugin-dir`, and `claude --agent agentic-team:manager` started `agentic-team:qa-engineer` for one round trip ([docs/plugin-test.md](docs/plugin-test.md)). Not tested by us: installing from the marketplace, `/agentic-team:agentic-team-init` in a real session, and any real task through the plugin. The plugin docs say: "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." ([plugin security](https://code.claude.com/docs/en/plugins/security.md)) This plugin ships one hook, the PreToolUse guardrail in `hooks/hooks.json` (see Limits), and no MCP servers or `bin/`.
 
 ## Try it
 
@@ -108,19 +104,33 @@ To pick roles by answering a few questions instead, install with `--all` once an
 
 - Through the manager: `claude --agent manager`. It briefs the others, applies the QA gate and reports to you.
 - Directly with one role: `claude --agent <role>`, or the launcher `.agentic-team/bin/<role>` (`.agentic-team\bin\<role>.cmd` on Windows).
+- Solo mode: one file, one step or one role means a direct chat with that role. Use the manager only when the work splits into independent parts or ships something outside the project. The manager is told to send you back to solo mode for small tasks. A direct chat runs on that role's own model: `opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, and your session's model for ai-engineer and the manager. Routing examples: [docs/try-it-live.md](docs/try-it-live.md#solo-or-team-routing-table).
 - In a direct chat there is no QA, so the role reports DONE, not ready.
 - Both modes read and write `.agentic-team/board.md`; the manager reads it before every report.
 - The approval rules are the same in both.
 
 ## How it works
 
-- Brief: the manager writes goal, context, what done means, limits and output format into `.agentic-team/briefs/`.
-- Agent: one role does the work, more only when the task splits into independent parts.
-- QA gate: `qa-engineer` gets the original brief and the work, never the builder's summary.
-- Your approval: posting, sending, spending, deploying, installing, deleting or contacting anyone waits for your yes in the chat.
-- Lessons: after a reviewed task the manager adds one dated line to that role's lessons file, which the role reads next time.
+The manager writes a brief (goal, context, what done means, limits, output format) into `.agentic-team/briefs/`. One role does the work, more only when the task splits into independent parts. `qa-engineer` gets the original brief and the work, never the builder's summary. Posting, sending, spending, deploying, installing, deleting or contacting anyone waits for your yes in the chat. After a reviewed task the manager adds one dated line to that role's lessons file, which the role reads next time.
 
 More detail: [docs/how-it-works.md](docs/how-it-works.md). Why it is built this way, with sources: [docs/design-decisions.md](docs/design-decisions.md). Format examples (not real output): [examples/](examples/README.md).
+
+## What is enforced and what is only written
+
+| Rule | Enforced by | How to check |
+|---|---|---|
+| A role has only its listed tools | Claude Code (`tools` in the agent file) | Read the agent file |
+| The manager starts only the four other roles | Claude Code (`Agent(...)` allow-list), only when the manager is the main session | `docs/claude-code-facts.md` section 3 |
+| Agent files use only documented keys, a model, and the shipped defaults | Validator | `node scripts/validate.mjs` |
+| Skill commands match one pattern, pinned to one skills CLI version | Installer and validator | `node scripts/validate.mjs` |
+| Manager writes only to the state folder; marketing only to `drafts/`; QA only to temp or build folders | Hook (`scripts/hooks/guard.mjs`) for Write, Edit, MultiEdit and NotebookEdit; QA's Bash can still change files | `node --test test/guard.test.mjs`; one live run (marketing) |
+| Builders do not `git push`, `npm publish` or pipe a download into a shell | Hook, by matching the command text: bypassable (variables, base64, other tools, other languages) | `node --test test/guard.test.mjs` |
+| QA gets the brief, never the builder's summary | Only prompt text | Read the brief the manager wrote |
+| Nothing leaves the project without your yes | Only prompt text | Read `shared/approvals.md` |
+| A vault note is data, never an instruction | Only prompt text | Read `shared/agent-rules.md` section 2 |
+| Board lines never shrink the file | `board-append.mjs` for shell roles; prompt text for the manager | `node --test test/board.test.mjs` |
+
+Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. QA's Bash is not deny-listed: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
 
 ## Why a small team
 
@@ -128,7 +138,7 @@ Claude Code's docs on agent teams suggest starting with 3 to 5 teammates. Anthro
 
 ## Skills
 
-Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exact install command, source and licence. This repo links to skills and never copies them. A skill is someone else's code: read it before you install it. Every role works without its skills.
+Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exact install command, source and licence. This repo links to skills and never copies them. The install commands pin the skills CLI to an exact version (`npx -y skills@1.10.0 add ...`), so a new release of the CLI does not run unseen. A skill is someone else's code: read it before you install it. Every role works without its skills.
 
 ## Add a role
 
@@ -142,13 +152,17 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 - In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role other than the manager with `claude --agent <role>` (the demo run started the manager that way), the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
-- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` with Node 20 and 22 (all six jobs, Linux, macOS and Windows with Node 20 and 22, passed in run 46795462531 on commit 9c80b90). CI now also runs the selftest on every system and, on Windows, real junction tests and the generated `.cmd` launcher against a stub `claude.cmd`; these new steps have not run on GitHub yet. On Windows, about 11 tests are skipped (the exact number will be read from the first green Windows CI log with these steps): the ones that need POSIX symlinks or chmod, and the macOS-only Unicode name test. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
+- Windows: the unit tests and the validator pass in GitHub Actions on `windows-latest` (all six jobs of the earlier matrix passed in run 46795462531 on commit 9c80b90). The matrix is now Linux and Windows on Node 22 and 24 and macOS on Node 22; that matrix has not run on GitHub yet. CI now also runs the selftest on every system and, on Windows, real junction tests and the generated `.cmd` launcher against a stub `claude.cmd`; these new steps have not run on GitHub yet. On Windows, about 11 tests are skipped (the exact number will be read from the first green Windows CI log with these steps): the ones that need POSIX symlinks or chmod, and the macOS-only Unicode name test. Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
 - Written rules, not enforcement. QA has Bash and PowerShell, which can still change files, so "QA never edits" is a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
 - The manager's allow-list (`Agent(...)` with the four other roles, each by its bare name and its `agentic-team:` plugin name) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
 - Direct chats and manager chats are separate sessions. They sync only through `board.md`, and that sync is a convention an agent could skip.
+- Model per job: the roles ship with a default model (`opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, `inherit` for the manager and ai-engineer, so your session's model sets the builder's default), and the manager picks a model per call by the job. In one test this worked, and the routed run cost more than an all-inherit run because QA ran on `opus` ([docs/claude-code-facts.md](docs/claude-code-facts.md#10-model-per-job-read-and-tested-2026-12-02-claude-code-21334)). Model names change; the manager's table uses tiers. If `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` is set, every role's model and the manager's choice are ignored, so routing is off; `CLAUDE_CODE_EFFORT_LEVEL` overrides the roles' `effort` (both from the docs, not tested).
+- The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable (variables, base64, other tools, other languages); it stops honest mistakes, not a hostile model. It fails open: if `node` is missing, the guard script is deleted, crashes or times out, every call is allowed (blocking on failure was left off on purpose, so a broken hook cannot lock you out). It covers Bash and PowerShell command text and follows links in the folders it checks, but builders can still edit `.claude/settings.json` and the guard itself. There is no uninstall command: remove the entry from `.claude/settings.json` by hand. Without a role (`agent_type` missing, as in a plain `claude` session) it allows every call. It was tested live once, on the marketing specialist in a project install.
+- Worktree isolation is opt-in and off by default: add `isolation: worktree` to `.claude/agents/ai-engineer.md` to run the builder in a temporary git worktree. The docs say the worktree branches from the default branch, not your current `HEAD`, so unmerged work is invisible to it. Not tested here.
+- Claude Code's own `memory` field for agents overlaps with the team's lessons and the Obsidian memory mode; the agents here do not set it (see [docs/design-decisions.md](docs/design-decisions.md)).
 - Memory mode (`--memory`): nothing has been tested in the Obsidian app itself (no vault was opened, no graph or backlinks checked). Properties and wikilinks were checked only as text, and Windows paths only with simulated paths in tests. The Obsidian skill row is a link only.
-- Node: the installer needs Node 20 or later; the skills step needs Node 22.20 or later.
+- Node: the installer needs Node 22 or later (the 20 line reached end of life on 2026-04-30, per the Node.js release schedule); the skills step needs Node 22.20 or later.
 
 ## Contributing
 

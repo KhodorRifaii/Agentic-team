@@ -1,8 +1,9 @@
-# Runs the tests, the repo validator and the selftest on Linux, macOS and Windows with
-# Node 20 and 22. On Windows the unit tests also run real junctions and the generated
-# .cmd launcher against a stub claude.cmd (no model is started).
+# Runs the tests, the repo validator and the selftest on Linux and Windows with Node 22
+# and 24, and on macOS with Node 22. On Windows the unit tests also run real junctions
+# and the generated .cmd launcher against a stub claude.cmd (no model is started).
 # Actions are pinned to commit SHAs (checked 2026-12-01 with the GitHub tags API and
-# git ls-remote): actions/checkout v7.0.1, actions/setup-node v7.1.0.
+# git ls-remote): actions/checkout v7.0.1; actions/setup-node v7.2.0 (checked 2026-12-02 with
+# gh api repos/actions/setup-node/releases/latest and git/ref/tags/v7.2.0, a commit tag).
 # No secrets, no skill installs, no model calls. --release is never passed here.
 name: validate
 
@@ -20,14 +21,19 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest, windows-latest]
-        node: [20, 22]
+        node: [22, 24]
+        # macOS runners are scarce: one Node version there keeps a queued Mac job
+        # from holding the run; the job timeout below stops a stuck one.
+        exclude:
+          - os: macos-latest
+            node: 24
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: ${{ matrix.node }}
       - name: Unit tests

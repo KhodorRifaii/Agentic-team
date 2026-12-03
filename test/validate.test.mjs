@@ -37,18 +37,22 @@ test('release mode adds the git identity and .git/config checks', { skip: !fs.ex
   assert.ok(!validate(ROOT).lines.some((l) => / release: /.test(l)), 'normal mode runs no release check');
 });
 
-test('identity check: the one allow-listed commit passes, any other non-noreply commit fails', async () => {
+test('identity check: the allow-listed commit and GitHub PR merge commits by the noreply author pass; any other pair fails', async () => {
   const { identityProblems, IDENTITY_ALLOWED_SHAS, NOREPLY_NAME, NOREPLY_EMAIL } = await import('../scripts/validate.mjs');
   assert.equal(IDENTITY_ALLOWED_SHAS.size, 1);
   const [allowed] = [...IDENTITY_ALLOWED_SHAS];
-  const ok = `${NOREPLY_NAME} ${NOREPLY_EMAIL}`;
-  const other = `Someone ${['someone', 'example.org'].join('@')}`;
-  const gh = `GitHub ${['noreply', 'github.com'].join('@')}`;
+  const otherEmail = ['someone', 'example.org'].join('@');
+  const ghEmail = ['noreply', 'github.com'].join('@');
   const sha = (c) => c.repeat(40);
-  assert.deepEqual(identityProblems(`${sha('a')} ${ok}\n${sha('a')} ${ok}\n`), []);
-  assert.deepEqual(identityProblems(`${allowed} ${other}\n${allowed} ${gh}\n${sha('a')} ${ok}\n`), []);
-  assert.deepEqual(identityProblems(`${allowed} ${other}\n${sha('b')} ${other}\n`), [other]);
-  assert.deepEqual(identityProblems(`${sha('c')} ${gh}\n`), [gh]);
+  const row = (s, parents, an, ae, cn, ce) => [s, parents, an, ae, cn, ce].join('\t');
+  const mine = (s, parents = sha('0')) => row(s, parents, NOREPLY_NAME, NOREPLY_EMAIL, NOREPLY_NAME, NOREPLY_EMAIL);
+  const two = `${sha('1')} ${sha('2')}`;
+  assert.deepEqual(identityProblems([mine(sha('a')), mine(sha('b'))].join('\n')), []);
+  assert.deepEqual(identityProblems(row(allowed, sha('0'), 'Someone', otherEmail, 'GitHub', ghEmail)), []);
+  assert.deepEqual(identityProblems(row(sha('c'), two, 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), [], 'a PR merge commit');
+  assert.deepEqual(identityProblems(row(sha('d'), sha('0'), 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), ['Any Name ' + NOREPLY_EMAIL, `GitHub ${ghEmail}`], 'not a merge: fails');
+  assert.deepEqual(identityProblems(row(sha('e'), two, 'Someone', otherEmail, 'GitHub', ghEmail)), [`GitHub ${ghEmail}`, `Someone ${otherEmail}`], 'merge by another author: fails');
+  assert.deepEqual(identityProblems(row(sha('f'), two, NOREPLY_NAME, NOREPLY_EMAIL, 'Someone', otherEmail)), [`Someone ${otherEmail}`], 'merge with another committer: fails');
 });
 
 const mutations = JSON.parse(fs.readFileSync(path.join(ROOT, 'test', 'data', 'validator-mutations.json'), 'utf8'));
@@ -183,7 +187,7 @@ test('the README rules are part of the validator', () => {
   assert.ok(fails(validate(root2)).some((x) => x.includes('Windows is not tried by hand')));
   const root4 = repoCopy();
   const rd4 = path.join(root4, 'README.md');
-  fs.writeFileSync(rd4, fs.readFileSync(rd4, 'utf8').replace('pass in GitHub Actions on `windows-latest` with Node 20 and 22', 'pass everywhere'));
+  fs.writeFileSync(rd4, fs.readFileSync(rd4, 'utf8').replace('pass in GitHub Actions on `windows-latest`', 'pass everywhere'));
   assert.ok(fails(validate(root4)).some((x) => x.includes('Windows CI result')));
   const root3 = repoCopy();
   const ex = path.join(root3, 'examples', 'brief.md');
@@ -207,7 +211,7 @@ const readmeMutations = [
   ['the board.md sync limit is removed', (t) => t.replace('They sync only through `board.md`', 'They sync'), 'sync only through board.md'],
   ['a shields.io badge is added', (t) => t.replace('# Agentic-team\n', '# Agentic-team\n\n![tests](https://img.shields.io/badge/tests-passing-green)\n'), 'no shields.io badge'],
   ['a star count is added', (t) => t + '\nOver 100 stars on GitHub.\n', 'no shields.io badge and no star count'],
-  ['the README Node version changes', (t) => t.replace('Node.js 20 or later', 'Node.js 18 or later'), 'README.md Node versions match'],
+  ['the README Node version changes', (t) => t.replace('Node.js 22 or later', 'Node.js 18 or later'), 'README.md Node versions match'],
   ['the skills Node version changes', (t) => t.replace('the skills step needs Node 22.20 or later', 'the skills step needs Node 22 or later'), 'README.md Node versions match'],
 ];
 for (const [name, mutate, expect] of readmeMutations) {
@@ -225,7 +229,7 @@ for (const [name, mutate, expect] of readmeMutations) {
 test('README rule bites: package.json engines change without a README update', () => {
   const root = repoCopy();
   const pj = path.join(root, 'package.json');
-  fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=20"', '">=22"'));
+  fs.writeFileSync(pj, fs.readFileSync(pj, 'utf8').replace('">=22"', '">=24"'));
   assert.ok(fails(validate(root)).some((x) => x.includes('README.md Node versions match')));
 });
 
@@ -242,7 +246,9 @@ const ciMutations = [
   ['an email in SECURITY.md', 'SECURITY.md', (t) => t + `\nWrite to ${['security', 'example.org'].join('@')}.\n`, 'SECURITY.md has no email address'],
   ['SECURITY.md loses private reporting', 'SECURITY.md', (t) => t.split('private vulnerability reporting').join('issues'), 'private vulnerability reporting'],
   ['windows dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('[ubuntu-latest, macos-latest, windows-latest]', '[ubuntu-latest, macos-latest]'), 'ubuntu, macos and windows'],
-  ['Node 20 dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('node: [20, 22]', 'node: [22]'), 'Node 20 and 22'],
+  ['Node 24 dropped from the matrix', '.github/workflows/validate.yml', (t) => t.replace('node: [22, 24]', 'node: [22]'), 'Node 22 and 24'],
+  ['macOS back on every Node version', '.github/workflows/validate.yml', (t) => t.replace('        exclude:\n          - os: macos-latest\n            node: 24\n', ''), 'macOS on Node 22 only'],
+  ['job timeout back to 10 minutes', '.github/workflows/validate.yml', (t) => t.replace('    timeout-minutes: 15', '    timeout-minutes: 10'), 'timeout-minutes: 15'],
   ['permissions widened', '.github/workflows/validate.yml', (t) => t.replace('  contents: read', '  contents: write'), 'contents: read only'],
   ['pull_request_target added', '.github/workflows/validate.yml', (t) => t.replace('  pull_request:\n', '  pull_request_target:\n'), 'never uses pull_request_target'],
   ['a secret used', '.github/workflows/validate.yml', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          TOKEN: ${{ secrets.TOKEN }}'), 'no secrets'],
@@ -276,12 +282,12 @@ test('CI behaviour: without .private-words the scan is skipped (not failed) and 
 });
 
 const ciMutations2 = [
-  ['continue-on-error added', (t) => t.replace('    timeout-minutes: 10', '    timeout-minutes: 10\n    continue-on-error: true'), 'no continue-on-error'],
+  ['continue-on-error added', (t) => t.replace('    timeout-minutes: 15', '    timeout-minutes: 15\n    continue-on-error: true'), 'no continue-on-error'],
   ['github.token used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          T: ${{ github.token }}'), 'no secrets or token'],
   ['GITHUB_TOKEN used', (t) => t.replace('run: node --test', 'run: node --test\n        env:\n          GITHUB_TOKEN: x'), 'no secrets or token'],
   ['persist-credentials removed', (t) => t.replace('        with:\n          persist-credentials: false\n', ''), 'persist-credentials: false'],
-  ['matrix reordered (must still pass)', (t) => t.replace('node: [20, 22]', 'node: [22, 20]').replace('[ubuntu-latest, macos-latest, windows-latest]', '[windows-latest, ubuntu-latest, macos-latest]'), null],
-  ['matrix gains an extra node', (t) => t.replace('node: [20, 22]', 'node: [20, 22, 18]'), 'Node 20 and 22'],
+  ['matrix reordered (must still pass)', (t) => t.replace('node: [22, 24]', 'node: [24, 22]').replace('[ubuntu-latest, macos-latest, windows-latest]', '[windows-latest, ubuntu-latest, macos-latest]'), null],
+  ['matrix gains an extra node', (t) => t.replace('node: [22, 24]', 'node: [20, 22, 24]'), 'Node 22 and 24'],
 ];
 for (const [name, mutate, expect] of ciMutations2) {
   test(`workflow rule: ${name}`, () => {
@@ -544,4 +550,11 @@ test('memory mode: a sample Board row with a [[briefs/<id>]] id cell still passe
   assert.ok(!fails(validate(root)).some((x) => x.includes('sample Board row')), fails(validate(root)).join(' | '));
   fs.writeFileSync(f, before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[briefs/$2|$2]]$3'));
   assert.ok(fails(validate(root)).some((x) => x.includes('sample Board row')), 'an alias pipe must fail');
+});
+
+test('a quoted model value is accepted (model: "opus")', () => {
+  const root = repoCopy();
+  const f = path.join(root, 'agents', 'qa-engineer', 'agent.md');
+  fs.writeFileSync(f, fs.readFileSync(f, 'utf8').replace('\nmodel: opus\n', '\nmodel: "opus"\n'));
+  assert.ok(!fails(validate(root)).some((x) => /agent model|shipped model table/.test(x)), fails(validate(root)).join(' | '));
 });

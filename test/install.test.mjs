@@ -174,7 +174,7 @@ test('win4: a CRLF skills.tsv installs; a bad command in a tsv is refused before
   const t = tmpDir();
   let r = await run(['qa-engineer', '--dry-run', '--target', t], { src });
   assert.equal(r.code, 0, r.err);
-  assert.equal((r.out.match(/^RUN npx -y skills add \S+ --skill \S+ -y$/gm) || []).length, tsvRows('qa-engineer'));
+  assert.equal((r.out.match(/^RUN npx -y skills@1.10.0 add \S+ --skill \S+ -y$/gm) || []).length, tsvRows('qa-engineer'));
 
   for (const bad of badCommands().slice(0, 12)) {
     const lines = fs.readFileSync(tsv, 'utf8').split(/\r?\n/);
@@ -475,6 +475,7 @@ test('win32 junctions: a junction target and a junction .agentic-team folder are
   let r = await run(['manager', '--no-skills', '--force', '--target', path.join(base, 'jt')]);
   assert.equal(r.code, 1);
   assert.match(r.err, /symlinked target|symlink|junction/);
+  assert.match(r.err, /or the file system has no stable file ids/);
   assert.deepEqual(tree(path.join(base, 'real')), []);
 
   const t = tmpDir();
@@ -522,4 +523,11 @@ test('skills: a command listed by two roles runs once and the count matches', as
   const m = ask.out.match(/Install (\d+) third-party skills? into/);
   assert.ok(m, ask.out);
   assert.equal(Number(m[1]), runs.length);
+});
+
+test('a stray positional argument with --all is an error with a --target hint, and nothing is written', async () => {
+  const cwd = tmpDir();
+  const r = await run(['--all', '--no-skills', 'some/folder'], { cwd });
+  assert.equal(r.code, 1);
+  assert.match(r.err, /unexpected argument with --all: some\/folder \(to install into a folder, use --target some\/folder\)/);
 });

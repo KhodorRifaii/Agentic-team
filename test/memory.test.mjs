@@ -345,3 +345,27 @@ test('checkMemoryDir accepts a memory folder under a Windows 8.3 short-name fold
   const ctx = { project: 'C:\\Home\\RUNNER~1\\Temp\\proj', teamDir: 'C:\\Home\\RUNNER~1\\Temp\\proj\\.agentic-team', srcDirs: ['C:\\repo'], homedir: 'C:\\Home\\other' };
   assert.equal(checkMemoryDir('C:\\Home\\RUNNER~1\\Temp\\vault\\Agentic-team', ctx, env), 'C:\\Home\\RUNNER~1\\Temp\\vault\\Agentic-team');
 });
+
+test('win32: a real junction in the memory folder path is refused, with the file-id hint', { skip: process.platform !== 'win32' && 'junctions exist only on Windows' }, async () => {
+  const { proj, vault, base } = setup();
+  const target = path.join(base, 'elsewhere');
+  fs.mkdirSync(target);
+  fs.symlinkSync(target, path.join(vault, 'J'), 'junction');
+  for (const dir of [path.join(vault, 'J'), path.join(vault, 'J', 'mem')]) {
+    const r = await run(['manager', '--no-skills', '--target', proj, '--memory', dir]);
+    assert.equal(r.code, 1, dir);
+    assert.match(r.err, /symlink/);
+    assert.match(r.err, /or the file system has no stable file ids/);
+  }
+  assert.deepEqual(fs.readdirSync(target), []);
+});
+
+test('.agentic-team/tmp/ is created in both modes and stays in .agentic-team with --memory', async () => {
+  const a = setup();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', a.proj])).code, 0);
+  assert.ok(fs.statSync(path.join(a.proj, '.agentic-team', 'tmp')).isDirectory());
+  const b = setup();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', b.proj, '--memory', b.mem])).code, 0);
+  assert.ok(fs.statSync(path.join(b.proj, '.agentic-team', 'tmp')).isDirectory());
+  assert.equal(fs.existsSync(path.join(b.mem, 'tmp')), false);
+});

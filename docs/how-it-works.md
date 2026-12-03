@@ -32,17 +32,28 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 |---|---|
 | Which tools a role has | Claude Code's `tools` field in the agent file |
 | The manager may start only the four other roles | The `Agent(...)` allow-list, only when the manager is the main session |
-| QA never edits | Written. QA has Bash and PowerShell, which can change files |
-| Draft-only, `drafts/` folder, no external action without your yes | Written instructions |
+| QA never edits | The guardrail hook refuses QA's Write and Edit outside the temp folder and `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`. QA's Bash and PowerShell can still change files |
+| `drafts/` folder for marketing | The guardrail hook refuses the marketing specialist's writes outside `drafts/` (tested once live) |
+| The manager writes only state files | The guardrail hook refuses the manager's writes outside the state folder |
+| No `git push`, `npm publish` or download piped into a shell by the builders | The guardrail hook matches the Bash command text; easy to get around |
+| Draft-only, no external action without your yes | Written instructions |
 | Board lines never shrink the file | `board-append.mjs` checks it; the manager's read-then-write-back rule is written |
 | Skill install commands match one allow-list pattern | The installer and the validator enforce it |
 | No install through a symlink, no overwrite without `--force` | The installer enforces it |
+
+## The guardrail hook
+
+`scripts/hooks/guard.mjs` runs before Write, Edit, MultiEdit, NotebookEdit and Bash calls. It takes the role from the hook input's `agent_type` and blocks a call by exiting 2 with the reason on stderr. Project install: the installer copies it to `.agentic-team/bin/hooks/` and merges one entry into `.claude/settings.json` (other settings and hooks stay; `--no-hooks` skips it; not with `--global` or `--state-only`). Plugin route: `hooks/hooks.json` runs it from the plugin folder, because plugin agents ignore hooks in their own frontmatter. It is a guardrail, not a sandbox: it matches paths and command text, and a variable, base64, another tool or another language gets around it. It stops honest mistakes, not a hostile model. When the role is unknown (no `agent_type`, for example a plain `claude` session), it allows the call and notes "role unknown". It fails open: a missing `node`, a deleted or crashing guard script, or a timeout lets every call through. Claude Code's `onFailure: "block"` option would block instead; it is not used on purpose, because a broken hook would then lock the human out of every tool. The guard follows links (realpath) in the target and the allowed folder, so a link inside `drafts/` cannot point a write outside it, and it treats PowerShell like Bash. The ai-engineer and prompt-engineer can still edit `.claude/settings.json` and the guard script.
+
+## Optional: worktree isolation for the builder
+
+Claude Code's `isolation: worktree` frontmatter field runs a subagent "in a temporary git worktree, giving it an isolated copy of the repository. By default, the copy branches from your default branch rather than the parent session's `HEAD`." (https://code.claude.com/docs/en/sub-agents). It is off by default here because unmerged work on your current branch would be invisible to the builder. To opt in, add the line `isolation: worktree` to `.claude/agents/ai-engineer.md` in your project (the validator allows the key). Not tested here.
 
 ## The installer
 
 `node install.mjs <role ...>` or `node install.mjs --all` copies the files above into a project. It checks every third-party skill command against one pattern before it writes anything, refuses to write through a symlink, never overwrites lessons, `board.md` or `decisions.md`, and asks before it runs any skill command. `--dry-run` prints the plan and changes nothing. `--global` puts agents and skills in your user Claude folder; the team state stays in the project.
 
-The installer runs on Node 20 or later. The skills step needs Node 22.20 or later, because the skills CLI requires it; on an older Node the files are copied and the skills step stops with a warning.
+The installer runs on Node 22 or later. The skills step needs Node 22.20 or later, because the skills CLI requires it; on an older Node the files are copied and the skills step stops with a warning.
 
 ## Optional memory mode (Obsidian)
 

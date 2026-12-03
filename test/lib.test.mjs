@@ -18,24 +18,25 @@ test('CMD_RE refuses every line of bad-commands.txt and accepts good-commands.tx
 });
 
 test('CMD_RE is defined once, in scripts/lib/commands.mjs', () => {
+  assert.ok(fs.readFileSync(path.join(ROOT, 'scripts', 'lib', 'commands.mjs'), 'utf8').includes(' add [A-Za-z0-9][A-Za-z0-9._-]*\\/'), 'the needle matches the real pattern');
   const files = ['install.mjs', ...fs.readdirSync(path.join(ROOT, 'scripts')).filter((f) => f.endsWith('.mjs')).map((f) => `scripts/${f}`)];
   for (const f of files) {
     const text = fs.readFileSync(path.join(ROOT, f), 'utf8');
-    assert.equal(/skills add \[A-Za-z0-9\]/.test(text), false, `${f} has its own copy of the pattern`);
+    assert.equal(text.includes(' add [A-Za-z0-9][A-Za-z0-9._-]*\\/'), false, `${f} has its own copy of the pattern`);
   }
 });
 
 test('commandTokens returns an array and throws for bad commands', () => {
-  assert.deepEqual(commandTokens('npx -y skills add a/b --skill c -y'), ['npx', '-y', 'skills', 'add', 'a/b', '--skill', 'c', '-y']);
+  assert.deepEqual(commandTokens('npx -y skills@1.10.0 add a/b --skill c -y'), ['npx', '-y', 'skills@1.10.0', 'add', 'a/b', '--skill', 'c', '-y']);
   for (const c of badCommands()) assert.throws(() => commandTokens(c));
 });
 
 test('parseSkillsTsv accepts CRLF, skips blank lines, reports wrong column counts', () => {
-  const crlf = 'skill\tsource\tlicence\tinstall_command\twhy\r\na\tb\tMIT\tnpx -y skills add a/b\twhy\r\n\r\n';
+  const crlf = 'skill\tsource\tlicence\tinstall_command\twhy\r\na\tb\tMIT\tnpx -y skills@1.10.0 add a/b\twhy\r\n\r\n';
   const r = parseSkillsTsv(crlf);
   assert.deepEqual(r.header, ['skill', 'source', 'licence', 'install_command', 'why']);
   assert.equal(r.rows.length, 1);
-  assert.equal(r.rows[0].cols[3], 'npx -y skills add a/b');
+  assert.equal(r.rows[0].cols[3], 'npx -y skills@1.10.0 add a/b');
   assert.equal(r.rows[0].cols[4], 'why');
   const four = parseSkillsTsv('h\na\tb\tc\td\n', 'x.tsv');
   assert.match(four.errors[0], /x\.tsv line 2: expected 5 tab-separated columns, found 4/);
@@ -48,12 +49,12 @@ test('parseSkillsTsv accepts CRLF, skips blank lines, reports wrong column count
 test('win1: runSkillCommand calls the runner with node, npx-cli.js and an args array, no shell', () => {
   const calls = [];
   const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
-  const st = runSkillCommand('npx -y skills add a/b --skill c -g -y', { cwd: 'C:\\proj', execPath: 'C:\\node\\node.exe', npxCli: 'C:\\node\\npx-cli.js', spawn });
+  const st = runSkillCommand('npx -y skills@1.10.0 add a/b --skill c -g -y', { cwd: 'C:\\proj', execPath: 'C:\\node\\node.exe', npxCli: 'C:\\node\\npx-cli.js', spawn });
   assert.equal(st, 0);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].file, 'C:\\node\\node.exe');
   assert.ok(Array.isArray(calls[0].args));
-  assert.deepEqual(calls[0].args, ['C:\\node\\npx-cli.js', '-y', 'skills', 'add', 'a/b', '--skill', 'c', '-g', '-y']);
+  assert.deepEqual(calls[0].args, ['C:\\node\\npx-cli.js', '-y', 'skills@1.10.0', 'add', 'a/b', '--skill', 'c', '-g', '-y']);
   assert.equal(calls[0].opts.shell, false);
   assert.equal(calls[0].opts.cwd, 'C:\\proj');
   assert.equal(calls[0].opts.stdio[0], 'ignore');
@@ -147,11 +148,11 @@ test('win3: real symlinks on this system are refused (POSIX check of the same co
 test('win1: without npx-cli.js the fallback runs npx with an args array off Windows, never on win32', () => {
   const calls = [];
   const spawn = (file, args, opts) => { calls.push({ file, args, opts }); return { status: 0 }; };
-  assert.equal(runSkillCommand('npx -y skills add a/b -y', { cwd: '/p', execPath: '/n', npxCli: null, platform: 'linux', spawn }), 0);
-  assert.deepEqual(calls[0].args, ['-y', 'skills', 'add', 'a/b', '-y']);
+  assert.equal(runSkillCommand('npx -y skills@1.10.0 add a/b -y', { cwd: '/p', execPath: '/n', npxCli: null, platform: 'linux', spawn }), 0);
+  assert.deepEqual(calls[0].args, ['-y', 'skills@1.10.0', 'add', 'a/b', '-y']);
   assert.equal(calls[0].file, 'npx');
   assert.equal(calls[0].opts.shell, false);
-  assert.throws(() => runSkillCommand('npx -y skills add a/b -y', { cwd: 'C:\\p', execPath: 'C:\\n\\node.exe', npxCli: null, platform: 'win32', spawn }));
+  assert.throws(() => runSkillCommand('npx -y skills@1.10.0 add a/b -y', { cwd: 'C:\\p', execPath: 'C:\\n\\node.exe', npxCli: null, platform: 'win32', spawn }));
   for (const c of badCommands()) assert.throws(() => runSkillCommand(c, { cwd: '/p', execPath: '/n', npxCli: null, platform: 'linux', spawn }));
   assert.equal(calls.length, 1);
 });

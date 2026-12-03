@@ -1,9 +1,9 @@
 skill	source	licence	install_command	why
-rag-implementation	wshobson/agents@rag-implementation	MIT	npx -y skills add wshobson/agents --skill rag-implementation -y	Building retrieval-augmented generation pipelines.
-langchain-architecture	wshobson/agents@langchain-architecture	MIT	npx -y skills add wshobson/agents --skill langchain-architecture -y	Structuring LLM apps and agents with LangChain.
-vercel-react-best-practices	vercel-labs/agent-skills@vercel-react-best-practices	MIT	npx -y skills add vercel-labs/agent-skills --skill vercel-react-best-practices -y	Performance rules for React and Next.js code.
-api-and-interface-design	addyosmani/agent-skills@api-and-interface-design	MIT	npx -y skills add addyosmani/agent-skills --skill api-and-interface-design -y	Designing APIs and module interfaces.
-security-and-hardening	addyosmani/agent-skills@security-and-hardening	MIT	npx -y skills add addyosmani/agent-skills --skill security-and-hardening -y	Security checks and hardening for web apps.
-postgresql-table-design	wshobson/agents@postgresql-table-design	MIT	npx -y skills add wshobson/agents --skill postgresql-table-design -y	Designing PostgreSQL tables and indexes.
-database-migrations	affaan-m/ecc@database-migrations	MIT	npx -y skills add affaan-m/ecc --skill database-migrations -y	Writing and ordering database migrations.
-webapp-testing	anthropics/skills@webapp-testing	Apache-2.0	npx -y skills add anthropics/skills --skill webapp-testing -y	Testing local web apps with Playwright.
+rag-implementation	wshobson/agents@rag-implementation	MIT	npx -y skills@1.10.0 add wshobson/agents --skill rag-implementation -y	Building retrieval-augmented generation pipelines.
+langchain-architecture	wshobson/agents@langchain-architecture	MIT	npx -y skills@1.10.0 add wshobson/agents --skill langchain-architecture -y	Structuring LLM apps and agents with LangChain.
+vercel-react-best-practices	vercel-labs/agent-skills@vercel-react-best-practices	MIT	npx -y skills@1.10.0 add vercel-labs/agent-skills --skill vercel-react-best-practices -y	Performance rules for React and Next.js code.
+api-and-interface-design	addyosmani/agent-skills@api-and-interface-design	MIT	npx -y skills@1.10.0 add addyosmani/agent-skills --skill api-and-interface-design -y	Designing APIs and module interfaces.
+security-and-hardening	addyosmani/agent-skills@security-and-hardening	MIT	npx -y skills@1.10.0 add addyosmani/agent-skills --skill security-and-hardening -y	Security checks and hardening for web apps.
+postgresql-table-design	wshobson/agents@postgresql-table-design	MIT	npx -y skills@1.10.0 add wshobson/agents --skill postgresql-table-design -y	Designing PostgreSQL tables and indexes.
+database-migrations	affaan-m/ecc@database-migrations	MIT	npx -y skills@1.10.0 add affaan-m/ecc --skill database-migrations -y	Writing and ordering database migrations.
+webapp-testing	anthropics/skills@webapp-testing	Apache-2.0	npx -y skills@1.10.0 add anthropics/skills --skill webapp-testing -y	Testing local web apps with Playwright.

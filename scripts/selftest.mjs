@@ -10,7 +10,7 @@ import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { isMain } from './lib/main.mjs';
-import { identityProblems } from './validate.mjs';
+import { identityProblems, IDENTITY_LOG_FORMAT } from './validate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The one allowed identity lives in validate.mjs (the only file the private-data scan skips).
@@ -141,7 +141,7 @@ export function selftest({ root = ROOT, release = false, log = (s) => process.st
     });
     if (release) {
       step('release: every author and committer is the noreply identity', () => {
-        const other = identityProblems(must(run('git', ['log', '--format=%H %an %ae%n%H %cn %ce'], clone), 'git log').stdout);
+        const other = identityProblems(must(run('git', ['log', `--format=${IDENTITY_LOG_FORMAT}`], clone), 'git log').stdout);
         if (other.length) throw new Error(`other identities: ${other.join('; ')}`);
       });
       step('release: validator --release passes', () => lastLine(must(node(['scripts/validate.mjs', '--release'], clone), 'validate --release').stdout));

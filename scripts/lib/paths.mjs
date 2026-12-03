@@ -93,14 +93,14 @@ export class Refusal extends Error {}
 // stops: absolute folders where the walk ends (the target, the home folder).
 // onClaudeDirLink(dir) may return a longer message for a linked Claude folder.
 export function guard(dst, stops, env, onClaudeDirLink) {
-  if (isLink(dst, env)) throw new Refusal(`refusing to write through a symlink: ${dst}`);
+  if (isLink(dst, env)) throw new Refusal(`refusing to write through a symlink: ${dst} (or the file system has no stable file ids)`);
   let g = env.path.dirname(dst);
   while (true) {
     if (stops.some((s) => samePath(g, s, env))) break;
     if (env.path.dirname(g) === g) break;
     if (isLink(g, env)) {
       const extra = onClaudeDirLink ? onClaudeDirLink(g) : null;
-      throw new Refusal(`refusing to write through a symlink: ${g}${extra ? '\n' + extra : ''}`);
+      throw new Refusal(`refusing to write through a symlink: ${g} (or the file system has no stable file ids)${extra ? '\n' + extra : ''}`);
     }
     const st = lstatOrNull(g, env);
     if (st && !st.isDirectory()) throw new Refusal(`not a folder: ${g} (nothing was changed)`);
@@ -117,5 +117,5 @@ export function checkTarget(target, env) {
       if (why) throw new Refusal(`bad target path component '${c}': ${why}`);
     }
   }
-  if (isLink(target, env)) throw new Refusal(`refusing a symlinked target: ${target} (use the real folder)`);
+  if (isLink(target, env)) throw new Refusal(`refusing a symlinked target: ${target} (use the real folder; or the file system has no stable file ids)`);
 }

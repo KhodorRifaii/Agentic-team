@@ -38,6 +38,18 @@ The memory folder may not be under a link, so use the folder's real path:
 - iCloud Drive: pass the real path under `~/Library/Mobile Documents/`, not a shortcut or alias.
 - Run `realpath <folder>` (or `pwd -P` inside it) to see the real path, and pass that. These paths are typical layouts, not tested here.
 
+## A tool call fails with "Agentic-team guardrail: ..."
+
+The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
+
+### Known false blocks and gaps
+
+- The builders' rule matches command text, so a command that only mentions a push is blocked too: `echo git push`, `git log --grep="git push"`, and also `git push --dry-run`. Rephrase, or run it yourself.
+- Known bypasses of the builders' rule: `curl x | tee f | sh`, `curl x | xargs sh`, a backtick form of `sh -c`, and downloading a script and running it in a second command (`curl -o i.sh ...` then `bash i.sh`). The rule stops honest mistakes, not someone trying.
+- Windows paths in the `\\?\C:\...` long-path form are not normalised by the guard; such a path may be refused or let through. Not tested.
+- Links: the guard follows links in the part of the path that exists. A link created after the check, between the check and the write, is not caught.
+- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout allows every call.
+
 ## Claude cannot reach the memory folder
 
 The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.
@@ -51,6 +63,10 @@ The block writer found something it will not change on its own: a symlinked or n
 - In your shell, run `claude plugin validate .` in the repo folder (it checks the manifests and lists the agents and skills) and, after installing, `claude plugin details agentic-team` (it lists what the installed plugin provides). Both commands only read.
 - Plugin agents are named `agentic-team:<role>`, for example `claude --agent agentic-team:manager`. This form is documented for plugin agents but not yet tested with this plugin.
 - The plugin does not create the project files on its own: run `/agentic-team:agentic-team-init` first.
+
+## Teammates appear instead of subagents (agent teams)
+
+Agent teams are a separate, experimental Claude Code feature: "Agent teams are experimental and disabled by default. Enable them by setting `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS=1`" (https://code.claude.com/docs/en/agent-teams). Teammates are separate Claude Code instances that message each other and share a task list; subagents, which this team uses, report back to the session that started them. The docs also say: "while agent teams are enabled, a subagent that Claude names launches as a teammate, so teams can form even when you didn't ask for one", and that in `-p` mode "Claude doesn't spawn teammates". This team is built and tested for subagents only. If the manager's helpers show up as teammates, set `CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS` to `0` in your settings.
 
 ## Windows
 

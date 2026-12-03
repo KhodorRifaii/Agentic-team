@@ -29,7 +29,7 @@ body:
     id: command
     attributes:
       label: Install command
-      description: The form `npx -y skills add owner/repo --skill name -y`.
+      description: The form `npx -y skills@1.10.0 add owner/repo --skill name -y`.
     validations:
       required: true
   - type: textarea

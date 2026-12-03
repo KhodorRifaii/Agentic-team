@@ -95,3 +95,17 @@ test('board-append same(): NFC and NFD names match on darwin and win32, not on l
   assert.equal(same(nfc, nfd, 'linux'), false);
   assert.equal(same('/p/A', '/p/a', 'darwin'), true);
 });
+
+test('board-append sameEntry (the inlined copy): a Windows 8.3 short name is the same entry, a junction to a sibling is not', async () => {
+  const { sameEntry } = await import('../scripts/board-append.mjs');
+  const { fakeFs } = await import('./helpers.mjs');
+  const f = fakeFs({
+    'C:\\Home': { type: 'dir' },
+    'C:\\Home\\runneradmin': { type: 'dir' },
+    'C:\\Home\\RUNNER~1': { type: 'short', to: 'C:\\Home\\runneradmin' },
+    'C:\\Home\\J': { type: 'junction', to: 'C:\\Home\\runneradmin' },
+  });
+  assert.equal(sameEntry('C:\\Home\\RUNNER~1', 'C:\\Home\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), true);
+  assert.equal(sameEntry('C:\\Home\\J', 'C:\\Home\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), false);
+  assert.equal(sameEntry('C:\\Home\\RUNNER~1', 'C:\\Other\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), false, 'a different real parent is never the same entry');
+});

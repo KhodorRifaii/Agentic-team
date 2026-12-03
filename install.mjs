@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Installs Agentic-team agents into a project (or your global Claude Code folder).
-// Node 20 or later, no dependencies (only the third-party skills step needs Node 22.20,
+// Node 22 or later, no dependencies (only the third-party skills step needs Node 22.20,
 // the skills CLI's own requirement). Never overwrites lessons, board.md or decisions.md.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,7 @@ import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/l
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive } from './scripts/lib/fsx.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, MEMORY_FILE } from './scripts/lib/memory.mjs';
+import { mergeGuardHook } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
 
 const USAGE = `Usage: node install.mjs <role> [options]
@@ -33,6 +34,7 @@ Options:
   --yes           do not ask before installing third-party skills
   --state-only    only the team files in DIR/.agentic-team (and drafts/): no
                   .claude/ files and no skills step; for the plugin route
+  --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
   --memory DIR    optional memory mode: keep board.md, decisions.md,
                   lessons/, briefs/ and plans/ in DIR (for example a folder
                   inside an Obsidian vault) instead of DIR/.agentic-team;
@@ -47,9 +49,13 @@ Installed layout (in the target project):
   .agentic-team/shared/*
   .agentic-team/lessons/<role>.md
   .agentic-team/board.md, decisions.md
-  .agentic-team/briefs/, plans/, prompts/ (prompts/ only with prompt-engineer)
+  .agentic-team/briefs/, plans/, tmp/, prompts/ (prompts/ only with prompt-engineer)
   .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
   .agentic-team/bin/board-append.mjs       (safe one-line board and lesson append)
+  .agentic-team/bin/hooks/guard.mjs, bin/lib/  (the guardrail hook and its helpers)
+  .claude/settings.json                    (one PreToolUse hook entry merged in; other
+                                            settings and hooks are kept; not with
+                                            --global, --state-only or --no-hooks)
   drafts/                                  (only when marketing-specialist is installed)
   With --memory DIR: board.md, decisions.md, lessons/, briefs/ and plans/
   are in DIR instead, with YAML properties for Obsidian, and
@@ -97,7 +103,7 @@ export async function main(argv, io) {
   const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -108,11 +114,13 @@ export async function main(argv, io) {
     else if (a === '--force') o.force = true;
     else if (a === '--yes') o.yes = true;
     else if (a === '--state-only') o.stateOnly = true;
+    else if (a === '--no-hooks') o.noHooks = true;
     else if (a === '--memory') { if (i + 1 >= argv.length) die('--memory needs a folder'); o.memory = argv[++i]; }
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
     else roles.push(a);
   }
+  if (o.all && roles.length) die(`unexpected argument with --all: ${roles[0]} (to install into a folder, use --target ${roles[0]})`);
   if (o.all) roles = allRoles;
   if (!roles.length) { err(usage()); return 2; }
   for (const r of roles) {
@@ -299,6 +307,27 @@ export async function main(argv, io) {
     out(`memory     ${show(MEM_JSON)} -> ${MEM}`);
   };
 
+  // The guardrail hook in the project's .claude/settings.json: merged, never overwritten;
+  // a second run adds nothing; written to a temp file and renamed (no half-written file).
+  const mergeSettings = () => {
+    const dst = path.join(TARGET, '.claude', 'settings.json');
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    let current = null;
+    if (exists(dst)) current = fs.readFileSync(dst, 'utf8');
+    let res;
+    try { res = mergeGuardHook(current); } catch (e) { die(`${e.message} (nothing was changed)`); }
+    if (!res.changed) { say(`unchanged  ${show(dst)} (guardrail hook already there)`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would merge the guardrail hook into ${show(dst)}`); return; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const tmp = `${dst}.tmp-${process.pid}`;
+    createExclusive(tmp, { data: res.text });
+    fs.renameSync(tmp, dst);
+    made++;
+    out(`hook       ${show(dst)} (guardrail merged)`);
+  };
+
   const installAllFiles = () => {
     for (const r of roles) {
       if (!o.stateOnly) putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
@@ -314,6 +343,10 @@ export async function main(argv, io) {
     seedFile(path.join(SRC, 'shared', 'board-template.md'), path.join(STATE_DIR, 'board.md'), null, { type: 'board', created: today, tags: ['agentic-team', 'board'] });
     seedFile(path.join(SRC, 'shared', 'decisions-template.md'), path.join(STATE_DIR, 'decisions.md'), null, { type: 'decisions', created: today, tags: ['agentic-team', 'decisions'] });
     putFile(path.join(SRC, 'scripts', 'board-append.mjs'), path.join(TEAM_DIR, 'bin', 'board-append.mjs'));
+    putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
+    for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
+    if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
+    makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));

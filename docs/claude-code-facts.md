@@ -115,7 +115,7 @@ Decision: the shell might be POSIX or PowerShell, so the board and lesson recipe
 
 `npm view skills engines` (2026-12-01) prints `{ node: '>=22.20.0' }` for skills 1.9.1. The docs say the npm package of Claude Code "requires Node.js 22 or later" (https://code.claude.com/docs/en/setup); the native installer does not need Node.
 
-Decision (the maintainer's): `package.json` sets `"engines": { "node": ">=20" }` for this repo's own code, which uses only long-standing Node APIs. Node 18 and 20 were not run locally (only Node 24); the Step 6 CI matrix runs Node 20 and 22. Before it runs any skill command, `install.mjs` checks the running Node against the skills CLI's `>=22.20.0`: on an older Node the files are still copied, the skill step is skipped with a warning, and the exit code is 1.
+Update 2026-12-02: Node 20 reached end of life on 2026-04-30 ("end": "2026-04-30" for v20 in https://raw.githubusercontent.com/nodejs/Release/main/schedule.json, read 2026-12-02; v22 ends 2027-04-30, v24 2028-04-30). `engines` is now `>=22` and CI runs Node 22 and 24 (macOS: 22 only). Earlier decision (the maintainer's): `package.json` set `"engines": { "node": ">=20" }` for this repo's own code, which uses only long-standing Node APIs. Node 18 and 20 were not run locally (only Node 24); the Step 6 CI matrix runs Node 20 and 22. Before it runs any skill command, `install.mjs` checks the running Node against the skills CLI's `>=22.20.0`: on an older Node the files are still copied, the skill step is skipped with a warning, and the exit code is 1.
 
 ### 8.7 Long paths
 
@@ -145,7 +145,7 @@ Plugin names: "Starts with `claude-`, `anthropic-`, `anthropics-`, or `cc-plugin
 
 > "The name form is `<plugin>:<name>`, where `<name>` comes from the frontmatter `name` field, or from the file name when that field is missing." and "a file you list there loads without subfolder names" (components)
 
-> "Ignored fields: `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt`." (components). Our agents use only `name`, `description`, `tools` and `model`.
+> "Ignored fields: `permissionMode`, `hooks`, `mcpServers`, and `initialPrompt`." (components). Our agents use `name`, `description`, `tools`, `model`, `effort` and `maxTurns` (see section 10).
 
 > "For a plugin-provided subagent, you can pass only the agent name and Claude Code finds it:" and "If multiple plugins provide agents with the same name, pass the scoped name to disambiguate:" `claude --agent my-plugin:security-reviewer` (sub-agents)
 
@@ -175,7 +175,7 @@ No minimum version is stated for the two-step `/plugin marketplace add` then `/p
 
 > "A Claude Code plugin you install can execute arbitrary code on your machine with your user privileges." (plugins/security)
 
-This plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts that run code by themselves. Its agents and skills still enter Claude's context as instructions.
+Update 2026-12-02: the plugin now ships one hook (`hooks/hooks.json`, the guardrail; see section 11). Earlier text: this plugin ships no hooks, no MCP servers, no `bin/` and no monitors, the parts that run code by themselves. Its agents and skills still enter Claude's context as instructions.
 
 ### 9.6 Read-only plugin commands (confirmed in `claude plugin --help`, 2.1.333)
 
@@ -220,3 +220,36 @@ The directory also runs a safety scan and a policy review that this command does
 ```
 
 The icon warning is one of the checks for Anthropic's directory listing ("These plugin directory checks do not change the result below"). No icon was added: the listing is not planned, and the docs say the first icon becomes the listing icon only once. An earlier run also printed advice that the README had no marketplace install line; the README plugin section now has one.
+
+## 10. Model per job (read and tested 2026-12-02, Claude Code 2.1.334)
+
+Source: https://code.claude.com/docs/en/sub-agents (Supported frontmatter fields; Choose a model).
+
+- Frontmatter keys used here: `model` ("`sonnet`, `opus`, `haiku`, `fable`, a full model ID such as `claude-opus-5-5`, or `inherit`"), `effort` ("`low`, `medium`, `high`, `xhigh`, `max`; available levels depend on the model") and `maxTurns` ("Maximum number of agentic turns before the subagent stops"). The page also says Claude Code "silently ignores unrecognized field names", so the validator allows only the documented keys.
+- Plugin subagents: "For security reasons, plugin subagents don't support the `hooks`, `mcpServers`, or `permissionMode` frontmatter fields." `model`, `effort` and `maxTurns` are not in that list.
+- Model order, quoted: "1. The per-invocation `model` parameter, which Claude can pass when it starts the subagent. On an Agent tool call, the parameter takes a model alias, not a full model ID or `inherit`. 2. The `model` field in the subagent's definition, including `inherit` 3. The `CLAUDE_CODE_SUBAGENT_MODEL` environment variable 4. The main conversation's model".
+- So `CLAUDE_CODE_SUBAGENT_MODEL` does NOT override the manager's choice or a role's `model` field: it only applies when neither is set. Every role here sets `model` (the manager and ai-engineer to `inherit`, which also ranks above the variable), so the variable has no effect on them. (From the docs; not tested live.)
+- `CLAUDE_CODE_SUBAGENT_MODEL_FORCE=1` changes that: https://code.claude.com/docs/en/env-vars says "Set to `1` to force one model onto subagents, teammates, and workflow agents" (Claude Code v2.1.257 or later). With it set, every role's `model` field and the manager's per-call choice are ignored, so the model-per-job routing is silently off. (From the docs; not tested live.)
+- `CLAUDE_CODE_EFFORT_LEVEL` beats the `effort` field. The sub-agents page says `effort` "Overrides the session effort level, but not the `CLAUDE_CODE_EFFORT_LEVEL` environment variable", and the env-vars page says the variable "Takes precedence over `--effort`, `/effort`, and the `modelSettings` and `effortLevel` settings." (From the docs; not tested live.)
+
+Live checks (headless `claude -p`, main session pinned to `claude-sonnet-5-5`, temp projects; models read from the stream's assistant messages and `modelUsage`):
+
+| Run | Setup | Agent calls (`model` parameter) | Models that ran | Cost (CLI estimate) |
+|---|---|---|---|---|
+| L1 | project install, routing on, one task needing a builder and QA | ai-engineer `sonnet`, qa-engineer `opus` | ai-engineer `claude-sonnet-5-5`, qa-engineer `claude-opus-5-5` | USD 0.32 |
+| L2 | same task, copies with `model: inherit` and no routing text | none | all `claude-sonnet-5-5` | USD 0.19 |
+| L3 | plugin route (`--plugin-dir`), manager told to pass no `model` | qa-engineer: none | inferred from `modelUsage`: `claude-opus-5-5` appears next to the main session's `claude-sonnet-5-5`, so the role's `model: opus` most likely applied (the subagent's own messages were not in the stream) | USD 0.02 |
+
+Results: WORKS: the manager passed a per-call `model`, and it overrode the role's own default (ai-engineer ran on `sonnet` although its file then said `opus`; after this test ai-engineer moved to `model: inherit`, so the human's session model sets the builder's default and the manager can still pick a tier). WORKS (inferred from `modelUsage`): a plugin agent's `model` field applied when no parameter was passed. The routed run cost more than the all-inherit run here, because QA ran on the strongest tier; one run each, not a measurement. UNVERIFIED: whether `effort` and `maxTurns` took effect (the stream does not show them).
+
+## 11. Hooks: the guardrail (read and tested 2026-12-02, Claude Code 2.1.334)
+
+Source: https://code.claude.com/docs/en/hooks.
+
+- Role field: "`agent_type` | Agent name (for example, `\"Explore\"` or `\"security-reviewer\"`). Present when the session uses `--agent` or the hook fires inside a subagent. For subagents, the subagent's type takes precedence over the session's `--agent` value."
+- Block: exit code 2 is a "Blocking error ... On events that can block, Claude Code stops the action. The message that comes with the block is your hook's stderr." For PreToolUse it "Blocks the tool call." Any other non-zero exit is a non-blocking error, so the guard uses exit 2. (The JSON `hookSpecificOutput.permissionDecision` form also exists; not used.)
+- Inputs: Write and Edit carry `tool_input.file_path` ("Absolute path to the file"); Bash carries `tool_input.command`. The NotebookEdit field name (`notebook_path`) was not found on the page: UNVERIFIED; the guard reads `file_path` or `notebook_path`.
+- Exec form: "Exec form runs when `args` is present ... There is no shell, so each `args` element is one argument exactly as written."
+- Plugins: the plugin manifest reference says `hooks/hooks.json` is the default hook file, wrapped in a top-level `"hooks"` key, and that hook commands resolve `${CLAUDE_PLUGIN_ROOT}` "Anywhere in `command` and `args`". The sub-agents page says plugin subagents ignore `hooks` in their frontmatter, which is why the plugin uses `hooks/hooks.json`.
+
+Live check (run G2: headless `claude -p --agent marketing-specialist`, project install in a temp folder, `--setting-sources project,local`): told to write `LAUNCH.md` at the project root, the Write call came back with "PreToolUse:Write hook error: ... Agentic-team guardrail: marketing-specialist may write only under <project>/drafts; refused: ..." and no file was written. So: WORKS: the project hook fired in `-p` mode in a folder that was never trusted interactively, `agent_type` was present for `--agent`, and `${CLAUDE_PROJECT_DIR}` was substituted inside `args`. In an earlier run (G1) the role refused on its own written rule and never called Write, so the hook did not need to act. No trust dialog appeared in `-p` mode; an interactive first run may show the workspace trust prompt (not tested). Not tested live: the plugin route's `hooks/hooks.json`, subagents started by the manager, Windows.
