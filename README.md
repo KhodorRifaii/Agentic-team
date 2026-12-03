@@ -1,4 +1,5 @@
 # Agentic-team
+![Meet the team: manager, ai-engineer, qa-engineer, marketing and prompt-engineer, five agents with one rule: nothing goes out without your yes](docs/team.png)
 [Documentation](docs/how-it-works.md) · [Report a bug](https://github.com/KhodorRifaii/Agentic-team/issues/new?template=bug_report.yml) · [Suggest something](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose)
 
 Five Claude Code agents with separate jobs: a manager, an AI engineer, a QA engineer, a marketing specialist and a prompt engineer. It stays small on purpose, five roles and no more, and is built around one rule: the reviewer never sees the builder's own story. The manager gives QA only the brief and the path to the work; QA runs things itself and returns a verdict. For anything that would leave your project, such as a post, an email, a deploy or an install, the agents are told to write a draft and wait for your yes.
