@@ -359,3 +359,13 @@ test('win32: a real junction in the memory folder path is refused, with the file
   }
   assert.deepEqual(fs.readdirSync(target), []);
 });
+
+test('.agentic-team/tmp/ is created in both modes and stays in .agentic-team with --memory', async () => {
+  const a = setup();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', a.proj])).code, 0);
+  assert.ok(fs.statSync(path.join(a.proj, '.agentic-team', 'tmp')).isDirectory());
+  const b = setup();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', b.proj, '--memory', b.mem])).code, 0);
+  assert.ok(fs.statSync(path.join(b.proj, '.agentic-team', 'tmp')).isDirectory());
+  assert.equal(fs.existsSync(path.join(b.mem, 'tmp')), false);
+});

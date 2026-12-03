@@ -49,7 +49,7 @@ Installed layout (in the target project):
   .agentic-team/shared/*
   .agentic-team/lessons/<role>.md
   .agentic-team/board.md, decisions.md
-  .agentic-team/briefs/, plans/, prompts/ (prompts/ only with prompt-engineer)
+  .agentic-team/briefs/, plans/, tmp/, prompts/ (prompts/ only with prompt-engineer)
   .agentic-team/bin/<role> and <role>.cmd  (launchers for sh and Windows)
   .agentic-team/bin/board-append.mjs       (safe one-line board and lesson append)
   .agentic-team/bin/hooks/guard.mjs, bin/lib/  (the guardrail hook and its helpers)
@@ -346,6 +346,7 @@ export async function main(argv, io) {
     putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
     for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
     if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
+    makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);
     if (roles.includes('marketing-specialist')) makeDir(path.join(TARGET, 'drafts'));

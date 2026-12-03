@@ -85,7 +85,7 @@ Everything that leaves the team or ships: code, copy, and plans meant for the hu
 
 ## 6b. Shell commands (roles with a shell)
 
-Prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, write a small script file and run it with `node`, instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those (seen in the recorded runs). Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.
+Prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, write a small script file and run it with `node` (a role without the Write tool runs the check inline with `node -e`, or creates the script with one plain `node -e` or `mkdir` command), instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those (seen in the recorded runs). Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.
 
 ## 7. External actions
 

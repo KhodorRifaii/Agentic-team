@@ -780,5 +780,12 @@
   "old": "It fails open: if `node` is missing",
   "new": "If `node` is missing",
   "expect": "hook fails open (README)"
+ },
+ {
+  "id": "QA told to use a Write tool it does not have",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "create the script with one plain `node -e` or `mkdir` command",
+  "new": "write the script with the Write tool",
+  "expect": "QA (no Write tool) is told to use node -e or mkdir"
  }
 ]
