@@ -540,15 +540,15 @@ test('the removed planning role cannot come back outside the changelog', () => {
   assert.ok(!fails(validate(ok)).some((x) => x.includes('the removed planning role')));
 });
 
-test('memory mode: a sample Board row with a [[briefs/<id>]] id cell still passes the row rule', () => {
+test('memory mode: a sample Board row with a [[<folder>/briefs/<id>]] id cell still passes the row rule', () => {
   const root = repoCopy();
   const f = path.join(root, 'agents', 'qa-engineer', 'agent.md');
   const before = fs.readFileSync(f, 'utf8');
-  const after = before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[briefs/$2]]$3');
+  const after = before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[Agentic-team-B/briefs/$2]]$3');
   assert.notEqual(after, before, 'no sample row found');
   fs.writeFileSync(f, after);
   assert.ok(!fails(validate(root)).some((x) => x.includes('sample Board row')), fails(validate(root)).join(' | '));
-  fs.writeFileSync(f, before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[briefs/$2|$2]]$3'));
+  fs.writeFileSync(f, before.replace(/^(Board row: \| )([A-Za-z0-9._-]+)( \| qa-engineer \|)/m, '$1[[Agentic-team-B/briefs/$2|$2]]$3'));
   assert.ok(fails(validate(root)).some((x) => x.includes('sample Board row')), 'an alias pipe must fail');
 });
 

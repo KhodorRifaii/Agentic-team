@@ -478,8 +478,8 @@
  {
   "id": "manager allows a wikilink alias",
   "file": "agents/manager/agent.md",
-  "old": "write the id cell as `[[briefs/T3]]`, with no `|` alias",
-  "new": "write the id cell as `[[briefs/T3|T3]]`",
+  "old": "write the id cell as `[[<folder>/briefs/T3]]`, with no `|` alias",
+  "new": "write the id cell as `[[<folder>/briefs/T3|T3]]`",
   "expect": "memory mode: manager writes wikilink ids without a | alias"
  },
  {

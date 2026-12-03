@@ -47,6 +47,7 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 - [x] WORKS (refusal): without `--add-dir`, Read and Glob on the vault folder were denied; the manager stopped with BLOCKED and asked, and did not write to `.agentic-team/` instead.
 - [ ] UNVERIFIED: no decision or lesson line was produced in these runs, so appends to `decisions.md` and `lessons/` in the vault are covered only by `test/memory.test.mjs`.
 - [ ] UNVERIFIED: an interactive session (it may ask for permission instead of refusing).
+- [x] Fixed in wording and code, not re-run live (live test 2, issue #2): ambiguous `[[briefs/T1]]` links (two projects in one vault) are now written `[[<folder>/briefs/T1]]` in memory mode, and the manager cites drafts as `drafts/<file>`. Covered by `test/memory.test.mjs` only. GUI checks UNVERIFIED: the Obsidian app was not opened for this, so properties display, link resolution, graph and backlinks are unchecked.
 - [ ] Not tested in the Obsidian app itself: no vault was opened, and no graph, backlinks or property view was checked. Properties and wikilinks were checked only as text. Tracked in [issue #2](https://github.com/KhodorRifaii/Agentic-team/issues/2).
 - [ ] Windows: memory-folder paths were tested only with simulated `path.win32` paths in unit tests, unless CI shows more.
 - [ ] The obsidian-markdown skill row (obsidianmd/obsidian-skills, MIT, checked 2026-12-02) is a link only; it was not installed or tried.

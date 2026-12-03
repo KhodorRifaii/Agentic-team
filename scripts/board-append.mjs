@@ -16,12 +16,14 @@
 // memoryDir (same rules as scripts/lib/memory.mjs resolveStateDir, inlined here). A broken
 // memory.json, or a memoryDir that is relative, missing, a file, a link or under a link,
 // is refused; it never falls back to .agentic-team/. In memory mode a board id that has a
-// brief (briefs/<id>.md) is written as the wikilink [[briefs/<id>]] (no | alias).
+// brief (briefs/<id>.md) is written as the wikilink [[<memory folder name>/briefs/<id>]] (no | alias).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const WORD = /^[A-Za-z0-9._-]{1,40}$/;
+// [[<memory folder name>/briefs/<id>]]; a folder name with | [ ] # ^ or \ would break the table or the link, so the plain id is kept.
+const linkCell = (root, id) => { const dir = path.basename(root); return /[|[\]#^\\]/.test(dir) ? id : `[[${dir}/briefs/${id}]]`; };
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
 const ROLE = /^[a-z][a-z0-9-]{1,30}$/;
 
@@ -126,7 +128,7 @@ export function append(teamDir, args, input) {
     file = path.join(root, 'board.md');
     let cell = id;
     if (state.memory) {
-      try { if (fs.lstatSync(path.join(root, 'briefs', `${id}.md`)).isFile()) cell = `[[briefs/${id}]]`; } catch { /* no brief: plain id */ }
+      try { if (fs.lstatSync(path.join(root, 'briefs', `${id}.md`)).isFile()) cell = linkCell(root, id); } catch { /* no brief: plain id */ }
     }
     line = `| ${cell} | ${owner} | ${status} | ${text} | ${date} |`;
   } else if (kind === 'lesson') {

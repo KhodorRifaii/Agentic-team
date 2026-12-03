@@ -22,6 +22,8 @@ Optional memory mode (`--memory <folder>`): `.agentic-team/memory.json` records 
 | prompts, shared rules, launchers, `board-append.mjs` | `.agentic-team/` | `.agentic-team/` (unchanged) |
 | `memory.json` | not present | `.agentic-team/memory.json` |
 
+In memory mode, links to briefs carry the memory folder name, `[[<folder>/briefs/T3]]`, so two projects in one vault do not collide. Keep drafts in the project's `drafts/` folder and cite them as `drafts/<file>`.
+
 The installer (`node install.mjs`) creates `.agentic-team/briefs/` and `.agentic-team/plans/`. `drafts/` is created by the installer only when `marketing-specialist` is installed. The rules behind this table are in `shared/agent-rules.md`.
 
 In the plugin route, `/agentic-team:agentic-team-init` creates the same `.agentic-team/` folders and `drafts/` (through `install.mjs --state-only`); the agents and skills stay in the plugin, so no `.claude/` files are written.

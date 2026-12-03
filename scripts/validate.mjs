@@ -405,8 +405,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
 
   // ---- 4d. agent prompt quality: samples, exact commands, status words ---------
   const STATUS_WORDS = ['done', 'partial', 'blocked', 'ready', 'ready-with-unverified', 'needs-fixes'];
-  // The id cell is a plain id, or in memory mode the wikilink [[briefs/<id>]] (no | alias).
-  const ID_CELL = '(?:[A-Za-z0-9._-]+|\\[\\[briefs/[A-Za-z0-9._-]+\\]\\])';
+  // The id cell is a plain id, or in memory mode the wikilink [[<folder>/briefs/<id>]] (no | alias).
+  const ID_CELL = '(?:[A-Za-z0-9._-]+|\\[\\[[^|\\[\\]#^/\\\\]+/briefs/[A-Za-z0-9._-]+\\]\\])';
   const ROW_RE = (role) => new RegExp(`^Board row: \\| ${ID_CELL} \\| ${role} \\| (${STATUS_WORDS.join('|')}) \\| [^|]+ \\| \\d{4}-\\d{2}-\\d{2} \\|$`);
   const rulesText = exists('shared/agent-rules.md') ? read('shared/agent-rules.md') : '';
   check(exists('shared/brief-template.md') && read('shared/brief-template.md').includes('- **Model:** <alias passed to the Agent tool'), 'brief template has the Model line (model per job)');
@@ -424,8 +424,8 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   }
   check(rulesText.includes(MEM_SHAPE) && (exists('docs/how-it-works.md') && read('docs/how-it-works.md').includes(MEM_SHAPE)), 'memory mode: memory.json shape documented in agent-rules.md and docs/how-it-works.md');
   check(exists('install.mjs') && read('install.mjs').includes('--memory DIR') && exists('README.md') && read('README.md').includes('--memory'), 'memory mode: --memory in the installer usage and the README');
-  check(exists('agents/manager/agent.md') && read('agents/manager/agent.md').includes('write the id cell as `[[briefs/T3]]`, with no `|` alias'), 'memory mode: manager writes wikilink ids without a | alias');
-  check(new RegExp(`^${ID_CELL}$`).test('[[briefs/T3]]') && !new RegExp(`^${ID_CELL}$`).test('[[briefs/T3|T3]]'), 'memory mode: the row rule accepts [[briefs/<id>]] and refuses an alias');
+  check(exists('agents/manager/agent.md') && read('agents/manager/agent.md').includes('write the id cell as `[[<folder>/briefs/T3]]`, with no `|` alias'), 'memory mode: manager writes wikilink ids without a | alias');
+  check(new RegExp(`^${ID_CELL}$`).test('[[Agentic-team-B/briefs/T3]]') && !new RegExp(`^${ID_CELL}$`).test('[[Agentic-team-B/briefs/T3|T3]]'), 'memory mode: the row rule accepts [[<folder>/briefs/<id>]] and refuses an alias');
   check(exists('agents/qa-engineer/agent.md') && read('agents/qa-engineer/agent.md').includes('create the script with one plain `node -e` or `mkdir` command') && rulesText.includes('creates the script with one plain `node -e` or `mkdir` command'), 'QA (no Write tool) is told to use node -e or mkdir for scripts, in its file and in agent-rules');
   check(rulesText.includes('## 6b. Shell commands (roles with a shell)') && rulesText.includes('Keep temporary files in `.agentic-team/tmp/` inside the project'), 'agent-rules.md has the shell-command rule (issue #5)');
   check(rulesText.includes('`Lesson: YYYY-MM-DD: <rule> (why: <what happened>)`') && rulesText.includes('End your report with these lines, in this order'), 'agent-rules.md gives the end-of-report order and the dated Lesson format');

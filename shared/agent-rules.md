@@ -96,6 +96,7 @@ Only after the human's own yes, typed in the chat you are running in. A yes rela
 State folder: if `.agentic-team/memory.json` exists, its `memoryDir` is the state folder for board, decisions, lessons, briefs and plans; otherwise use `.agentic-team/`. Wherever this file names `.agentic-team/board.md`, `decisions.md`, `lessons/`, `briefs/` or `plans/`, use the state folder (a role without a shell reads `memory.json` with Read).
 
 - `.agentic-team/memory.json` (memory mode only): `{"version":1,"memoryDir":"<absolute path>"}`, written by the installer with `--memory`. Never edit it to point somewhere else; a broken file is refused, not skipped.
+- In memory mode, link a brief or plan with the memory folder name in front, the last part of `memoryDir`: `[[<folder>/briefs/T3]]`, never `[[briefs/T3]]` (two projects in one vault can both have a `T3`).
 - In memory mode the state files start with YAML properties (`type`, `role` where it applies, `created`, `tags`) written once at creation. Never rewrite them; appends stay one line at the end.
 - `.agentic-team/briefs/<id>.md`: briefs, written by the manager.
 - `.agentic-team/plans/`: specs, task lists and status reports, written by the manager.

@@ -225,7 +225,7 @@ async function installed() {
 }
 const append = (team, args, input) => spawnSync(process.execPath, [path.join(team, 'bin', 'board-append.mjs'), ...args], { input, encoding: 'utf8', cwd: path.dirname(team) });
 
-test('board-append in memory mode: rows and lessons land in the memory folder; an id with a brief becomes [[briefs/<id>]]', async () => {
+test('board-append in memory mode: rows and lessons land in the memory folder; an id with a brief becomes [[<folder>/briefs/<id>]]', async () => {
   const { team, mem } = await installed();
   const before = fs.readFileSync(path.join(mem, 'board.md'), 'utf8');
   let r = append(team, ['board', 'T1', 'qa-engineer', 'done', '2026-12-02'], 'plain id\n');
@@ -236,12 +236,48 @@ test('board-append in memory mode: rows and lessons land in the memory folder; a
   assert.equal(r.status, 0, r.stderr);
   const after = fs.readFileSync(path.join(mem, 'board.md'), 'utf8');
   assert.ok(after.startsWith(before), 'frontmatter and old content untouched');
-  assert.equal(after.slice(before.length), '| T1 | qa-engineer | done | plain id | 2026-12-02 |\n| [[briefs/T2]] | qa-engineer | ready | linked id | 2026-12-02 |\n');
+  assert.equal(after.slice(before.length), '| T1 | qa-engineer | done | plain id | 2026-12-02 |\n| [[Agentic team/briefs/T2]] | qa-engineer | ready | linked id | 2026-12-02 |\n');
   assert.equal(after.split('\n').filter((l) => l.startsWith('| [[')).every((l) => l.split('|').length === 7), true, '5 cells, no alias pipe');
   r = append(team, ['lesson', 'qa-engineer', '2026-12-02'], 'check exit codes (why: missed)\n');
   assert.equal(r.status, 0, r.stderr);
   assert.match(fs.readFileSync(path.join(mem, 'lessons', 'qa-engineer.md'), 'utf8'), /\n- 2026-12-02: check exit codes \(why: missed\)\n$/);
   assert.equal(fs.existsSync(path.join(team, 'board.md')), false);
+});
+
+test('memory mode: two memory folder names give links that include the folder name; non-memory mode keeps the plain id', async () => {
+  const s = setup();
+  const link = {};
+  for (const name of ['Agentic-team', 'Agentic-team-B']) {
+    const proj = path.join(s.base, `proj-${name}`);
+    fs.mkdirSync(proj);
+    const mem = path.join(s.vault, name);
+    const r = await run(['manager', 'qa-engineer', '--no-skills', '--target', proj, '--memory', mem]);
+    assert.equal(r.code, 0, r.err);
+    fs.writeFileSync(path.join(mem, 'briefs', 'T1.md'), '# Brief\n');
+    const a = append(path.join(proj, '.agentic-team'), ['board', 'T1', 'qa-engineer', 'done', '2026-12-02'], 'x\n');
+    assert.equal(a.status, 0, a.stderr);
+    link[name] = fs.readFileSync(path.join(mem, 'board.md'), 'utf8').split('\n').find((l) => l.includes('T1'));
+  }
+  assert.match(link['Agentic-team'], /^\| \[\[Agentic-team\/briefs\/T1\]\] \|/);
+  assert.match(link['Agentic-team-B'], /^\| \[\[Agentic-team-B\/briefs\/T1\]\] \|/);
+  // no memory mode: a brief exists, the id stays plain
+  const plain = path.join(s.base, 'plain');
+  fs.mkdirSync(plain);
+  const r = await run(['manager', 'qa-engineer', '--no-skills', '--target', plain]);
+  assert.equal(r.code, 0, r.err);
+  fs.writeFileSync(path.join(plain, '.agentic-team', 'briefs', 'T1.md'), '# Brief\n');
+  const a = append(path.join(plain, '.agentic-team'), ['board', 'T1', 'qa-engineer', 'done', '2026-12-02'], 'x\n');
+  assert.equal(a.status, 0, a.stderr);
+  assert.match(fs.readFileSync(path.join(plain, '.agentic-team', 'board.md'), 'utf8'), /\n\| T1 \| qa-engineer \| done \| x \|/);
+});
+
+test('memory mode: manager, agent-rules and board template tell agents to qualify links with the folder name; plain mode text unchanged', () => {
+  const mgr = fs.readFileSync(path.join(ROOT, 'agents/manager/agent.md'), 'utf8');
+  const rules = fs.readFileSync(path.join(ROOT, 'shared/agent-rules.md'), 'utf8');
+  const board = fs.readFileSync(path.join(ROOT, 'shared/board-template.md'), 'utf8');
+  assert.ok(mgr.includes('[[<folder>/briefs/T3]]') && rules.includes('[[<folder>/briefs/T3]]') && board.includes('[[<folder>/briefs/<id>]]'));
+  assert.ok(!mgr.includes('[[briefs/T3]]') && !rules.includes('`[[briefs/T3]]`, with'));
+  assert.ok(mgr.includes('without memory mode') === false && board.includes('without memory mode the id stays plain'));
 });
 
 test('board-append refuses a broken memory.json, a missing memory folder, and a lessons file that links outside', async () => {

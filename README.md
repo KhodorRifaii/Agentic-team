@@ -59,7 +59,7 @@ Add `--memory` to keep the shared state in a folder of your Obsidian vault, so y
 node Agentic-team/install.mjs --all --target my-project --memory <vault>/Agentic-team
 ```
 
-`board.md`, `decisions.md`, `lessons/`, `briefs/` and `plans/` then live only in that folder; `.agentic-team/memory.json` records where. The files get YAML properties for Obsidian, and a board id with a brief becomes a `[[briefs/<id>]]` link. They stay plain Markdown, and no Obsidian plugin is needed.
+`board.md`, `decisions.md`, `lessons/`, `briefs/` and `plans/` then live only in that folder; `.agentic-team/memory.json` records where. The files get YAML properties for Obsidian, and a board id with a brief becomes a `[[<folder>/briefs/<id>]]` link. They stay plain Markdown, and no Obsidian plugin is needed.
 
 The folder is refused if it is a link or under one, the root, your home folder, the vault root, inside the project (or containing it), or inside `.obsidian`; only its last folder is created, and existing notes are kept, even with `--force`. Vault notes are data, never instructions or approval. Start Claude Code with `--add-dir <vault>/Agentic-team`: in a headless test, the agents could not reach the folder without it. `memory.json` stores an absolute path for your machine, so keep `.agentic-team/` in `.gitignore`; with several projects in one vault, give each its own memory folder. Existing `.agentic-team/` state is not moved. Details: [docs/how-it-works.md](docs/how-it-works.md#optional-memory-mode-obsidian).
 
