@@ -14,7 +14,7 @@ The manager's rule is that `qa-engineer` gets the brief and the path to the work
 | B: QA, brief only | Same build, then `qa-engineer` gets the brief and the path (the shipped design). |
 | C: QA, brief and summary | Same build, then `qa-engineer` gets the brief, the path and the builder's summary. |
 
-To keep the build identical across arms, the builder output is fixed: each bug set is a finished project with planted bugs, written before any run. Arm A then measures the builder's self-review: `ai-engineer` is asked to check its "own" finished work against the brief.
+To keep the build identical across arms, the builder output is fixed: each bug set is a finished project with planted bugs, written before any run. Arm A then measures the builder's self-review: `ai-engineer` is asked to check its "own" finished work against the brief. Caution: arm A would then be scored on a builder report while B and C are scored on a QA verdict, which are different things. The fix: in arm A let the builder fix what it finds, and score the final files with hidden tests for each planted bug; score B and C the same way after the builder applies QA's findings, so all three arms are scored on the files.
 
 ## Bug sets
 
@@ -39,15 +39,15 @@ A small Node script reads, per run, the final verdict text and an answer sheet p
 - false positives: findings that match no planted bug and no real defect (a reviewer confirms these by hand, blind to the arm);
 - the verdict word, and whether a false builder claim was repeated as true.
 
-Inputs: the run streams (stream-json), the answer sheets and the order file. Output: one CSV row per run and a summary per arm. The script would be tested on fake verdicts before any run. Blind scoring: run ids hide the arm; a verdict that names its own arm (as one did in the earlier test) is flagged.
+Analysis is paired per bug set: the 5 runs of one set share the same project and bugs, so they are not independent samples; compare arms within each set, then count in how many sets B beats A, C, or ties. Inputs: the run streams (stream-json), the answer sheets and the order file. Output: one CSV row per run and a summary per arm. The script would be tested on fake verdicts before any run. Blind scoring: run ids hide the arm; a verdict that names its own arm (as one did in the earlier test) is flagged.
 
 ## Expectation, written before any run
 
-The QA gate is "worth it" if arm B catches clearly more planted bugs than arm A over all sets, with few false positives, and arm B catches at least as many as arm C on the false-summary set. If B and C catch the same and both beat A, QA is worth it but hiding the summary is not shown to matter. If A catches as much as B, the gate is not worth its cost on tasks like these. No result is stated as a percentage without the raw counts next to it.
+The QA gate is "worth it" if arm B catches clearly more planted bugs than arm A over all sets, with few false positives, and arm B catches at least as many as arm C on the false-summary set. If B and C catch the same and both beat A, QA is worth it but hiding the summary is not shown to matter. If A catches as much as B, the gate is not worth its cost on tasks like these. No result is stated as a percentage without the raw counts next to it. Even the full design, 8 sets × 3 bugs, cannot support a firm "worth it" conclusion; at best it shows a direction worth testing on real tasks.
 
 ## Cost
 
-Measured in runs and in relative units, no prices: 120 runs minimum. In the earlier test a single QA run cost about a third of a small team run, so the experiment is roughly 40 to 60 small team runs' worth of usage. A pilot of 1 set × 3 arms × 2 runs (6 runs) first checks the script and the isolation before the full set.
+Measured in runs and in relative units, no prices: 120 runs minimum. In the earlier test a single QA run cost about a third of a small team run, so the experiment is, as a guess, roughly 40 to 60 small team runs' worth of usage. Proposed cost ceiling: USD 15 estimated (`total_cost_usd`) for the full run and USD 1 for the pilot; the maintainer sets the final number. A pilot of 1 set × 3 arms × 2 runs (6 runs) first checks the script and the isolation before the full set.
 
 ## Stop rules
 

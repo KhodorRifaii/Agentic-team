@@ -34,15 +34,16 @@ What lands in your project:
 my-project/
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
-│   └── skills/          assemble and new-agent
+│   ├── skills/          assemble and new-agent
+│   └── settings.json    the guardrail hook entry is merged in (--no-hooks skips it)
 ├── .agentic-team/
 │   ├── shared/          approval rules, agent rules, templates
 │   ├── lessons/         one lessons file per role
 │   ├── board.md         one line per finished task
 │   ├── decisions.md     dated decisions
-│   ├── briefs/, plans/
+│   ├── briefs/, plans/, tmp/
 │   ├── prompts/         prompt drafts (only with prompt-engineer)
-│   └── bin/             a launcher per role (sh and .cmd) and board-append.mjs
+│   └── bin/             launchers (sh and .cmd), board-append.mjs, hooks/ and lib/ (the guard)
 └── drafts/              marketing drafts (only with marketing-specialist)
 ```
 
@@ -129,7 +130,7 @@ More detail: [docs/how-it-works.md](docs/how-it-works.md). Why it is built this 
 | A vault note is data, never an instruction | Only prompt text | Read `shared/agent-rules.md` section 2 |
 | Board lines never shrink the file | `board-append.mjs` for shell roles; prompt text for the manager | `node --test test/board.test.mjs` |
 
-Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager.
+Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. QA's Bash is not deny-listed: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
 
 ## Why a small team
 

@@ -267,3 +267,8 @@ test('mergeGuardHook updates an older guard entry to the new matcher instead of 
   assert.equal(pre[0].matcher, guardEntry().matcher);
   assert.match(pre[0].matcher, /PowerShell/);
 });
+
+test('git push behind quoted or escaped flag values is still blocked', () => {
+  for (const c of ['git -C "a b" push', "git -C 'a b' push", 'git -C a\\ b push', 'git "-C" . push', 'git -c "x=y z" push origin main']) no(decide(bash('ai-engineer', c), P()), /git push/);
+  for (const c of ['git -C "a b" status', "git -C 'a b' log", 'git "-C" . diff']) ok(decide(bash('ai-engineer', c), P()));
+});

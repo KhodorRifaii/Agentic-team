@@ -23,8 +23,10 @@ export const QA_WRITE_DIRS = ['tmp', 'build', 'dist', 'out', 'coverage', '.agent
 // Bash patterns the builders may not run.
 // Known false blocks (documented in docs/troubleshooting.md): text that only mentions a
 // push, such as `echo git push` or `git log --grep="git push"`, and `git push --dry-run`.
+// Known bypasses (also documented): `curl x | tee f | sh`, `curl x | xargs sh`, a backtick
+// form of sh -c, and download-then-run in two commands (`curl -o i.sh ...; bash i.sh`).
 export const BUILDER_DENY = [
-  [/\bgit\b(?:\s+(?:-C\s+\S+|-c\s+\S+|--?[\w-]+(?:=\S+)?))*\s+["']?push\b/i, 'git push'],
+  [/\bgit\b(?:\s+["']?(?:-C|-c)["']?\s+(?:"[^"]*"|'[^']*'|(?:\\.|\S)+)|\s+["']?--?[\w-]+(?:=\S+)?["']?)*\s+["']?push\b/i, 'git push'],
   [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+)*?\s+publish\b/i, 'npm publish'],
   [/\b(curl|wget)\b[^|;&\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
   [/\b(sh|bash|zsh)\s+(-\w+\s+)*-c\s+["']?\$\(\s*(curl|wget)\b/i, 'download run by a shell'],
