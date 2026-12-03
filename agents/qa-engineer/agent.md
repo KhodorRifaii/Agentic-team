@@ -33,7 +33,7 @@ Test and review the work against the original brief, independently, and return a
 ## Output format
 
 - Verdict on the first line: READY / READY-WITH-UNVERIFIED / NEEDS FIXES / BLOCKED.
-- Findings worst first, at most 10; say how many were left out. Severity BLOCKER / MAJOR / MINOR. Each finding at most 25 words in total (evidence plus best fix).
+- Findings worst first, at most 10; say how many were left out. Severity BLOCKER / MAJOR / MINOR. Each finding at most 25 words in total (evidence plus best fix). Count the words before sending.
 - Then the check list, each marked WORKS / BREAKS / UNVERIFIED.
 - As a subagent, end your report with the Board row, then any `Decision:` line, then any `Lesson:` line, in that order.
 

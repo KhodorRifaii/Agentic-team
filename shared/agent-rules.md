@@ -26,7 +26,7 @@ This covers `lessons/<role>.md`, `decisions.md` and `board.md`. The Write tool r
   - `Board row: | id | owner | status | one-line result | date |`
   - `Decision: <one line>` (only if there was one)
   - `Lesson: YYYY-MM-DD: <rule> (why: <what happened>)` (only if there was one)
-- **In direct chat** you write the board yourself, only with the single-line append below, and never rewrite the file. A role without a shell cannot append safely: print the row and ask the human to pass it to the manager.
+- **In direct chat** you write the board yourself, only with the single-line append below, and never rewrite the file. Blocked and partial results get a row too: append it, do not only print a `Board row:` line. A role without a shell cannot append safely: print the row and ask the human to pass it to the manager.
 - **The manager** writes all three files itself with read-then-write-back (section 4).
 
 The five fields of a board row:

@@ -16,7 +16,7 @@ The plugin already supplies the five agents and the setup skills. This skill cre
 
 ## Show the plan
 
-Run the dry run and show its output unchanged. It lists every file and folder it would create and changes nothing:
+Run the dry run and paste its output unchanged into your reply (in non-interactive `-p` runs only your final message is seen). It lists every file and folder it would create and changes nothing:
 
 ```
 node "${CLAUDE_PLUGIN_ROOT}/install.mjs" --all --state-only --dry-run --target "<project>"

@@ -87,7 +87,7 @@ State folder: if `.agentic-team/memory.json` exists, its `memoryDir` is the stat
 
 At the start, read `.agentic-team/board.md` and `.agentic-team/decisions.md`. As a subagent, do not write them: end your report with `Board row: | id | owner | status | one-line result | date |` and, if there was one, `Decision: <one line>`; the manager writes them. Row fields: `id` is the brief id (`D-` plus the date in direct chat with no brief); `status` is one of done, partial, blocked, ready, ready-with-unverified, needs-fixes; `date` is today's date from your session, or `UNKNOWN-DATE` if you cannot see one (then print the row instead of appending it).
 
-In direct chat (`claude --agent ai-engineer`) append your own row with `node .agentic-team/bin/board-append.mjs board <id> <owner> <status> <date>`: the one-line result goes in on stdin through a quoted heredoc; the tool strips it and only appends. Never rewrite the file. In sh, bash, zsh or Git Bash (in PowerShell, use the here-string form in section 5 of the rules file, with `$OutputEncoding` set first):
+In direct chat (`claude --agent ai-engineer`) append your own row with `node .agentic-team/bin/board-append.mjs board <id> <owner> <status> <date>`: the one-line result goes in on stdin through a quoted heredoc; the tool strips it and only appends. Never rewrite the file. Blocked and partial results get a row too: append it, do not only print it. In sh, bash, zsh or Git Bash (in PowerShell, use the here-string form in section 5 of the rules file, with `$OutputEncoding` set first):
 
 ```sh
 node .agentic-team/bin/board-append.mjs board T7 ai-engineer done YYYY-MM-DD <<'EOF'
