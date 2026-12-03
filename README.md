@@ -1,5 +1,12 @@
 # Agentic-team
 
+[![Stars](https://img.shields.io/github/stars/KhodorRifaii/Agentic-team?style=flat-square)](https://github.com/KhodorRifaii/Agentic-team/stargazers)
+[![Open issues](https://img.shields.io/github/issues/KhodorRifaii/Agentic-team?style=flat-square)](https://github.com/KhodorRifaii/Agentic-team/issues)
+[![CI](https://img.shields.io/github/actions/workflow/status/KhodorRifaii/Agentic-team/validate.yml?style=flat-square&label=CI)](https://github.com/KhodorRifaii/Agentic-team/actions)
+[![Licence](https://img.shields.io/github/license/KhodorRifaii/Agentic-team?style=flat-square)](LICENSE)
+
+[Documentation](docs/how-it-works.md) · [Report a bug](https://github.com/KhodorRifaii/Agentic-team/issues/new?template=bug_report.yml) · [Suggest something](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose)
+
 Five Claude Code agents with separate jobs: a manager, an AI engineer, a QA engineer, a marketing specialist and a prompt engineer. It stays small on purpose, five roles and no more, and is built around one rule: the reviewer never sees the builder's own story. The manager gives QA only the brief and the path to the work; QA runs things itself and returns a verdict. For anything that would leave your project, such as a post, an email, a deploy or an install, the agents are told to write a draft and wait for your yes.
 
 What has been checked so far is written down, and so is what has not. There are two recorded runs ([1](docs/demo-run.md), [2](docs/demo-run-2.md)) and a small comparison with a single agent ([docs/comparison.md](docs/comparison.md)). On three small tasks both passed every hidden test, and the team cost more each time. In a planted-bug test, QA caught the same bugs whether or not it saw the builder's summary, so that test did not show the rule making a difference. The [Limits](#limits) section lists what is still untested. The draft-only rule and "QA never edits" are written instructions, not enforcement.
@@ -174,6 +181,10 @@ node scripts/validate.mjs
 ```
 
 Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
+
+## Report a bug or suggest something
+
+Found a bug, or have an idea? [Open an issue](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose) and pick the form that fits: bug report, agent misbehaved, agent proposal or skill suggestion.
 
 ## Licence
 
