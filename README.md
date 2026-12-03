@@ -1,10 +1,4 @@
 # Agentic-team
-
-[![Stars](https://img.shields.io/github/stars/KhodorRifaii/Agentic-team?style=flat-square)](https://github.com/KhodorRifaii/Agentic-team/stargazers)
-[![Open issues](https://img.shields.io/github/issues/KhodorRifaii/Agentic-team?style=flat-square)](https://github.com/KhodorRifaii/Agentic-team/issues)
-[![CI](https://img.shields.io/github/actions/workflow/status/KhodorRifaii/Agentic-team/validate.yml?style=flat-square&label=CI)](https://github.com/KhodorRifaii/Agentic-team/actions)
-[![Licence](https://img.shields.io/github/license/KhodorRifaii/Agentic-team?style=flat-square)](LICENSE)
-
 [Documentation](docs/how-it-works.md) · [Report a bug](https://github.com/KhodorRifaii/Agentic-team/issues/new?template=bug_report.yml) · [Suggest something](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose)
 
 Five Claude Code agents with separate jobs: a manager, an AI engineer, a QA engineer, a marketing specialist and a prompt engineer. It stays small on purpose, five roles and no more, and is built around one rule: the reviewer never sees the builder's own story. The manager gives QA only the brief and the path to the work; QA runs things itself and returns a verdict. For anything that would leave your project, such as a post, an email, a deploy or an install, the agents are told to write a draft and wait for your yes.
@@ -54,9 +48,7 @@ my-project/
 └── drafts/              marketing drafts (only with marketing-specialist)
 ```
 
-At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later.
-
-If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
+At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later. If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
 
 ## Optional: keep the team's memory in Obsidian
 
@@ -180,11 +172,7 @@ node --test
 node scripts/validate.mjs
 ```
 
-Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Report security problems privately: see [SECURITY.md](SECURITY.md).
-
-## Report a bug or suggest something
-
-Found a bug, or have an idea? [Open an issue](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose) and pick the form that fits: bug report, agent misbehaved, agent proposal or skill suggestion.
+Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md). Found a bug or have an idea? [Open an issue](https://github.com/KhodorRifaii/Agentic-team/issues/new/choose). Report security problems privately: see [SECURITY.md](SECURITY.md).
 
 ## Licence
 
