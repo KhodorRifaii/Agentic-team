@@ -11,7 +11,7 @@ import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
 import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive } from './scripts/lib/fsx.mjs';
-import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, MEMORY_FILE } from './scripts/lib/memory.mjs';
+import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { mergeGuardHook } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
 
@@ -176,6 +176,8 @@ export async function main(argv, io) {
   try {
     if (o.memory !== null) {
       MEM = checkMemoryDir(o.memory, memCtx, pathEnv);
+      const clash = findNameClash(MEM);
+      if (clash) out(`warning: another team memory folder named "${path.basename(MEM)}" exists in this vault: ${clash} and ${MEM}. Links like [[${path.basename(MEM)}/briefs/T1]] will be ambiguous; use a different folder name per project.`);
       if (existingMem && !samePath(existingMem, MEM, pathEnv) && !o.force) {
         die(`${MEM_JSON} already points to ${existingMem}; re-run with that --memory folder, or with --force to switch (old state files are not moved; nothing was changed)`);
       }

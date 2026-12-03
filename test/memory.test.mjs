@@ -405,3 +405,29 @@ test('.agentic-team/tmp/ is created in both modes and stays in .agentic-team wit
   assert.ok(fs.statSync(path.join(b.proj, '.agentic-team', 'tmp')).isDirectory());
   assert.equal(fs.existsSync(path.join(b.mem, 'tmp')), false);
 });
+
+test('install --memory warns (exit 0) when a same-named team memory folder exists elsewhere in the vault; dry-run too; silent otherwise', async () => {
+  const { proj, vault } = setup();
+  fs.mkdirSync(path.join(vault, '.obsidian'));
+  const other = path.join(vault, 'A', 'Agentic-team');
+  fs.mkdirSync(path.join(other, 'briefs'), { recursive: true });
+  fs.mkdirSync(path.join(vault, 'B'));
+  const mem = path.join(vault, 'B', 'Agentic-team');
+  const dry = await run(['manager', '--no-skills', '--dry-run', '--target', proj, '--memory', mem]);
+  assert.equal(dry.code, 0, dry.err);
+  assert.match(dry.out, /warning: another team memory folder named "Agentic-team"/);
+  assert.ok(dry.out.includes(other) && dry.out.includes(mem));
+  assert.equal(fs.existsSync(mem), false);
+  const r = await run(['manager', '--no-skills', '--target', proj, '--memory', mem]);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /use a different folder name per project/);
+  // a same-named folder that is not a team memory folder, and a different name, stay silent
+  const { proj: p2, vault: v2 } = setup();
+  fs.mkdirSync(path.join(v2, '.obsidian'));
+  fs.mkdirSync(path.join(v2, 'A', 'Agentic-team'), { recursive: true });
+  fs.mkdirSync(path.join(v2, 'C', 'Other-team', 'briefs'), { recursive: true });
+  fs.mkdirSync(path.join(v2, 'B'));
+  const q = await run(['manager', '--no-skills', '--target', p2, '--memory', path.join(v2, 'B', 'Agentic-team')]);
+  assert.equal(q.code, 0, q.err);
+  assert.doesNotMatch(q.out, /warning: another team memory/);
+});

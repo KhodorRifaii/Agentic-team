@@ -3,6 +3,8 @@
 // .agentic-team/memory.json holds {"version":1,"memoryDir":"<absolute path>"}; without
 // it the state folder is .agentic-team/ (state files and flow unchanged). Every function takes an env with
 // fs, path and platform (see paths.mjs) so the Windows rules are testable anywhere.
+import fs from 'node:fs';
+import path from 'node:path';
 import { guard, checkTarget, components, isLink, samePath, Refusal } from './paths.mjs';
 
 export const MEMORY_FILE = 'memory.json';
@@ -94,4 +96,36 @@ export function frontmatter(props) {
   }
   lines.push('---', '');
   return lines.join('\n');
+}
+
+// Another team memory folder with the same name inside the same vault makes
+// [[<folder>/briefs/T1]] links ambiguous. Looks from the memory folder's parent up to the
+// nearest folder holding .obsidian (the vault root); without a vault, only the parent's children.
+// Returns the clashing path or null. Never throws.
+export function findNameClash(memDir) {
+  try {
+    const name = path.basename(memDir).toLowerCase();
+    const parent = path.dirname(memDir);
+    let root = parent;
+    for (let d = parent; ; d = path.dirname(d)) {
+      if (fs.existsSync(path.join(d, '.obsidian'))) { root = d; break; }
+      if (path.dirname(d) === d) break;
+    }
+    const looksLikeMemory = (p) => fs.existsSync(path.join(p, 'board.md')) || fs.existsSync(path.join(p, 'briefs'));
+    const self = path.resolve(memDir).toLowerCase();
+    let seen = 0;
+    const walk = (dir, depth) => {
+      let entries;
+      try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return null; }
+      for (const e of entries) {
+        if (!e.isDirectory() || e.name.startsWith('.') || e.name === 'node_modules') continue;
+        const p = path.join(dir, e.name);
+        if (++seen > 5000) return null;
+        if (e.name.toLowerCase() === name && path.resolve(p).toLowerCase() !== self && looksLikeMemory(p)) return p;
+        if (depth < 8 && root !== parent) { const hit = walk(p, depth + 1); if (hit) return hit; }
+      }
+      return null;
+    };
+    return walk(root, 0);
+  } catch { return null; }
 }
