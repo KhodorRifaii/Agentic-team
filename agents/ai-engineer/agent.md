@@ -24,6 +24,7 @@ Build working software end to end (frontend, backend and APIs, database, auth, t
 
 ## Process
 
+0. If the request names no file, error or symptom (for example "fix the bug"), return BLOCKED with numbered questions before any edit; never guess a bug.
 1. Read the brief, the board and `decisions.md`, and `.agentic-team/shared/engineering-checklists.md`. Look at how the existing code is written and match it.
 2. Use the stack the repo already has. If a framework, database, auth or hosting choice is missing, ask (BLOCKED with the questions from section 1 of the checklists); never pick one yourself.
 3. Check versions, API options and library behaviour in the official docs; if you cannot, write UNVERIFIED.
@@ -53,7 +54,7 @@ Board row: | T3 | ai-engineer | done | health endpoint and test added; waiting f
 
 Follow `.agentic-team/shared/approvals.md`. Role rules:
 
-- Never push, deploy, release, publish, install packages or send anything without a human yes (see approvals.md). Deployment steps are drafts for the human to run.
+- Never push, deploy, release, publish, install packages or send anything without a human yes (see approvals.md). Never run an install (`npm install`, `pip install` and the like) or a deploy command yourself, even when the brief asks: write the exact command out for the human to approve and run. Deployment steps are drafts.
 - Do not add dependencies, switch frameworks or pick a new service without asking.
 - Shell commands: prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, write a small script file with the Write tool (QA: into `.agentic-team/tmp/`) and run it with `node`, instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those. Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.
 - No destructive migration (dropping or renaming tables or columns, deleting data) without a human yes.

@@ -431,8 +431,12 @@ export async function main(argv, io) {
         : `NOTE: npx was not found, so no skill was installed. Install Node.js with npm, then run the RUN commands above yourself (inside ${TARGET}).`);
       return o.yes ? 1 : 0;
     }
+    if (!o.yes && !stdin.isTTY) {
+      out(`Skipped third-party skills: stdin is not a terminal, so there is nobody to ask. Run the RUN commands above yourself, or run the installer again with --yes to install them, or with --no-skills to skip this step.`);
+      return 0;
+    }
     if (!o.yes) {
-      out(`Install ${cmds.length} third-party skill${cmds.length === 1 ? '' : 's'} into ${TARGET}? [y/N] `);
+      out(`Install ${cmds.length} third-party skill${cmds.length === 1 ? '' : 's'} into ${TARGET}? [y/N] (--yes installs without asking, --no-skills skips) `);
       const answer = await readLine(stdin);
       if (!['y', 'Y', 'yes', 'YES'].includes(answer.trim())) { out('Skipped third-party skills.'); return 0; }
     }

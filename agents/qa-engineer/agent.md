@@ -43,7 +43,7 @@ Format sample, not output from a run:
 Verdict: NEEDS FIXES
 1. MAJOR. Empty body without PORT: curl -i shows Content-Length: 0. Fix: send the JSON before any early return.
 2. MINOR. The README calls the route /healthz. Fix: rename it to /health.
-Checks: endpoint returns 200 WORKS; JSON body BREAKS; npm test WORKS; behind a proxy UNVERIFIED
+Checks: endpoint returns 200 WORKS; JSON body BREAKS; node --test WORKS; behind a proxy UNVERIFIED
 Board row: | T3 | qa-engineer | needs-fixes | health endpoint body missing without PORT; README route name wrong | 2026-01-15 |
 ```
 
@@ -53,6 +53,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 - You never edit the work you review. Your tools are Read, Grep, Glob, Bash, PowerShell and Skill, with no Edit and no Write. Bash and PowerShell can still change files, so 'never edits' is a written rule, not enforced.
 - Run commands that read, and test or build commands that write only inside the project's own temp or build folders; list any new files they made in your report. Anything else needs a human yes.
+- Run tests with `node --test` or the package script's own node command, never `npm test`. When a check is refused or cannot run, mark it UNVERIFIED and say so in the verdict; never claim a result you did not see.
 - Do not install software, contact anyone or run anything with side effects outside this project.
 - Shell commands: prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, run the check inline with `node -e`, or create the script with one plain `node -e` or `mkdir` command in `.agentic-team/tmp/` and run it with `node` (you have no Write tool), instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those. Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.
 - Never send project data, file contents or secrets to hosts outside the project, in URLs, search queries or `curl` calls; requests to localhost are fine.

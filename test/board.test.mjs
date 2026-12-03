@@ -18,14 +18,14 @@ function project() {
 }
 const run = (team, args, input) => spawnSync(process.execPath, [path.join(team, 'bin', 'board-append.mjs'), ...args], { input, encoding: 'utf8', cwd: path.dirname(team) });
 
-test('win7: board append takes the first stdin line, strips quote, pipe and backslash, never shrinks', () => {
+test('win7: board append takes the first stdin line, keeps the apostrophe, strips pipe and backslash, never shrinks', () => {
   const { team } = project();
   const before = fs.readFileSync(path.join(team, 'board.md'), 'utf8');
   const r = run(team, ['board', 'T1', 'qa-engineer', 'done', '2026-12-01'], "it's | done \\ $(id) `id`\r\nsecond line ignored\n");
   assert.equal(r.status, 0, r.stderr);
   const after = fs.readFileSync(path.join(team, 'board.md'), 'utf8');
   assert.ok(after.startsWith(before));
-  assert.equal(after.slice(before.length), '| T1 | qa-engineer | done | its  done  $(id) `id` | 2026-12-01 |\n');
+  assert.equal(after.slice(before.length), "| T1 | qa-engineer | done | it's  done  $(id) `id` | 2026-12-01 |\n");
   assert.ok(after.split('\n').length > before.split('\n').length);
 });
 
@@ -108,4 +108,16 @@ test('board-append sameEntry (the inlined copy): a Windows 8.3 short name is the
   assert.equal(sameEntry('C:\\Home\\RUNNER~1', 'C:\\Home\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), true);
   assert.equal(sameEntry('C:\\Home\\J', 'C:\\Home\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), false);
   assert.equal(sameEntry('C:\\Home\\RUNNER~1', 'C:\\Other\\runneradmin', 'C:\\Home', f, path.win32, 'win32'), false, 'a different real parent is never the same entry');
+});
+
+test('board append refuses text over 120 characters and writes nothing; exactly 120 passes', () => {
+  const { team } = project();
+  const file = path.join(team, 'board.md');
+  const before = fs.readFileSync(file, 'utf8');
+  const long = run(team, ['board', 'T2', 'qa-engineer', 'done', '2026-12-01'], `${'x'.repeat(121)}\n`);
+  assert.equal(long.status, 1);
+  assert.match(long.stderr, /121 characters; the limit is 120/);
+  assert.equal(fs.readFileSync(file, 'utf8'), before);
+  const ok = run(team, ['board', 'T2', 'qa-engineer', 'done', '2026-12-01'], `${'x'.repeat(120)}\n`);
+  assert.equal(ok.status, 0, ok.stderr);
 });

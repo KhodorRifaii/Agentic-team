@@ -7,8 +7,8 @@
 //   node .agentic-team/bin/board-append.mjs board <id> <owner> <status> <YYYY-MM-DD>   < text
 //   node .agentic-team/bin/board-append.mjs lesson <role> <YYYY-MM-DD>                  < text
 //
-// Only the first line of stdin is used. Board text loses apostrophes, pipes and
-// backslashes and is cut to 120 characters; lesson text is cut to 300. It refuses a
+// Only the first line of stdin is used. Board text loses pipes and backslashes (apostrophes
+// stay) and is refused if longer than 120 characters; lesson text is cut to 300. It refuses a
 // symlinked file or folder (a real-path check is meant to catch Windows junctions too;
 // not tested with a real junction yet), refuses a missing file, and checks the file did not get shorter. Self-contained on purpose: the installer copies it alone.
 //
@@ -121,7 +121,8 @@ export function append(teamDir, args, input) {
       throw new Refuse('usage: board <id> <owner> <status> <YYYY-MM-DD>, plain words only, text on stdin');
     }
     if (!realDate(date)) throw new Refuse('date must be a real calendar day: YYYY-MM-DD');
-    text = text.replace(/['|\\]/g, '').slice(0, 120).trim();
+    text = text.replace(/[|\\]/g, '').trim();
+    if (text.length > 120) throw new Refuse(`board text is ${text.length} characters; the limit is 120. Shorten it to one line and run the command again (nothing was written)`);
     file = path.join(root, 'board.md');
     let cell = id;
     if (state.memory) {

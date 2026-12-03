@@ -210,7 +210,7 @@ test('win1: skill commands go to the runner as an args array with cwd = target a
 
 test('without --yes an empty answer skips skills', async () => {
   const t = tmpDir();
-  const r = await run(['qa-engineer', '--target', t]);
+  const r = await run(['qa-engineer', '--target', t], { stdin: Object.assign(Readable.from([]), { isTTY: true }) });
   assert.equal(r.code, 0, r.err);
   assert.match(r.out, /Skipped third-party skills\./);
 });
@@ -519,7 +519,7 @@ test('skills: a command listed by two roles runs once and the count matches', as
   const runs = r.out.split('\n').filter((l) => l.startsWith('RUN '));
   assert.equal(runs.filter((l) => l === `RUN ${dupCmd}`).length, 1);
   assert.equal(new Set(runs).size, runs.length);
-  const ask = await run(['manager', 'qa-engineer', '--target', tmpDir()], { src: copy, stdin: Readable.from(['n\n']), execPath: process.execPath, env: { PATH: path.dirname(process.execPath) } });
+  const ask = await run(['manager', 'qa-engineer', '--target', tmpDir()], { src: copy, stdin: Object.assign(Readable.from(['n\n']), { isTTY: true }), execPath: process.execPath, env: { PATH: path.dirname(process.execPath) } });
   const m = ask.out.match(/Install (\d+) third-party skills? into/);
   assert.ok(m, ask.out);
   assert.equal(Number(m[1]), runs.length);
@@ -530,4 +530,16 @@ test('a stray positional argument with --all is an error with a --target hint, a
   const r = await run(['--all', '--no-skills', 'some/folder'], { cwd });
   assert.equal(r.code, 1);
   assert.match(r.err, /unexpected argument with --all: some\/folder \(to install into a folder, use --target some\/folder\)/);
+});
+
+test('without --yes and without a terminal on stdin the skill step is skipped, not waited on', async () => {
+  const copy = tmpDir();
+  fs.cpSync(ROOT, copy, { recursive: true, filter: (f) => !f.includes('node_modules') && !f.includes('.git') });
+  let asked = false;
+  const never = new Readable({ read() { asked = true; } }); // stays open, like a headless run
+  const r = await run(['manager', 'qa-engineer', '--target', tmpDir()], { src: copy, stdin: never, execPath: process.execPath, env: { PATH: path.dirname(process.execPath) } });
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /Skipped third-party skills: stdin is not a terminal/);
+  assert.match(r.out, /--yes/);
+  assert.equal(asked, false);
 });

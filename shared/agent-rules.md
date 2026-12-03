@@ -41,7 +41,7 @@ Both commands need a shell and Node. They use `.agentic-team/bin/board-append.mj
 
 ### Single-line board append (roles with a shell)
 
-Board text loses apostrophes, pipes and backslashes and is cut to 120 characters. Replace `T7`, the status word and `YYYY-MM-DD` with your own values; `board-append.mjs` refuses `YYYY-MM-DD` as it stands, so nothing is written until you do. In sh, bash, zsh or Git Bash:
+Board text loses pipes and backslashes, keeps apostrophes, and is refused (nothing written) if longer than 120 characters. Replace `T7`, the status word and `YYYY-MM-DD` with your own values; `board-append.mjs` refuses `YYYY-MM-DD` as it stands, so nothing is written until you do. In sh, bash, zsh or Git Bash:
 
 ```sh
 node .agentic-team/bin/board-append.mjs board T7 qa-engineer needs-fixes YYYY-MM-DD <<'EOF'
