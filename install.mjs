@@ -8,7 +8,7 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
-import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
+import { guard, checkTarget, badWin32Name, samePath, isLink, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive, rewriteInPlace } from './scripts/lib/fsx.mjs';
 import { plan as planBlock, decodeStrict, Stop } from './scripts/claude-md-block.mjs';
@@ -375,18 +375,19 @@ export async function main(argv, io) {
   // A marked block in a project file (the AGENTS.md charter, the CLAUDE.md import): the rest
   // of the file is kept byte for byte; bad markers, a link, a non-file or non-UTF-8 text stop
   // the install in the check pass, so nothing is changed.
+  const HINT = 'fix it or re-run with --no-agents-md (nothing was changed)';
   const writeBlock = (dst, block, markers, label) => {
-    g(dst);
+    try { guard(dst, stops, pathEnv); } catch (e) { if (e instanceof Refusal) die(`${e.message}; ${HINT}`); throw e; }
     let st = null;
     try { st = fs.lstatSync(dst); } catch (e) { if (e.code !== 'ENOENT') throw e; }
-    if (st && !st.isFile()) die(`${dst} exists but is not a regular file; fix it or re-run with --no-agents-md (nothing was changed)`);
+    if (st && !st.isFile()) die(`${dst} exists but is not a regular file; ${HINT}`);
     let current = null;
     let p;
     try {
       if (st) current = decodeStrict(fs.readFileSync(dst), dst);
       p = planBlock(current, block, markers);
     } catch (e) {
-      if (e instanceof Stop) die(`${e.message} (${show(dst)}); fix it or re-run with --no-agents-md (nothing was changed)`);
+      if (e instanceof Stop) die(`${e.message} (${show(dst)}); ${HINT}`);
       throw e;
     }
     if (markers === IMPORT_MARKERS && current !== null && !current.includes(markers.start) && hasManualImport(current)) {
@@ -400,6 +401,28 @@ export async function main(argv, io) {
     else rewriteInPlace(dst, p.text);
     made++;
     out(`${current === null ? 'created   ' : 'updated   '} ${show(dst)} (${label})`);
+  };
+  // A link is never written through. Two shared-file setups are kept as they are: an
+  // AGENTS.md that is itself a link (the charter is not written then, so no import either),
+  // and a CLAUDE.md that links to this project's AGENTS.md (it already shows the charter).
+  const agentsMdBlocks = () => {
+    const A = path.join(TARGET, 'AGENTS.md');
+    const C = path.join(TARGET, 'CLAUDE.md');
+    if (isLink(A, pathEnv)) {
+      say(`kept       ${show(A)} (a link; the charter was not written through it, and no import was added)`);
+      return;
+    }
+    writeBlock(A, charterText(), CHARTER_MARKERS, 'team charter block');
+    if (isLink(C, pathEnv)) {
+      // realpath, or the link text when AGENTS.md does not exist yet (a dangling link to it)
+      let real = null;
+      try { real = fs.realpathSync(C); } catch { try { real = path.resolve(TARGET, fs.readlinkSync(C)); } catch { real = null; } }
+      if (real && samePath(real, fs.existsSync(A) ? fs.realpathSync(A) : A, pathEnv)) {
+        say(`kept       ${show(C)} (a link to AGENTS.md)`);
+        return;
+      }
+    }
+    writeBlock(C, IMPORT_BLOCK, IMPORT_MARKERS, 'AGENTS.md import');
   };
   const charterText = () => {
     const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')).agents;
@@ -437,10 +460,7 @@ export async function main(argv, io) {
     putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
     for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
     if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
-    if (!o.stateOnly && !o.global && !o.noAgentsMd) {
-      writeBlock(path.join(TARGET, 'AGENTS.md'), charterText(), CHARTER_MARKERS, 'team charter block');
-      writeBlock(path.join(TARGET, 'CLAUDE.md'), IMPORT_BLOCK, IMPORT_MARKERS, 'AGENTS.md import');
-    }
+    if (!o.stateOnly && !o.global && !o.noAgentsMd) agentsMdBlocks();
     makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);

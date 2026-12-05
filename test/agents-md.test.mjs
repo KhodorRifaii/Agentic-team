@@ -96,15 +96,51 @@ test('agents-md: bad markers, a folder or non-UTF-8 text refuse the whole instal
   assert.match(r.err, /not a regular file/);
 });
 
-test('agents-md: a symlinked AGENTS.md is refused', { skip: process.platform === 'win32' && 'needs POSIX symlinks' }, async () => {
+const POSIX = { skip: process.platform === 'win32' && 'needs POSIX symlinks' };
+
+test('agents-md: a CLAUDE.md that links to AGENTS.md is kept; the charter goes into AGENTS.md', POSIX, async () => {
   const t = tmpDir();
-  const other = path.join(tmpDir(), 'real.md');
+  fs.writeFileSync(path.join(t, 'AGENTS.md'), '# Shared rules\n');
+  fs.symlinkSync('AGENTS.md', path.join(t, 'CLAUDE.md'));
+  const r = await install(t);
+  assert.equal(r.code, 0, r.err);
+  assert.ok(fs.lstatSync(path.join(t, 'CLAUDE.md')).isSymbolicLink(), 'the link stays a link');
+  const a = read(path.join(t, 'AGENTS.md'));
+  assert.ok(a.startsWith('# Shared rules\n') && a.includes(CHARTER_MARKERS.start));
+  assert.ok(!a.includes('agentic-team:import-start'), 'no import block written through the link');
+  assert.match(r.out, /kept\s+\S*CLAUDE\.md \(a link to AGENTS\.md\)/);
+  // a link made before AGENTS.md exists (dangling until the install creates it)
+  const t2 = tmpDir();
+  fs.symlinkSync('AGENTS.md', path.join(t2, 'CLAUDE.md'));
+  const r2 = await install(t2);
+  assert.equal(r2.code, 0, r2.err);
+  assert.ok(read(path.join(t2, 'CLAUDE.md')).includes(CHARTER_MARKERS.start), 'reads the new AGENTS.md through the link');
+});
+
+test('agents-md: an AGENTS.md that is a link is kept, never written through; no import is added', POSIX, async () => {
+  const t = tmpDir();
+  const other = path.join(tmpDir(), 'rules.md');
   fs.writeFileSync(other, 'x\n');
   fs.symlinkSync(other, path.join(t, 'AGENTS.md'));
+  fs.writeFileSync(path.join(t, 'CLAUDE.md'), '# Notes\n');
+  const r = await install(t);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(read(other), 'x\n');
+  assert.equal(read(path.join(t, 'CLAUDE.md')), '# Notes\n');
+  assert.match(r.out, /kept\s+\S*AGENTS\.md \(a link; the charter was not written/);
+});
+
+test('agents-md: any other symlinked CLAUDE.md is refused with the --no-agents-md hint', POSIX, async () => {
+  const t = tmpDir();
+  const other = path.join(tmpDir(), 'mine.md');
+  fs.writeFileSync(other, 'y\n');
+  fs.symlinkSync(other, path.join(t, 'CLAUDE.md'));
   const r = await install(t);
   assert.equal(r.code, 1);
   assert.match(r.err, /symlink/);
-  assert.equal(read(other), 'x\n');
+  assert.match(r.err, /--no-agents-md/);
+  assert.match(r.err, /nothing was changed/);
+  assert.equal(read(other), 'y\n');
 });
 
 test('agents-md: --dry-run writes nothing; --no-agents-md, --global and --state-only skip both files', async () => {
