@@ -76,13 +76,15 @@ export function codex(agent) {
 }
 
 // ---- Antigravity -----------------------------------------------------------------
-// Only the tool names the Antigravity subagents page names. Any other name is dropped:
-// the page warns that an unmapped or misspelled tool name may hang the subagent.
 // A YAML double-quoted scalar. JSON escapes quotes, backslashes and C0 controls; YAML also
 // treats U+0085, U+2028 and U+2029 as line breaks and wants DEL, C1 and the BOM escaped.
 export const yamlString = (s) => JSON.stringify(String(s)).replace(/[\u007f-\u009f\u2028\u2029\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
 
-export const ANTIGRAVITY_TOOLS = { Read: 'read_file', Edit: 'edit_file', Write: 'write_file', Bash: 'run_command', PowerShell: 'run_command' };
+// Only the tool names the Antigravity subagents page names (read 2026-12-06): read_file,
+// edit_file, write_file, run_command, send_message and invoke_subagent. Any other name is
+// dropped: the page warns that an unmapped or misspelled tool name may hang the subagent.
+export const ANTIGRAVITY_TOOLS = { Read: 'read_file', Edit: 'edit_file', Write: 'write_file', Bash: 'run_command', PowerShell: 'run_command', SendMessage: 'send_message' };
+const agName = (t) => (/^(Agent|Task)(\(|$)/.test(t) ? 'invoke_subagent' : (Object.hasOwn(ANTIGRAVITY_TOOLS, t) ? ANTIGRAVITY_TOOLS[t] : null));
 
 export function antigravity(agent) {
   needRole(agent);
@@ -90,13 +92,14 @@ export function antigravity(agent) {
   const mapped = [];
   const dropped = [];
   for (const t of tools) {
-    const m = ANTIGRAVITY_TOOLS[t];
+    const m = agName(t);
     if (m) { if (!mapped.includes(m)) mapped.push(m); } else dropped.push(t);
   }
   const isManager = tools.some((t) => /^(Agent|Task)\(/.test(t));
   const agModel = model === 'opus' ? 'pro' : 'inherit';
   const limits = [];
-  if (dropped.length) limits.push(`dropped tools with no documented Antigravity name: ${dropped.join(', ')}`);
+  if (dropped.length) limits.push(`tools not named on the Antigravity subagents page, so dropped: ${dropped.join(', ')}`);
+  if (isManager) limits.push('Agent(...) became invoke_subagent; its list of role names is not expressed');
   if (model && model !== 'inherit') limits.push(`model "${model}" became "${agModel}"`);
   if (effort) limits.push(`effort ${effort} dropped (no such field)`);
   if (maxTurns) limits.push(`maxTurns ${maxTurns} dropped (no such field)`);

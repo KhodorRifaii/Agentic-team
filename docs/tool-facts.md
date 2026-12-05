@@ -38,11 +38,11 @@ Each generated file carries a `LIMITS` line that lists what its tool cannot expr
 | Claude agent field | Codex `.toml` | Antigravity `.md` |
 |---|---|---|
 | `name`, `description`, instructions | Kept (`developer_instructions`) | Kept (the body) |
-| `tools` | Dropped: Codex agent files have no tool list. Roles without Bash or PowerShell get `features.shell_tool = false` | Mapped only to documented names: Read to `read_file`, Edit to `edit_file`, Write to `write_file`, Bash and PowerShell to `run_command`. The rest is dropped, because an unmapped tool name may hang the subagent (a known issue on the Antigravity page) |
+| `tools` | Dropped: Codex agent files have no tool list. Roles without Bash or PowerShell get `features.shell_tool = false` | Mapped only to names on the Antigravity subagents page: Read to `read_file`, Edit to `edit_file`, Write to `write_file`, Bash and PowerShell to `run_command`, SendMessage to `send_message`, `Agent(...)` to `invoke_subagent`. The rest (Grep, Glob, WebFetch, WebSearch, Skill) is dropped, because an unmapped tool name may hang the subagent (a known issue on that page). UNVERIFIED: whether `tools` also limits a role used as the main agent (`mainAgent: true`), not only as a subagent |
 | `model` | Dropped: Claude aliases do not name Codex models, so the parent's model is used | `opus` becomes `pro`; everything else becomes `inherit` |
 | `effort` | Kept as `model_reasoning_effort` (the same five words exist in Codex) | Dropped: no such field |
 | `maxTurns` | Dropped | Dropped |
-| `Agent(...)` allow-list, `SendMessage` (manager) | Dropped; the manager is told to start roles by name with the tool's own subagent feature | Dropped; the manager gets `subagent: false` |
+| `Agent(...)` allow-list, `SendMessage` (manager) | Dropped; the manager is told to start roles by name with the tool's own subagent feature | `invoke_subagent` and `send_message`; the list of role names is not expressed, and the manager gets `subagent: false` |
 | The guardrail hook | Not installed | Not installed |
 
 So in Codex and Antigravity the draft-only rule and "QA never edits" are instructions only. Codex cannot restrict a subagent's tools, sandbox or approval policy from the agent file ("`sandbox_mode`, `approval_policy`, `model_provider`, and `mcp_servers` don't override the parent configuration when placed in a custom agent file").

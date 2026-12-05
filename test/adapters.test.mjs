@@ -83,7 +83,7 @@ test('adapters: TOML strings survive quotes, backslashes, control characters and
 });
 
 test('adapters: antigravity uses only documented tool names; opus becomes pro; the manager is main-agent only', () => {
-  const documented = new Set(Object.values(ANTIGRAVITY_TOOLS));
+  const documented = new Set([...Object.values(ANTIGRAVITY_TOOLS), 'invoke_subagent']);
   for (const r of roles.map(role)) {
     const g = antigravity(r);
     assert.equal(g.path, `.agents/agents/${r.data.name}.md`);
@@ -101,7 +101,10 @@ test('adapters: antigravity uses only documented tool names; opus becomes pro; t
   }
   const qa = antigravity(role('qa-engineer')).text;
   assert.ok(!qa.includes('edit_file') && !qa.includes('write_file'), 'QA gets no file-writing tool');
-  assert.ok(qa.includes('dropped tools with no documented Antigravity name: Grep, Glob, Skill'));
+  assert.ok(qa.includes('tools not named on the Antigravity subagents page, so dropped: Grep, Glob, Skill'));
+  const mgr = antigravity(role('manager')).text.split('\n---\n')[0];
+  assert.ok(mgr.includes('  - invoke_subagent') && mgr.includes('  - send_message'), mgr);
+  assert.ok(!antigravity(role('manager')).text.includes('dropped: Agent('), 'Agent(...) is mapped, not dropped');
   assert.ok(antigravity(role('qa-engineer')).text.includes('model: pro'));
 });
 
