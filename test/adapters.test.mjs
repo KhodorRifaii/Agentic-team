@@ -153,3 +153,21 @@ test('adapters: the preview CLI prints every role, or one, and refuses bad input
   assert.equal(cli(['--role', 'qa-engineer'], { out: () => {}, err: (s) => e.push(s) }), 2);
   assert.equal(cli(['--tool'], { out: () => {}, err: (s) => e.push(s) }), 2);
 });
+
+test('adapters: other frontmatter keys are named in LIMITS; disallowedTools is applied; a missing tools line is refused', () => {
+  const mk = (extra) => parseAgent(`---\nname: x-role\ndescription: Use when testing.\ntools: Read, Write, Bash, PowerShell\nmodel: inherit\n${extra}---\nBody\n`);
+  const a = mk('color: blue\nisolation: worktree\nskills: one, two\n');
+  for (const g of [codex(a), antigravity(a)]) assert.ok(g.text.includes('Claude-only keys dropped: color, isolation, skills'), g.text.split('\n').slice(0, 12).join('\n'));
+  const d = mk('disallowedTools: Bash, PowerShell, Write\n');
+  const c = codex(d);
+  assert.ok(c.text.endsWith('[features]\nshell_tool = false\n'), 'no shell left after disallowedTools');
+  assert.ok(c.text.includes('disallowedTools: Bash, PowerShell, Write'), 'named in LIMITS');
+  const ag = antigravity(d).text.split('\n---\n')[0];
+  assert.ok(!ag.includes('run_command') && !ag.includes('write_file') && ag.includes('read_file'), ag);
+  const half = mk('disallowedTools: Bash\n');
+  assert.ok(!codex(half).text.includes('shell_tool'), 'PowerShell is still allowed');
+  assert.ok(antigravity(half).text.includes('  - run_command'));
+  const none = parseAgent('---\nname: x-role\ndescription: Use when testing.\nmodel: inherit\n---\nBody\n');
+  assert.throws(() => codex(none), AdapterError);
+  assert.throws(() => antigravity(none), AdapterError);
+});
