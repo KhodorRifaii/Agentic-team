@@ -10,6 +10,7 @@
 | `.agentic-team/decisions.md` | manager | Dated one-line decisions with reasons |
 | `.agentic-team/lessons/<role>.md` | manager (subagent runs) | One dated line per lesson |
 | `AGENTS.md` (marked block only) | installer | The team charter: roles, the shared rules, how to start a role. Other coding tools read `AGENTS.md`. `--no-agents-md` skips it |
+| `.codex/agents/<role>.toml`, `.agents/agents/<role>.md` | installer, only with `--tools codex` or `--tools antigravity` | Agent files for Codex and Antigravity, generated from the role files; not live-tested. Edited copies are a conflict until `--force` |
 | `CLAUDE.md` (marked block only) | installer | One line, `@AGENTS.md`, so Claude Code loads the charter even when a `CLAUDE.md` exists. Skipped when `CLAUDE.md` already imports it |
 
 Optional memory mode (`--memory <folder>`): `.agentic-team/memory.json` records the folder, and these move there; the rest stays in `.agentic-team/`.

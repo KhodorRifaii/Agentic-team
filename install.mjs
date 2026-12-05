@@ -12,6 +12,8 @@ import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/l
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
 import { createExclusive, rewriteInPlace } from './scripts/lib/fsx.mjs';
 import { plan as planBlock, decodeStrict, Stop } from './scripts/claude-md-block.mjs';
+import { parseAgent, FrontmatterError } from './scripts/lib/frontmatter.mjs';
+import { generate as generateFor, ADAPTERS, AdapterError } from './scripts/lib/adapters.mjs';
 import { buildCharter, hasManualImport, IMPORT_BLOCK, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { mergeGuardHook } from './scripts/lib/settings.mjs';
@@ -39,6 +41,9 @@ Options:
   --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
   --no-agents-md  do not write the team charter block into DIR/AGENTS.md or
                   the AGENTS.md import into DIR/CLAUDE.md
+  --tools LIST    also generate agent files for other coding tools, as a
+                  comma list of: TOOLS
+                  (generated, not live-tested; project installs only)
   --memory DIR    optional memory mode: keep board.md, decisions.md,
                   lessons/, briefs/ and plans/ in DIR (for example a folder
                   inside an Obsidian vault) instead of DIR/.agentic-team;
@@ -60,6 +65,8 @@ Installed layout (in the target project):
   .claude/settings.json                    (one PreToolUse hook entry merged in; other
                                             settings and hooks are kept; not with
                                             --global, --state-only or --no-hooks)
+  .codex/agents/<role>.toml                (only with --tools codex)
+  .agents/agents/<role>.md                 (only with --tools antigravity)
   AGENTS.md, CLAUDE.md                     (a marked team charter block in AGENTS.md and
                                             a marked @AGENTS.md import in CLAUDE.md; the
                                             rest of each file is kept byte for byte; not
@@ -108,10 +115,10 @@ export async function main(argv, io) {
   const die = (msg) => { err(`error: ${msg}`); throw new Exit(1); };
   const allRoles = fs.readdirSync(path.join(SRC, 'agents'), { withFileTypes: true })
     .filter((d) => d.isDirectory()).map((d) => d.name).sort();
-  const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
+  const usage = () => USAGE.replace('ROLES', allRoles.join(', ')).replace('TOOLS', Object.keys(ADAPTERS).join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false, noAgentsMd: false };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false, noAgentsMd: false, tools: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -124,6 +131,14 @@ export async function main(argv, io) {
     else if (a === '--state-only') o.stateOnly = true;
     else if (a === '--no-hooks') o.noHooks = true;
     else if (a === '--no-agents-md') o.noAgentsMd = true;
+    else if (a === '--tools') {
+      if (i + 1 >= argv.length) die(`--tools needs a list (${Object.keys(ADAPTERS).join(', ')})`);
+      for (const t of argv[++i].split(',').map((x) => x.trim())) {
+        if (!Object.hasOwn(ADAPTERS, t)) die(`unknown tool in --tools: '${t}' (known: ${Object.keys(ADAPTERS).join(', ')})`);
+        if (o.tools.includes(t)) die(`tool named twice in --tools: ${t}`);
+        o.tools.push(t);
+      }
+    }
     else if (a === '--memory') { if (i + 1 >= argv.length) die('--memory needs a folder'); o.memory = argv[++i]; }
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
@@ -144,6 +159,7 @@ export async function main(argv, io) {
   // The plugin route: the plugin folder is a cache that changes on update, so team
   // state is never written inside it (or inside this repo).
   const insideSrc = (t) => [SRC, fs.realpathSync(SRC)].some((root) => { const r = path.relative(root, t); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); });
+  if (o.tools.length && (o.global || o.stateOnly)) die('--tools works only for a project install (not with --global or --state-only); nothing was changed');
   if (o.stateOnly) {
     if (o.global) die('--state-only and --global do not go together (state-only writes no .claude/ files)');
     if (insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
@@ -265,6 +281,23 @@ export async function main(argv, io) {
       else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); made++; out(`copied     ${show(dst)}`); }
     }
   };
+  // A generated file (agent files for other tools): same rules as putFile.
+  const putData = (data, dst) => {
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    if (exists(dst)) {
+      if (fs.readFileSync(dst, 'utf8') === data) { say(`unchanged  ${show(dst)}`); return; }
+      if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
+      if (mode === 'apply') {
+        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.unlinkSync(dst); createExclusive(dst, { data }); made++; out(`overwrote  ${show(dst)}`); }
+      }
+      return;
+    }
+    if (mode === 'apply') {
+      if (o.dry) out(`would generate ${show(dst)}`);
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { data }); made++; out(`generated  ${show(dst)}`); }
+    }
+  };
   const seedFile = (src, dst, role, props) => {
     g(dst, props ? stateStops : stops);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
@@ -383,6 +416,16 @@ export async function main(argv, io) {
       const agentName = o.stateOnly ? `${PLUGIN_NAME}:${r}` : r;
       writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(agentName), true);
       writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(agentName), false);
+    }
+    for (const tool of o.tools) {
+      for (const r of roles) {
+        let gen;
+        try { gen = generateFor(tool, parseAgent(fs.readFileSync(path.join(SRC, 'agents', r, 'agent.md'), 'utf8'))); } catch (e) {
+          if (e instanceof FrontmatterError || e instanceof AdapterError) die(`cannot generate the ${tool} file for ${r}: ${e.message} (nothing was changed)`);
+          throw e;
+        }
+        putData(gen.text, path.join(TARGET, ...gen.path.split('/')));
+      }
     }
     for (const f of fs.readdirSync(path.join(SRC, 'shared')).sort()) {
       putFile(path.join(SRC, 'shared', f), path.join(TEAM_DIR, 'shared', f));
