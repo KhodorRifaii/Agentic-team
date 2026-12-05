@@ -383,6 +383,10 @@ export async function main(argv, io) {
     let st = null;
     try { st = fs.lstatSync(dst); } catch (e) { if (e.code !== 'ENOENT') throw e; }
     if (st && !st.isFile()) die(`${dst} exists but is not a regular file; ${HINT}`);
+    // Checked in the check pass, so a read-only file cannot stop the install half way.
+    try { fs.accessSync(st ? dst : path.dirname(dst), fs.constants.W_OK); } catch (e) {
+      if (e.code === 'ENOENT' && !st) { /* the folder is created later in this run */ } else die(`${show(dst)} cannot be written (${e.code}); ${HINT}`);
+    }
     let current = null;
     let p;
     try {
@@ -469,7 +473,6 @@ export async function main(argv, io) {
     putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
     for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
     if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
-    if (!o.stateOnly && !o.global && !o.noAgentsMd) agentsMdBlocks();
     makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);
@@ -481,6 +484,8 @@ export async function main(argv, io) {
         if (fs.existsSync(src)) putFile(src, path.join(CLAUDE_DIR, 'skills', sk, 'SKILL.md'));
       }
     }
+    // Last of the file steps: these edit the human's own files.
+    if (!o.stateOnly && !o.global && !o.noAgentsMd) agentsMdBlocks();
   };
 
   mode = 'check';

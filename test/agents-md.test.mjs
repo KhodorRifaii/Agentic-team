@@ -186,3 +186,20 @@ test('agents-md: adding one role later keeps the roles installed before in the c
   for (const role of ['manager', 'ai-engineer', 'qa-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
   assert.ok(!a.includes('| `prompt-engineer` |'));
 });
+
+const CHMOD = { skip: (process.platform === 'win32' && 'POSIX modes') || (process.getuid && process.getuid() === 0 && 'root ignores modes') };
+test('agents-md: a read-only AGENTS.md or memory file stops the install in the check pass, nothing written', CHMOD, async () => {
+  for (const name of ['AGENTS.md', 'CLAUDE.md']) {
+    const t = tmpDir();
+    fs.writeFileSync(path.join(t, name), '# Mine\n');
+    fs.chmodSync(path.join(t, name), 0o444);
+    const r = await install(t);
+    fs.chmodSync(path.join(t, name), 0o644);
+    assert.equal(r.code, 1, `${name}: ${r.out}`);
+    assert.match(r.err, /cannot be written/);
+    assert.match(r.err, /--no-agents-md/);
+    assert.match(r.err, /nothing was changed/);
+    assert.deepEqual(fs.readdirSync(t), [name], `${name}: no half-finished install`);
+    assert.equal(read(path.join(t, name)), '# Mine\n');
+  }
+});
