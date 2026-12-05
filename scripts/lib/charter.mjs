@@ -10,7 +10,10 @@ export const IMPORT_MARKERS = { start: 'agentic-team:import-start', end: 'agenti
 // in both cases, and the memory docs say the import never loads it twice.
 // Built from parts so the repo's e-mail scan does not read a newline escape plus the import as an address.
 export const IMPORT_LINE = ['@', 'AGENTS.md'].join('');
-export const IMPORT_BLOCK = `<!-- ${IMPORT_MARKERS.start} -->\n${IMPORT_LINE}\n<!-- ${IMPORT_MARKERS.end} -->\n`;
+// An import path resolves relative to the file holding it, so .claude/CLAUDE.md needs ../.
+export const importLine = (relPath = 'AGENTS.md') => ['@', relPath].join('');
+export const importBlock = (relPath = 'AGENTS.md') => `<!-- ${IMPORT_MARKERS.start} -->\n${importLine(relPath)}\n<!-- ${IMPORT_MARKERS.end} -->\n`;
+export const IMPORT_BLOCK = importBlock();
 
 const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ').trim();
 
@@ -32,7 +35,8 @@ export function buildCharter(template, roles) {
 // Deliberately narrow: a miss only adds the marked import, which the docs say never loads
 // AGENTS.md twice, while a false hit would leave the charter unloaded. So an inline mention
 // in prose (also an import for Claude Code) does not count, and the block is added.
-export function hasManualImport(text) {
+export function hasManualImport(text, relPath = 'AGENTS.md') {
+  const want = new Set([importLine(relPath), importLine(`./${relPath}`)]);
   let fence = null;
   let comment = false;
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
@@ -63,7 +67,7 @@ export function hasManualImport(text) {
         l = l.slice(b + 4);
       }
     }
-    if (/^@(\.\/)?AGENTS\.md$/.test(rest.trim())) return true;
+    if (want.has(rest.trim())) return true;
   }
   return false;
 }

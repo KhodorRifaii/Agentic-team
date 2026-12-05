@@ -14,7 +14,7 @@ import { createExclusive, rewriteInPlace } from './scripts/lib/fsx.mjs';
 import { plan as planBlock, decodeStrict, Stop } from './scripts/claude-md-block.mjs';
 import { parseAgent, FrontmatterError } from './scripts/lib/frontmatter.mjs';
 import { generate as generateFor, ADAPTERS, AdapterError } from './scripts/lib/adapters.mjs';
-import { buildCharter, hasManualImport, IMPORT_BLOCK, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
+import { buildCharter, hasManualImport, importBlock, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { mergeGuardHook } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
@@ -40,7 +40,7 @@ Options:
                   .claude/ files and no skills step; for the plugin route
   --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
   --no-agents-md  do not write the team charter block into DIR/AGENTS.md or
-                  the AGENTS.md import into DIR/CLAUDE.md
+                  the AGENTS.md import into an existing CLAUDE.md
   --tools LIST    also generate agent files for other coding tools, as a
                   comma list of: TOOLS
                   (generated, not live-tested; project installs only)
@@ -68,7 +68,9 @@ Installed layout (in the target project):
   .codex/agents/<role>.toml                (only with --tools codex)
   .agents/agents/<role>.md                 (only with --tools antigravity)
   AGENTS.md, CLAUDE.md                     (a marked team charter block in AGENTS.md and
-                                            a marked @AGENTS.md import in CLAUDE.md; the
+                                            a marked @AGENTS.md import in CLAUDE.md, only
+                                            if CLAUDE.md, .claude/CLAUDE.md or
+                                            CLAUDE.local.md already exists; the
                                             rest of each file is kept byte for byte; not
                                             with --global, --state-only or --no-agents-md)
   drafts/                                  (only when marketing-specialist is installed)
@@ -376,7 +378,7 @@ export async function main(argv, io) {
   // of the file is kept byte for byte; bad markers, a link, a non-file or non-UTF-8 text stop
   // the install in the check pass, so nothing is changed.
   const HINT = 'fix it or re-run with --no-agents-md (nothing was changed)';
-  const writeBlock = (dst, block, markers, label) => {
+  const writeBlock = (dst, block, markers, label, importPath) => {
     try { guard(dst, stops, pathEnv); } catch (e) { if (e instanceof Refusal) die(`${e.message}; ${HINT}`); throw e; }
     let st = null;
     try { st = fs.lstatSync(dst); } catch (e) { if (e.code !== 'ENOENT') throw e; }
@@ -390,7 +392,7 @@ export async function main(argv, io) {
       if (e instanceof Stop) die(`${e.message} (${show(dst)}); ${HINT}`);
       throw e;
     }
-    if (markers === IMPORT_MARKERS && current !== null && !current.includes(markers.start) && hasManualImport(current)) {
+    if (markers === IMPORT_MARKERS && current !== null && !current.includes(markers.start) && hasManualImport(current, importPath)) {
       say(`kept       ${show(dst)} (it already imports AGENTS.md)`);
       return;
     }
@@ -404,10 +406,15 @@ export async function main(argv, io) {
   };
   // A link is never written through. Two shared-file setups are kept as they are: an
   // AGENTS.md that is itself a link (the charter is not written then, so no import either),
-  // and a CLAUDE.md that links to this project's AGENTS.md (it already shows the charter).
+  // and a memory file that links to this project's AGENTS.md (it already shows the charter).
+  // The import goes only into a memory file that already exists (CLAUDE.md, then
+  // .claude/CLAUDE.md, then CLAUDE.local.md): with none, Claude Code 2.1.277 and later reads
+  // AGENTS.md directly (memory docs), so no new file is created.
+  const MEMORY_FILES = [['CLAUDE.md'], ['.claude', 'CLAUDE.md'], ['CLAUDE.local.md']];
   const agentsMdBlocks = () => {
     const A = path.join(TARGET, 'AGENTS.md');
-    const C = path.join(TARGET, 'CLAUDE.md');
+    const found = MEMORY_FILES.map((parts) => path.join(TARGET, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
+    const C = found || path.join(TARGET, 'CLAUDE.md');
     if (isLink(A, pathEnv)) {
       say(`kept       ${show(A)} (a link; the charter was not written through it, and no import was added)`);
       return;
@@ -416,13 +423,15 @@ export async function main(argv, io) {
     if (isLink(C, pathEnv)) {
       // realpath, or the link text when AGENTS.md does not exist yet (a dangling link to it)
       let real = null;
-      try { real = fs.realpathSync(C); } catch { try { real = path.resolve(TARGET, fs.readlinkSync(C)); } catch { real = null; } }
+      try { real = fs.realpathSync(C); } catch { try { real = path.resolve(path.dirname(C), fs.readlinkSync(C)); } catch { real = null; } }
       if (real && samePath(real, fs.existsSync(A) ? fs.realpathSync(A) : A, pathEnv)) {
         say(`kept       ${show(C)} (a link to AGENTS.md)`);
         return;
       }
     }
-    writeBlock(C, IMPORT_BLOCK, IMPORT_MARKERS, 'AGENTS.md import');
+    if (!found) { say(`skipped    ${show(C)} (none exists; Claude Code 2.1.277 and later reads AGENTS.md directly)`); return; }
+    const rel = path.relative(path.dirname(C), A).split(path.sep).join('/');
+    writeBlock(C, importBlock(rel), IMPORT_MARKERS, 'AGENTS.md import', rel);
   };
   const charterText = () => {
     const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')).agents;

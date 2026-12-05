@@ -23,20 +23,41 @@ async function run(args) {
 const read = (p) => fs.readFileSync(p, 'utf8');
 const install = (t, ...more) => run(['--all', '--no-skills', '--target', t, ...more]);
 
-test('agents-md: a fresh install creates AGENTS.md with the charter and CLAUDE.md with only the import', async () => {
+test('agents-md: a fresh install creates AGENTS.md with the charter and no memory file', async () => {
   const t = tmpDir();
   const r = await install(t);
   assert.equal(r.code, 0, r.err);
   const a = read(path.join(t, 'AGENTS.md'));
   assert.ok(a.startsWith(`<!-- ${CHARTER_MARKERS.start} -->`));
   for (const role of ['manager', 'ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
-  assert.equal(read(path.join(t, 'CLAUDE.md')), IMPORT_BLOCK);
-  assert.match(r.out, /created\s+AGENTS\.md \(team charter block\)|created\s+\S*AGENTS\.md/);
+  for (const f of ['CLAUDE.md', 'CLAUDE.local.md', path.join('.claude', 'CLAUDE.md')]) assert.ok(!fs.existsSync(path.join(t, f)), `${f} is not created`);
+  assert.match(r.out, /skipped\s+\S*CLAUDE\.md \(none exists; Claude Code 2\.1\.277 and later reads AGENTS\.md directly\)/);
   // a second run changes nothing
   const r2 = await install(t);
   assert.equal(r2.code, 0, r2.err);
   assert.match(r2.out, /unchanged\s+\S*AGENTS\.md \(team charter block\)/);
-  assert.match(r2.out, /unchanged\s+\S*CLAUDE\.md \(AGENTS\.md import\)/);
+  assert.ok(!fs.existsSync(path.join(t, 'CLAUDE.md')));
+});
+
+test('agents-md: the import goes into the memory file that exists, with a path that resolves from it', async () => {
+  const t1 = tmpDir();
+  fs.mkdirSync(path.join(t1, '.claude'));
+  fs.writeFileSync(path.join(t1, '.claude', 'CLAUDE.md'), '# In .claude\n');
+  assert.equal((await install(t1)).code, 0);
+  const inClaude = read(path.join(t1, '.claude', 'CLAUDE.md'));
+  assert.ok(inClaude.includes(`\n${['@', '../AGENTS.md'].join('')}\n`), inClaude);
+  assert.ok(!fs.existsSync(path.join(t1, 'CLAUDE.md')));
+  const t2 = tmpDir();
+  fs.writeFileSync(path.join(t2, 'CLAUDE.local.md'), '# Mine\n');
+  assert.equal((await install(t2)).code, 0);
+  assert.equal(read(path.join(t2, 'CLAUDE.local.md')), `# Mine\n\n${IMPORT_BLOCK}`);
+  assert.ok(!fs.existsSync(path.join(t2, 'CLAUDE.md')));
+  const t3 = tmpDir();
+  fs.writeFileSync(path.join(t3, 'CLAUDE.md'), '# Root\n');
+  fs.writeFileSync(path.join(t3, 'CLAUDE.local.md'), '# Mine\n');
+  assert.equal((await install(t3)).code, 0);
+  assert.equal(read(path.join(t3, 'CLAUDE.md')), `# Root\n\n${IMPORT_BLOCK}`, 'the shared root file wins');
+  assert.equal(read(path.join(t3, 'CLAUDE.local.md')), '# Mine\n');
 });
 
 test('agents-md: existing AGENTS.md and CLAUDE.md keep every byte outside the blocks (CRLF too)', async () => {
@@ -148,7 +169,7 @@ test('agents-md: --dry-run writes nothing; --no-agents-md, --global and --state-
   const d = await install(t, '--dry-run');
   assert.equal(d.code, 0, d.err);
   assert.match(d.out, /would create \S*AGENTS\.md \(team charter block\)/);
-  assert.match(d.out, /would create \S*CLAUDE\.md \(AGENTS\.md import\)/);
+  assert.match(d.out, /skipped\s+\S*CLAUDE\.md \(none exists/);
   assert.ok(!fs.existsSync(path.join(t, 'AGENTS.md')));
   for (const extra of [['--no-agents-md'], ['--state-only']]) {
     const t2 = tmpDir();
