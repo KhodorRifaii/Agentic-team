@@ -105,7 +105,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   };
 
   // ---- 1. required files ----------------------------------------------------
-  const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md',
+  const REQUIRED = ['LICENSE', '.gitignore', '.gitattributes', 'package.json', 'roster.json', 'docs/claude-code-facts.md', 'docs/tool-facts.md',
     'shared/approvals.md', 'shared/brief-template.md', 'shared/report-template.md', 'shared/lessons-template.md',
     'shared/board-template.md', 'shared/decisions-template.md', 'shared/agent-rules.md', 'shared/engineering-checklists.md', 'docs/folders.md',
     'install.mjs', 'scripts/build-skills-md.mjs', 'scripts/check-readme.mjs', 'scripts/selftest.mjs', 'scripts/claude-md-block.mjs', 'scripts/board-append.mjs', 'scripts/lib/commands.mjs', 'scripts/lib/paths.mjs', 'scripts/lib/npx.mjs', 'scripts/lib/fsx.mjs', 'scripts/lib/main.mjs',
@@ -683,6 +683,21 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(wl.some((l) => l.trim() === 'run: node scripts/selftest.mjs'), 'workflow runs node scripts/selftest.mjs');
     const uses = wl.filter((l) => /^\s*-?\s*uses:/.test(l));
     check(uses.length >= 2 && uses.every((l) => /uses: [A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+@[0-9a-f]{40} # v\d+(\.\d+)*$/.test(l)), 'workflow actions are pinned to a full commit SHA with the tag in a comment', uses.join(' | '));
+  }
+  // ---- other coding tools: docs/tool-facts.md stays sourced, dated and honest ----
+  const TF = 'docs/tool-facts.md';
+  if (exists(TF)) {
+    const tf = read(TF);
+    check(tf.includes('Nothing for a tool other than Claude Code has been live-tested.'), 'tool-facts.md says nothing outside Claude Code is live-tested');
+    const rows = section(tf, 'What each tool reads').filter((l) => l.startsWith('| ')).slice(1); // the |---| line does not start with '| '; slice drops the header
+    const statusOk = (s) => /^Read in docs \d{4}-\d{2}-\d{2}$/.test(s) || s === 'From research, not re-read' || s === 'UNVERIFIED';
+    const badRows = rows.filter((l) => {
+      const c = l.split('|').map((x) => x.trim());
+      return c.length !== 9 || !statusOk(c[5]) || !/\]\(https:\/\/[^)\s]+\)/.test(c[6]) || !/^\d{4}-\d{2}-\d{2}$/.test(c[7]);
+    }).map((l) => l.slice(0, 40));
+    check(rows.length >= 10 && !badRows.length, 'tool-facts.md: every tool row has a status word, an https source and a read date', badRows.length ? badRows.join(' | ') : `${rows.length} rows`);
+    const gen = rows.filter((l) => /^\| (Codex CLI|Antigravity CLI)[ |]/.test(l));
+    check(gen.length === 2 && gen.every((l) => l.includes('generated, not live-tested')), 'tool-facts.md: the Codex and Antigravity rows say generated, not live-tested');
   }
   if (exists('.github/ISSUE_TEMPLATE/config.yml')) {
     check(splitLines(read('.github/ISSUE_TEMPLATE/config.yml')).includes('blank_issues_enabled: false'), 'issue config disables blank issues');

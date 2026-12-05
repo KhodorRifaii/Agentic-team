@@ -36,6 +36,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 
 - [ ] Low-risk idea, not done: write launchers and `--force` overwrites to a temp file in the same folder and rename it over the target (atomic replace), instead of unlink plus O_EXCL create.
 - [x] The skill commands pin the skills CLI to `skills@1.10.0` (`npm view skills version` and `npm view skills@1.10.0 version`, 2026-12-02). `CMD_RE` accepts only an exact `x.y.z` version, and every row must use the same one. Updating the pin is a manual change: bump the rows, regenerate SKILLS.md, read the CLI's changes.
+- [ ] `skills@1.10.1` exists (published 2026-12-04). The pin stays at 1.10.0 for now: the release notes list 16 fixes and features, none for the `add owner/repo --skill name -y` form used here, and one changes which files an install copies ("follow symlinks to other files of a cloned repository"). Bumping is the maintainer's call; it changes every skill row and its tests.
 - [x] Installer overwrites (`--force`) and launcher writes now unlink the old file and create the new one with O_EXCL (`wx`), so a link swapped in after the check is refused instead of followed (2026-12-02). Covered by a source check in `test/lib.test.mjs`; the race itself cannot be forced in a test.
 
 ## Memory mode (`--memory`), live test 2026-12-02
@@ -76,6 +77,8 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 - [ ] `claude --agent agentic-team:manager` ran headless with `--plugin-dir` (2026-12-02). The other roles started directly as `agentic-team:<role>`, and the plugin-mode launchers, have not been run.
 - [ ] `/agentic-team:agentic-team-init` has not been run in a real session (its installer path is covered by `node --test`).
 - [ ] The scoped skill names (`/agentic-team:assemble`, `/agentic-team:new-agent`, `/agentic-team:agentic-team-init`) were listed by `claude plugin validate`, not used in a session.
+- [x] Re-run on Claude Code 2.1.337 (2026-12-06): `--strict` exits 0; warnings ICON_MISSING and a local, uncommitted `.DS_Store` (details in `docs/claude-code-facts.md` section 9.7). `--profile directory --strict` exits 1 on those two.
+- [ ] Plugin icon: not added. It is a visual for the directory listing, so the maintainer decides.
 - [ ] Follow-up: add `claude plugin validate --strict .` to CI once the runner can install Claude Code; not done, because the CI runner may not have it.
 
 ## Later steps, changed by Step P
