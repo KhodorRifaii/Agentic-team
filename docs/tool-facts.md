@@ -15,10 +15,10 @@ Status words:
 | Tool | Context file | Agent files | This repo generates | Status | Source | Read |
 |---|---|---|---|---|---|---|
 | Claude Code | `CLAUDE.md`; `AGENTS.md` only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists (2.1.277+); a `CLAUDE.md` with `@AGENTS.md` imports it | `.claude/agents/*.md` | Native agent files; the `AGENTS.md` charter, and a one-line import in a `CLAUDE.md` that already exists | Read in docs 2026-12-06 | [Memory](https://code.claude.com/docs/en/memory) | 2026-12-06 |
-| Codex CLI | `AGENTS.md` | `.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions`; optional `model`, `model_reasoning_effort`; `features.shell_tool = false` turns the shell off | `.codex/agents/<role>.toml` with `--tools codex`; generated, not live-tested | Read in docs 2026-12-06 | [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) | 2026-12-06 |
+| Codex CLI | `AGENTS.md` | `.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions`; optional `model`, `model_reasoning_effort`; an agent file can only switch capabilities off: `features.shell_tool`, `apps`, `plugins`, `memories`, `request_permissions_tool`; effort levels depend on the selected model. UNVERIFIED: hyphenated agent names (every docs example uses underscores, and the docs set no rule) and whether Codex discovers `.codex/agents` in a project installed here | `.codex/agents/<role>.toml` with `--tools codex`; generated, not live-tested | Read in docs 2026-12-06 | [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) | 2026-12-06 |
 | Antigravity CLI (`agy`) | `AGENTS.md`, `GEMINI.md` | `.agents/agents/<name>.md` with YAML: `name`, `description`, `tools`, `mainAgent`, `subagent`, `model` (`inherit`, `flash`, `pro`), `commandExecutionPolicy`, `mcpServers`, `skills` | `.agents/agents/<role>.md` with `--tools antigravity`; generated, not live-tested | Read in docs 2026-12-06 | [Discovery](https://antigravity.google/docs/customization-discovery/), [Subagents](https://antigravity.google/docs/subagents) | 2026-12-06 |
 | Gemini CLI | `GEMINI.md`; `AGENTS.md` only if `context.fileName` lists it | `.gemini/agents/*.md` | The `AGENTS.md` charter only (no agent files yet) | From research, not re-read | [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/), [Subagents](https://geminicli.com/docs/core/subagents/) | 2026-12-06 |
-| Grok Build (formerly Cursor) | `AGENTS.md`, `.cursor/rules/*.mdc` | `.cursor/agents`, `.grok/agents`, and `.claude/agents` | The `AGENTS.md` charter; whether it uses `.claude/agents` as they are is UNVERIFIED (not tried) | From research, not re-read | [Subagents](https://docs.grok.com/build/agents-window/subagents), [Rules](https://docs.grok.com/build/agents-window/rules) | 2026-12-06 |
+| Grok Build (formerly Cursor) | `AGENTS.md`, `.cursor/rules/*.mdc` | `.cursor/agents` and `.claude/agents` in the editor; `.grok/agents` loads only with the "Include Third-Party Plugins, Skills, and Other Configs" setting on, and the Terminal UI reads only `.grok/agents` | The `AGENTS.md` charter; whether the editor uses `.claude/agents` as they are is UNVERIFIED (not tried) | Read in docs 2026-12-06 | [Subagents](https://docs.grok.com/build/agents-window/subagents), [Rules](https://docs.grok.com/build/agents-window/rules) | 2026-12-06 |
 | GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md` | `.github/agents/*.agent.md` | The `AGENTS.md` charter only; skills and hooks support UNVERIFIED | From research, not re-read | [Repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions), [Custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration) | 2026-12-06 |
 | Devin Desktop (formerly Windsurf) | `AGENTS.md` | UNVERIFIED: none found in the docs the research read | The `AGENTS.md` charter only: one agent plays the roles | From research, not re-read | [AGENTS.md](https://docs.devin.ai/desktop/cascade/agents-md) | 2026-12-06 |
 | Aider | UNVERIFIED: its conventions page does not mention `AGENTS.md`; load it with `--read AGENTS.md` | None | The `AGENTS.md` charter only | UNVERIFIED | [Conventions](https://aider.chat/docs/usage/conventions.html) | 2026-12-06 |
@@ -29,7 +29,7 @@ Status words:
 
 - Cursor became Grok Build on 2026-11-30, and its docs moved to docs.grok.com. The date comes from one secondary source ([Wikipedia](https://en.wikipedia.org/wiki/Cursor_(company))); the new docs pages confirm the new home. UNVERIFIED beyond that.
 - Windsurf's docs now live under Devin Desktop ([docs](https://docs.devin.ai/desktop/cascade/agents-md)). From research, not re-read.
-- Google's Gemini CLI docs say Antigravity CLI replaced it for consumer accounts on 2026-06-18; Gemini CLI still ships releases ([Gemini CLI subagents](https://geminicli.com/docs/core/subagents/)). From research, not re-read.
+- Google's Gemini CLI docs carry the banner "Unpaid tier and Google One users: Gemini CLI was replaced by Antigravity CLI on June 18th, 2026" ([Gemini CLI subagents](https://geminicli.com/docs/core/subagents/), read 2026-12-06). Gemini CLI still ships releases (from research, not re-read).
 
 ## What the generated files keep and drop
 
@@ -40,12 +40,16 @@ Each generated file carries a `LIMITS` line that lists what its tool cannot expr
 | `name`, `description`, instructions | Kept (`developer_instructions`) | Kept (the body) |
 | `tools` | Dropped: Codex agent files have no tool list. Roles without Bash or PowerShell get `features.shell_tool = false` | Mapped only to names on the Antigravity subagents page: Read to `read_file`, Edit to `edit_file`, Write to `write_file`, Bash and PowerShell to `run_command`, SendMessage to `send_message`, `Agent(...)` to `invoke_subagent`. The rest (Grep, Glob, WebFetch, WebSearch, Skill) is dropped, because an unmapped tool name may hang the subagent (a known issue on that page). UNVERIFIED: whether `tools` also limits a role used as the main agent (`mainAgent: true`), not only as a subagent |
 | `model` | Dropped: Claude aliases do not name Codex models, so the parent's model is used | `opus` becomes `pro`; everything else becomes `inherit` |
-| `effort` | Kept as `model_reasoning_effort` (the same five words exist in Codex) | Dropped: no such field |
+| `effort` | Kept as `model_reasoning_effort` (the same five words exist in Codex; which levels work depends on the selected model) | Dropped: no such field |
 | `maxTurns` | Dropped | Dropped |
 | `Agent(...)` allow-list, `SendMessage` (manager) | Dropped; the manager is told to start roles by name with the tool's own subagent feature | `invoke_subagent` and `send_message`; the list of role names is not expressed, and the manager gets `subagent: false` |
 | The guardrail hook | Not installed | Not installed |
 
 So in Codex and Antigravity the draft-only rule and "QA never edits" are instructions only. Codex cannot restrict a subagent's tools, sandbox or approval policy from the agent file ("`sandbox_mode`, `approval_policy`, `model_provider`, and `mcp_servers` don't override the parent configuration when placed in a custom agent file").
+
+## Codex: one offline check
+
+`codex debug prompt-input` (Codex CLI 0.171.0) renders what the model would be given, without a model call. Run in a scratch project after `node install.mjs --all --no-skills --tools codex`, its output held the whole charter from `AGENTS.md` (the roles table and the rules). This is an offline prompt render, not a live run: it does not show that Codex lists or starts the generated `.codex/agents` files (UNVERIFIED, see above).
 
 ## The AGENTS.md charter
 

@@ -6,8 +6,9 @@
 export const CHARTER_MARKERS = { start: 'agentic-team:charter-start', end: 'agentic-team:charter-end' };
 export const IMPORT_MARKERS = { start: 'agentic-team:import-start', end: 'agentic-team:import-end' };
 
-// Claude Code reads AGENTS.md itself only when there is no CLAUDE.md; this import loads it
-// in both cases, and the memory docs say the import never loads it twice.
+// Claude Code reads AGENTS.md itself only when no memory file exists; this import loads it
+// when one does. The memory docs say: "Keeping the import never makes Claude read
+// `AGENTS.md` twice, whichever Project instructions value you use."
 // Built from parts so the repo's e-mail scan does not read a newline escape plus the import as an address.
 export const IMPORT_LINE = ['@', 'AGENTS.md'].join('');
 // An import path resolves relative to the file holding it, so .claude/CLAUDE.md needs ../.
@@ -32,9 +33,10 @@ export function buildCharter(template, roles) {
 
 // True when CLAUDE.md already imports AGENTS.md on a line of its own (`@AGENTS.md` or
 // `@./AGENTS.md`), outside fenced blocks and HTML comments, which Claude Code skips or strips.
-// Deliberately narrow: a miss only adds the marked import, which the docs say never loads
-// AGENTS.md twice, while a false hit would leave the charter unloaded. So an inline mention
-// in prose (also an import for Claude Code) does not count, and the block is added.
+// Deliberately narrow: a false hit would leave the charter unloaded, while a miss adds a
+// second import of the same file. The docs do not say whether two imports in one file load
+// it twice (UNVERIFIED), but that costs context only. So an inline mention in prose (also an
+// import for Claude Code) does not count, and the block is added.
 export function hasManualImport(text, relPath = 'AGENTS.md') {
   const want = new Set([importLine(relPath), importLine(`./${relPath}`)]);
   let fence = null;
