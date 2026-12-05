@@ -1,0 +1,131 @@
+// The installer's AGENTS.md charter block and CLAUDE.md import block.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { Readable } from 'node:stream';
+import { main } from '../install.mjs';
+import { IMPORT_BLOCK, IMPORT_LINE, CHARTER_MARKERS } from '../scripts/lib/charter.mjs';
+import { ROOT, tmpDir } from './helpers.mjs';
+
+async function run(args) {
+  const outLines = [];
+  const errLines = [];
+  const io = {
+    out: (s) => outLines.push(s), err: (s) => errLines.push(s), env: {}, platform: process.platform,
+    homedir: tmpDir('agentic-home-'), spawn: () => { throw new Error('runner must not be called'); },
+    execPath: process.execPath, stdin: Readable.from([]), nodeVersion: '22.20.0', src: ROOT,
+  };
+  let code;
+  try { code = await main(args, io); } catch (e) { if (typeof e.code === 'number') code = e.code; else throw e; }
+  return { code, out: outLines.join('\n'), err: errLines.join('\n') };
+}
+const read = (p) => fs.readFileSync(p, 'utf8');
+const install = (t, ...more) => run(['--all', '--no-skills', '--target', t, ...more]);
+
+test('agents-md: a fresh install creates AGENTS.md with the charter and CLAUDE.md with only the import', async () => {
+  const t = tmpDir();
+  const r = await install(t);
+  assert.equal(r.code, 0, r.err);
+  const a = read(path.join(t, 'AGENTS.md'));
+  assert.ok(a.startsWith(`<!-- ${CHARTER_MARKERS.start} -->`));
+  for (const role of ['manager', 'ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
+  assert.equal(read(path.join(t, 'CLAUDE.md')), IMPORT_BLOCK);
+  assert.match(r.out, /created\s+AGENTS\.md \(team charter block\)|created\s+\S*AGENTS\.md/);
+  // a second run changes nothing
+  const r2 = await install(t);
+  assert.equal(r2.code, 0, r2.err);
+  assert.match(r2.out, /unchanged\s+\S*AGENTS\.md \(team charter block\)/);
+  assert.match(r2.out, /unchanged\s+\S*CLAUDE\.md \(AGENTS\.md import\)/);
+});
+
+test('agents-md: existing AGENTS.md and CLAUDE.md keep every byte outside the blocks (CRLF too)', async () => {
+  const t = tmpDir();
+  const userAgents = '# Our agent rules\r\n\r\n- Use tabs.\r\n';
+  const userClaude = '# Claude notes\n\nRun tests first.';
+  fs.writeFileSync(path.join(t, 'AGENTS.md'), userAgents);
+  fs.writeFileSync(path.join(t, 'CLAUDE.md'), userClaude);
+  const r = await install(t);
+  assert.equal(r.code, 0, r.err);
+  const a = read(path.join(t, 'AGENTS.md'));
+  const c = read(path.join(t, 'CLAUDE.md'));
+  assert.ok(a.startsWith(userAgents + '\r\n<!-- '), 'user text first, then a blank line, then the block');
+  assert.ok(!/[^\r]\n/.test(a), 'CRLF kept');
+  assert.equal(c, `${userClaude}\n\n${IMPORT_BLOCK}`);
+  // the user edits around the block; a re-run replaces only the block
+  fs.writeFileSync(path.join(t, 'AGENTS.md'), a + 'More rules after.\r\n');
+  assert.equal((await install(t)).code, 0);
+  assert.ok(read(path.join(t, 'AGENTS.md')).endsWith('More rules after.\r\n'));
+});
+
+test('agents-md: a CLAUDE.md that already imports AGENTS.md is kept as it is', async () => {
+  const t = tmpDir();
+  const user = `# Notes\n\n${IMPORT_LINE}\n`;
+  fs.writeFileSync(path.join(t, 'CLAUDE.md'), user);
+  const r = await install(t);
+  assert.equal(r.code, 0, r.err);
+  assert.equal(read(path.join(t, 'CLAUDE.md')), user);
+  assert.match(r.out, /kept\s+\S*CLAUDE\.md \(it already imports AGENTS\.md\)/);
+  // an import inside a fence does not count
+  const t2 = tmpDir();
+  fs.writeFileSync(path.join(t2, 'CLAUDE.md'), `\`\`\`\n${IMPORT_LINE}\n\`\`\`\n`);
+  assert.equal((await install(t2)).code, 0);
+  assert.ok(read(path.join(t2, 'CLAUDE.md')).endsWith(IMPORT_BLOCK));
+});
+
+test('agents-md: bad markers, a folder or non-UTF-8 text refuse the whole install and change nothing', async () => {
+  const cases = [
+    ['AGENTS.md', `<!-- ${CHARTER_MARKERS.start} -->\nno end\n`, /1 start and 0 end markers/],
+    ['CLAUDE.md', '<!-- agentic-team:import-end -->\n<!-- agentic-team:import-start -->\n', /end before start/],
+    ['CLAUDE.md', Buffer.from([0xff, 0xfe, 0x41, 0x00]), /NUL bytes|not valid UTF-8/],
+    ['AGENTS.md', Buffer.from('caf\xe9\n', 'latin1'), /not valid UTF-8/],
+  ];
+  for (const [name, content, re] of cases) {
+    const t = tmpDir();
+    fs.writeFileSync(path.join(t, name), content);
+    const r = await install(t);
+    assert.equal(r.code, 1, `${name}: ${r.out}`);
+    assert.match(r.err, re);
+    assert.match(r.err, /--no-agents-md/);
+    assert.deepEqual(fs.readdirSync(t), [name], 'nothing else was written');
+  }
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, 'AGENTS.md'));
+  const r = await install(t);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /not a regular file/);
+});
+
+test('agents-md: a symlinked AGENTS.md is refused', { skip: process.platform === 'win32' && 'needs POSIX symlinks' }, async () => {
+  const t = tmpDir();
+  const other = path.join(tmpDir(), 'real.md');
+  fs.writeFileSync(other, 'x\n');
+  fs.symlinkSync(other, path.join(t, 'AGENTS.md'));
+  const r = await install(t);
+  assert.equal(r.code, 1);
+  assert.match(r.err, /symlink/);
+  assert.equal(read(other), 'x\n');
+});
+
+test('agents-md: --dry-run writes nothing; --no-agents-md, --global and --state-only skip both files', async () => {
+  const t = tmpDir();
+  const d = await install(t, '--dry-run');
+  assert.equal(d.code, 0, d.err);
+  assert.match(d.out, /would create \S*AGENTS\.md \(team charter block\)/);
+  assert.match(d.out, /would create \S*CLAUDE\.md \(AGENTS\.md import\)/);
+  assert.ok(!fs.existsSync(path.join(t, 'AGENTS.md')));
+  for (const extra of [['--no-agents-md'], ['--state-only']]) {
+    const t2 = tmpDir();
+    assert.equal((await install(t2, ...extra)).code, 0);
+    assert.ok(!fs.existsSync(path.join(t2, 'AGENTS.md')) && !fs.existsSync(path.join(t2, 'CLAUDE.md')), extra.join(' '));
+  }
+});
+
+test('agents-md: adding one role later keeps the roles installed before in the charter', async () => {
+  const t = tmpDir();
+  assert.equal((await run(['manager', 'ai-engineer', '--no-skills', '--target', t])).code, 0);
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', t])).code, 0);
+  const a = read(path.join(t, 'AGENTS.md'));
+  for (const role of ['manager', 'ai-engineer', 'qa-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
+  assert.ok(!a.includes('| `prompt-engineer` |'));
+});

@@ -34,6 +34,7 @@ What lands in your project:
 
 ```text
 my-project/
+├── AGENTS.md            team charter block for any coding tool; CLAUDE.md gets one line importing it
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
 │   ├── skills/          assemble and new-agent
@@ -106,8 +107,7 @@ To pick roles by answering a few questions instead, install with `--all` once an
 - Directly with one role: `claude --agent <role>`, or the launcher `.agentic-team/bin/<role>` (`.agentic-team\bin\<role>.cmd` on Windows).
 - Solo mode: one file, one step or one role means a direct chat with that role. Use the manager only when the work splits into independent parts or ships something outside the project. The manager is told to send you back to solo mode for small tasks. A direct chat runs on that role's own model: `opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, and your session's model for ai-engineer and the manager. Routing examples: [docs/try-it-live.md](docs/try-it-live.md#solo-or-team-routing-table).
 - In a direct chat there is no QA, so the role reports DONE, not ready.
-- Both modes read and write `.agentic-team/board.md`; the manager reads it before every report.
-- The approval rules are the same in both.
+- Both modes read and write `.agentic-team/board.md` (the manager reads it before every report), and the approval rules are the same in both.
 
 ## How it works
 

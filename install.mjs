@@ -10,7 +10,9 @@ import { createInterface } from 'node:readline';
 import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
 import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
-import { createExclusive } from './scripts/lib/fsx.mjs';
+import { createExclusive, rewriteInPlace } from './scripts/lib/fsx.mjs';
+import { plan as planBlock, decodeStrict, Stop } from './scripts/claude-md-block.mjs';
+import { buildCharter, hasManualImport, IMPORT_BLOCK, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { mergeGuardHook } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
@@ -35,6 +37,8 @@ Options:
   --state-only    only the team files in DIR/.agentic-team (and drafts/): no
                   .claude/ files and no skills step; for the plugin route
   --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
+  --no-agents-md  do not write the team charter block into DIR/AGENTS.md or
+                  the AGENTS.md import into DIR/CLAUDE.md
   --memory DIR    optional memory mode: keep board.md, decisions.md,
                   lessons/, briefs/ and plans/ in DIR (for example a folder
                   inside an Obsidian vault) instead of DIR/.agentic-team;
@@ -56,6 +60,10 @@ Installed layout (in the target project):
   .claude/settings.json                    (one PreToolUse hook entry merged in; other
                                             settings and hooks are kept; not with
                                             --global, --state-only or --no-hooks)
+  AGENTS.md, CLAUDE.md                     (a marked team charter block in AGENTS.md and
+                                            a marked @AGENTS.md import in CLAUDE.md; the
+                                            rest of each file is kept byte for byte; not
+                                            with --global, --state-only or --no-agents-md)
   drafts/                                  (only when marketing-specialist is installed)
   With --memory DIR: board.md, decisions.md, lessons/, briefs/ and plans/
   are in DIR instead, with YAML properties for Obsidian, and
@@ -103,7 +111,7 @@ export async function main(argv, io) {
   const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false, noAgentsMd: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -115,6 +123,7 @@ export async function main(argv, io) {
     else if (a === '--yes') o.yes = true;
     else if (a === '--state-only') o.stateOnly = true;
     else if (a === '--no-hooks') o.noHooks = true;
+    else if (a === '--no-agents-md') o.noAgentsMd = true;
     else if (a === '--memory') { if (i + 1 >= argv.length) die('--memory needs a folder'); o.memory = argv[++i]; }
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
@@ -330,6 +339,43 @@ export async function main(argv, io) {
     out(`hook       ${show(dst)} (guardrail merged)`);
   };
 
+  // A marked block in a project file (the AGENTS.md charter, the CLAUDE.md import): the rest
+  // of the file is kept byte for byte; bad markers, a link, a non-file or non-UTF-8 text stop
+  // the install in the check pass, so nothing is changed.
+  const writeBlock = (dst, block, markers, label) => {
+    g(dst);
+    let st = null;
+    try { st = fs.lstatSync(dst); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (st && !st.isFile()) die(`${dst} exists but is not a regular file; fix it or re-run with --no-agents-md (nothing was changed)`);
+    let current = null;
+    let p;
+    try {
+      if (st) current = decodeStrict(fs.readFileSync(dst), dst);
+      p = planBlock(current, block, markers);
+    } catch (e) {
+      if (e instanceof Stop) die(`${e.message} (${show(dst)}); fix it or re-run with --no-agents-md (nothing was changed)`);
+      throw e;
+    }
+    if (markers === IMPORT_MARKERS && current !== null && !current.includes(markers.start) && hasManualImport(current)) {
+      say(`kept       ${show(dst)} (it already imports AGENTS.md)`);
+      return;
+    }
+    if (current !== null && p.text === current) { say(`unchanged  ${show(dst)} (${label})`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would ${current === null ? 'create' : 'update'} ${show(dst)} (${label})`); return; }
+    if (current === null) createExclusive(dst, { data: p.text });
+    else rewriteInPlace(dst, p.text);
+    made++;
+    out(`${current === null ? 'created   ' : 'updated   '} ${show(dst)} (${label})`);
+  };
+  const charterText = () => {
+    const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')).agents;
+    // Roles installed now plus roles installed earlier, so adding one role later does not
+    // shrink the charter to that role.
+    const listed = roster.filter((a) => roles.includes(a.name) || exists(path.join(CLAUDE_DIR, 'agents', `${a.name}.md`)));
+    return buildCharter(fs.readFileSync(path.join(SRC, 'templates', 'agents-md.md'), 'utf8'), listed);
+  };
+
   const installAllFiles = () => {
     for (const r of roles) {
       if (!o.stateOnly) putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
@@ -348,6 +394,10 @@ export async function main(argv, io) {
     putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
     for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
     if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
+    if (!o.stateOnly && !o.global && !o.noAgentsMd) {
+      writeBlock(path.join(TARGET, 'AGENTS.md'), charterText(), CHARTER_MARKERS, 'team charter block');
+      writeBlock(path.join(TARGET, 'CLAUDE.md'), IMPORT_BLOCK, IMPORT_MARKERS, 'AGENTS.md import');
+    }
     makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);
