@@ -16,6 +16,10 @@ The skills CLI that installs third-party skills declares Node 22.20 or later. On
 - `refusing to write through a symlink` or `refusing a symlinked target`: point `--target` at the real folder.
 - `not a folder`: a file sits where the installer needs a folder. Move it and run again.
 
+## The installer refuses `AGENTS.md` or `CLAUDE.md`
+
+The installer writes a marked block into each: the team charter between `agentic-team:charter-start` and `agentic-team:charter-end` in `AGENTS.md`, and the `@AGENTS.md` import between `agentic-team:import-start` and `agentic-team:import-end` in `CLAUDE.md`. It stops, and changes nothing, when one of these files has a start line without its end line (or the reverse, or two of either), is a link, is a folder, or is not UTF-8 text. Fix the markers by hand, or install with `--no-agents-md` to leave both files alone. A `CLAUDE.md` that already imports `AGENTS.md` (outside code and HTML comments) is kept as it is.
+
 ## The installer refuses the memory folder (`--memory`)
 
 Each refusal names the reason. What to do:
