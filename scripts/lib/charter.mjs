@@ -27,20 +27,22 @@ export function buildCharter(template, roles) {
   return template.replace(/\r\n/g, '\n').split('{{ROLES}}').join(rows.join('\n'));
 }
 
-// True when CLAUDE.md already imports AGENTS.md: an `@AGENTS.md` (or `@./AGENTS.md`) token
-// outside fenced blocks, code spans and HTML comments. Claude Code imports such a token
-// anywhere in the text ("`@README` outside backticks imports the file"), skips the ones in
-// code, and strips block-level HTML comments, so those do not count.
+// True when CLAUDE.md already imports AGENTS.md on a line of its own (`@AGENTS.md` or
+// `@./AGENTS.md`), outside fenced blocks and HTML comments, which Claude Code skips or strips.
+// Deliberately narrow: a miss only adds the marked import, which the docs say never loads
+// AGENTS.md twice, while a false hit would leave the charter unloaded. So an inline mention
+// in prose (also an import for Claude Code) does not count, and the block is added.
 export function hasManualImport(text) {
   let fence = null;
   let comment = false;
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
     let l = raw.trim();
     if (!comment) {
-      const f = l.match(/^(`{3,}|~{3,})/);
+      const f = l.match(/^(`{3,}|~{3,})(.*)$/);
       if (f) {
-        if (fence === null) fence = f[1][0];
-        else if (f[1][0] === fence) fence = null;
+        // a closing fence uses the same character, is at least as long, and has no info text
+        if (fence === null) fence = f[1];
+        else if (f[1][0] === fence[0] && f[1].length >= fence.length && !f[2].trim()) fence = null;
         continue;
       }
       if (fence !== null) continue;
@@ -61,7 +63,7 @@ export function hasManualImport(text) {
         l = l.slice(b + 4);
       }
     }
-    if (/(^|\s)@(\.\/)?AGENTS\.md(?=\s|$)/.test(rest.replace(/(`+)[^`]*?\1/g, ' '))) return true;
+    if (/^@(\.\/)?AGENTS\.md$/.test(rest.trim())) return true;
   }
   return false;
 }

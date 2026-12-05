@@ -68,19 +68,20 @@ test('charter: CRLF AGENTS.md keeps CRLF and every byte outside the block', () =
   assert.ok(!/[^\r]\n/.test(p.text), 'only CRLF line endings');
 });
 
-test('charter: a manual @AGENTS.md import is found only outside fences and code spans', () => {
+test('charter: a manual @AGENTS.md import counts only alone on its line, outside fences and comments', () => {
   assert.equal(hasManualImport(`# x\n${IMPORT_LINE}\n`), true);
   assert.equal(hasManualImport('# x\r\n  @./AGENTS.md  \r\n'), true);
   assert.equal(hasManualImport(`\`\`\`\n${IMPORT_LINE}\n\`\`\`\n`), false);
   assert.equal(hasManualImport(`~~~md\n${IMPORT_LINE}\n~~~\n`), false);
   assert.equal(hasManualImport('See `@AGENTS.md` for rules.\n'), false);
-  assert.equal(hasManualImport('Read @AGENTS.md first.\n'), true, 'an inline import counts too');
-  assert.equal(hasManualImport('Read `x` and @AGENTS.md\n'), true);
+  assert.equal(hasManualImport('Read @AGENTS.md first.\n'), false, 'inline prose does not count: adding the block is the safe side');
+  assert.equal(hasManualImport(`\`\`\`\`\n\`\`\`\n${IMPORT_LINE}\n\`\`\`\`\n`), false, 'a shorter fence does not close a longer one');
+  assert.equal(hasManualImport(`\`\`\`\n\`\`\`js\n${IMPORT_LINE}\n\`\`\`\n`), false, 'a fence with info text does not close');
   assert.equal(hasManualImport(`Mail me${IMPORT_LINE}\n`), false);
   assert.equal(hasManualImport(`\`\`\`\ncode\n\`\`\`\n${IMPORT_LINE}\n`), true, 'after a closed fence');
   assert.equal(hasManualImport(`${IMPORT_LINE}x\n`), false);
   assert.equal(hasManualImport(`<!-- ${IMPORT_LINE} -->\n`), false, 'a comment is stripped by Claude Code');
   assert.equal(hasManualImport(`<!--\nold notes\n${IMPORT_LINE}\n-->\n`), false, 'a multi-line comment too');
-  assert.equal(hasManualImport(`<!-- note --> ${IMPORT_LINE}\n`), true, 'after a closed comment it counts');
+  assert.equal(hasManualImport(`<!-- note --> ${IMPORT_LINE}\n`), true, 'after a closed comment, alone on its line, it counts');
   assert.equal(hasManualImport(`<!--\n\`\`\`\n-->\n${IMPORT_LINE}\n`), true, 'a fence inside a comment opens nothing');
 });
