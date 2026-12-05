@@ -34,7 +34,7 @@ What lands in your project:
 
 ```text
 my-project/
-├── AGENTS.md            team charter block for any coding tool; an existing CLAUDE.md gets one line importing it
+├── AGENTS.md            team charter block for tools that read AGENTS.md; an existing CLAUDE.md gets one line importing it
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
 │   ├── skills/          assemble and new-agent
@@ -146,7 +146,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 
 ## Limits
 
-- Built for Claude Code. Project installs also write a team charter into `AGENTS.md`, which other coding tools read, and `--tools codex,antigravity` generates agent files for Codex and Antigravity. Those files are generated only, not live-tested in any other tool; what each tool drops is in [docs/tool-facts.md](docs/tool-facts.md).
+- Built for Claude Code. Project installs also write a team charter into `AGENTS.md`, which Codex, Antigravity, Copilot, Grok Build and Devin Desktop read by their docs (Gemini CLI and Aider need a setting), and `--tools codex,antigravity` generates agent files for Codex and Antigravity. Those files are generated only, not live-tested in any other tool; what each tool drops is in [docs/tool-facts.md](docs/tool-facts.md).
 - Small comparison only: 3 small tasks, one run per cell, written by the team's author. Both a single agent and the team passed every hidden test; the team used more turns, time and estimated cost on each task ([docs/comparison.md](docs/comparison.md)). It is not a benchmark.
 - Two recorded demo runs, one task each, all agents on one model ([docs/demo-run.md](docs/demo-run.md), [docs/demo-run-2.md](docs/demo-run-2.md)). Neither shows the manager sending work back after a NEEDS FIXES verdict.
 - In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.

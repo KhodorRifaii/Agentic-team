@@ -51,4 +51,6 @@ So in Codex and Antigravity the draft-only rule and "QA never edits" are instruc
 
 A project install writes the team charter between `<!-- agentic-team:charter-start -->` and `<!-- agentic-team:charter-end -->` in `AGENTS.md`, and an import line between `<!-- agentic-team:import-start -->` and `<!-- agentic-team:import-end -->` in the first memory file that already exists: `CLAUDE.md` (`@AGENTS.md`), `.claude/CLAUDE.md` (`@../AGENTS.md`, because an import resolves from the file that holds it) or `CLAUDE.local.md`. The rest of each file is kept byte for byte. Claude Code reads `AGENTS.md` itself only when none of those three files exists (2.1.277 and later; this repo is tested with 2.1.334), so with none the installer creates nothing and prints a `skipped` line. With one, the import makes the charter load. `--no-agents-md` skips both blocks.
 
+By their docs, Codex, Antigravity, Copilot, Grok Build and Devin Desktop read `AGENTS.md` as it is. Gemini CLI reads it only when `context.fileName` lists it, and Aider only when it is loaded with `--read AGENTS.md`. None of this was tried.
+
 The charter stays under 150 lines and well under 32 KiB, the default `AGENTS.md` size cap in Codex (from research, not re-read).
