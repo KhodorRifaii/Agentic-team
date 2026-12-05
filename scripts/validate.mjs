@@ -588,7 +588,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
     for (const [label, phrase] of [
-      ['Claude Code only', 'Claude Code only.'],
+      ['other tools: generated only, not live-tested', 'Those files are generated only, not live-tested in any other tool'],
       ['small comparison only', 'Small comparison only: 3 small tasks, one run per cell'],
       ['comparison is not a benchmark', 'It is not a benchmark.'],
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],

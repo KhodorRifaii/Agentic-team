@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Other coding tools (2026-12-06): project installs write a team charter as a marked block in `AGENTS.md` and a marked `@AGENTS.md` import in the project memory file; `--no-agents-md` skips both. `--tools codex,antigravity` generates `.codex/agents/<role>.toml` and `.agents/agents/<role>.md` from the role files, each with a LIMITS line for what that tool cannot express. Generated only: not live-tested in Codex, Antigravity or any other tool. `docs/tool-facts.md` lists what each tool reads, with sources, read dates and UNVERIFIED marks. `scripts/lib/frontmatter.mjs` reads role files strictly; `scripts/adapters.mjs` previews the generated files.
+
 ## [0.2.0] - 2026-12-03
 
 Second release. Model per job, a guardrail hook, solo mode, optional Obsidian memory mode, Node 22 and 24, and fixes from live testing (22 headless runs, plugin install from the marketplace, memory mode in the Obsidian app). The lists below cover everything since the project started, including what shipped in 0.1.0 on 2026-12-02.
