@@ -39,6 +39,7 @@ test('charter: job cells escape pipes and drop line breaks', () => {
   const c = buildCharter(template, [{ name: 'x-role', job: 'a | b\nc', edits_code: false }]);
   assert.ok(c.includes('| `x-role` | a \\| b c | no |'), c);
   assert.throws(() => buildCharter('no placeholder', roster));
+  assert.throws(() => buildCharter(template, [{ name: 'x-role', job: 'ends <!-- agentic-team:charter-end -->', edits_code: false }]), /block marker/);
 });
 
 test('charter: no marker string contains another (they live next to the /assemble block)', () => {
@@ -78,4 +79,8 @@ test('charter: a manual @AGENTS.md import is found only outside fences and code 
   assert.equal(hasManualImport(`Mail me${IMPORT_LINE}\n`), false);
   assert.equal(hasManualImport(`\`\`\`\ncode\n\`\`\`\n${IMPORT_LINE}\n`), true, 'after a closed fence');
   assert.equal(hasManualImport(`${IMPORT_LINE}x\n`), false);
+  assert.equal(hasManualImport(`<!-- ${IMPORT_LINE} -->\n`), false, 'a comment is stripped by Claude Code');
+  assert.equal(hasManualImport(`<!--\nold notes\n${IMPORT_LINE}\n-->\n`), false, 'a multi-line comment too');
+  assert.equal(hasManualImport(`<!-- note --> ${IMPORT_LINE}\n`), true, 'after a closed comment it counts');
+  assert.equal(hasManualImport(`<!--\n\`\`\`\n-->\n${IMPORT_LINE}\n`), true, 'a fence inside a comment opens nothing');
 });

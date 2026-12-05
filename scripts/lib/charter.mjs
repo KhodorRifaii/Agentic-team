@@ -17,6 +17,8 @@ const cell = (s) => String(s).replace(/\\/g, '\\\\').replace(/\|/g, '\\|').repla
 // template: text of templates/agents-md.md; roles: roster.json entries of the installed roles.
 export function buildCharter(template, roles) {
   if (!template.includes('{{ROLES}}')) throw new Error('the charter template has no {{ROLES}} placeholder');
+  const markers = [CHARTER_MARKERS.start, CHARTER_MARKERS.end, IMPORT_MARKERS.start, IMPORT_MARKERS.end, 'agentic-team:start', 'agentic-team:end'];
+  for (const r of roles) if (markers.some((m) => `${r.name} ${r.job}`.includes(m))) throw new Error(`role ${r.name}: its job text holds a block marker`);
   const rows = [
     '| Role | Job | Edits code | Instructions file |',
     '|---|---|---|---|',
@@ -26,19 +28,40 @@ export function buildCharter(template, roles) {
 }
 
 // True when CLAUDE.md already imports AGENTS.md: an `@AGENTS.md` (or `@./AGENTS.md`) token
-// outside fenced blocks and code spans. Claude Code imports such a token anywhere in the
-// text and skips the ones in code, so those do not count.
+// outside fenced blocks, code spans and HTML comments. Claude Code imports such a token
+// anywhere in the text ("`@README` outside backticks imports the file"), skips the ones in
+// code, and strips block-level HTML comments, so those do not count.
 export function hasManualImport(text) {
   let fence = null;
+  let comment = false;
   for (const raw of text.replace(/\r\n/g, '\n').split('\n')) {
-    const l = raw.trim();
-    const f = l.match(/^(`{3,}|~{3,})/);
-    if (f) {
-      if (fence === null) fence = f[1][0];
-      else if (f[1][0] === fence) fence = null;
-      continue;
+    let l = raw.trim();
+    if (!comment) {
+      const f = l.match(/^(`{3,}|~{3,})/);
+      if (f) {
+        if (fence === null) fence = f[1][0];
+        else if (f[1][0] === fence) fence = null;
+        continue;
+      }
+      if (fence !== null) continue;
     }
-    if (fence === null && /(^|\s)@(\.\/)?AGENTS\.md(?=\s|$)/.test(l.replace(/(`+)[^`]*?\1/g, ' '))) return true;
+    // drop HTML comments, including one that started on an earlier line
+    let rest = '';
+    while (l) {
+      if (comment) {
+        const e = l.indexOf('-->');
+        if (e === -1) { l = ''; break; }
+        comment = false;
+        l = l.slice(e + 3);
+      } else {
+        const b = l.indexOf('<!--');
+        if (b === -1) { rest += l; break; }
+        rest += `${l.slice(0, b)} `;
+        comment = true;
+        l = l.slice(b + 4);
+      }
+    }
+    if (/(^|\s)@(\.\/)?AGENTS\.md(?=\s|$)/.test(rest.replace(/(`+)[^`]*?\1/g, ' '))) return true;
   }
   return false;
 }

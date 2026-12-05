@@ -78,6 +78,10 @@ export function codex(agent) {
 // ---- Antigravity -----------------------------------------------------------------
 // Only the tool names the Antigravity subagents page names. Any other name is dropped:
 // the page warns that an unmapped or misspelled tool name may hang the subagent.
+// A YAML double-quoted scalar. JSON escapes quotes, backslashes and C0 controls; YAML also
+// treats U+0085, U+2028 and U+2029 as line breaks and wants DEL, C1 and the BOM escaped.
+export const yamlString = (s) => JSON.stringify(String(s)).replace(/[\u007f-\u009f\u2028\u2029\ufeff]/g, (c) => `\\u${c.charCodeAt(0).toString(16).padStart(4, '0')}`);
+
 export const ANTIGRAVITY_TOOLS = { Read: 'read_file', Edit: 'edit_file', Write: 'write_file', Bash: 'run_command', PowerShell: 'run_command' };
 
 export function antigravity(agent) {
@@ -101,7 +105,7 @@ export function antigravity(agent) {
   const fm = [
     '---',
     `name: ${name}`,
-    `description: ${JSON.stringify(description)}`,
+    `description: ${yamlString(description)}`,
     mapped.length ? 'tools:' : 'tools: []',
     ...mapped.map((m) => `  - ${m}`),
     `model: ${agModel}`,

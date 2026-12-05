@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAgent } from '../scripts/lib/frontmatter.mjs';
-import { generate, codex, antigravity, tomlBasic, tomlMultiline, ANTIGRAVITY_TOOLS, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
+import { generate, codex, antigravity, tomlBasic, tomlMultiline, yamlString, ANTIGRAVITY_TOOLS, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
 import { cli } from '../scripts/adapters.mjs';
 import { ROOT } from './helpers.mjs';
 
@@ -117,6 +117,16 @@ test('adapters: unknown tool, bad role name or effort, and a role with no descri
   const nodesc = fixture('lead');
   delete nodesc.data.description;
   assert.throws(() => antigravity(nodesc), AdapterError);
+});
+
+test('adapters: YAML description escapes characters YAML reads as line breaks', () => {
+  const s = 'a "q" \\ b\u2028c\u2029d\u0085e\u007ff\ufeffg\u0001h é';
+  const y = yamlString(s);
+  assert.ok(!/[\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff]/.test(y), y);
+  assert.equal(JSON.parse(y), s, 'still a valid JSON (and YAML) string with the same value');
+  const r = fixture('lead');
+  r.data.description = s;
+  assert.ok(antigravity(r).text.split('\n')[2] === `description: ${y}`);
 });
 
 test('adapters: a CRLF role file gives the same output as the LF one', () => {
