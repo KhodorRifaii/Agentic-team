@@ -1,0 +1,117 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseAgent } from '../scripts/lib/frontmatter.mjs';
+import { generate, codex, tomlBasic, tomlMultiline, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
+import { cli } from '../scripts/adapters.mjs';
+import { ROOT } from './helpers.mjs';
+
+const D = path.join(ROOT, 'test', 'data');
+const fixture = (n) => parseAgent(fs.readFileSync(path.join(D, 'adapters', `${n}.md`), 'utf8'));
+const golden = (tool, file) => fs.readFileSync(path.join(D, 'golden', tool, file), 'utf8');
+const roles = JSON.parse(fs.readFileSync(path.join(ROOT, 'roster.json'), 'utf8')).agents.map((a) => a.name);
+const role = (r) => parseAgent(fs.readFileSync(path.join(ROOT, 'agents', r, 'agent.md'), 'utf8'));
+
+// A test-only reader for the TOML subset the Codex adapter writes: comments, a [features]
+// table, key = "basic", key = '''literal''', key = """basic""", key = true|false.
+function readToml(text) {
+  const out = {};
+  let table = out;
+  const lines = text.split('\n');
+  const basic = (s) => JSON.parse(`"${s.replace(/\n/g, '\\n').replace(/\t/g, '\\t')}"`);
+  for (let i = 0; i < lines.length; i++) {
+    const l = lines[i];
+    if (l === '' || l.startsWith('#')) continue;
+    const t = l.match(/^\[([a-z_]+)\]$/);
+    if (t) { table = out[t[1]] = {}; continue; }
+    const m = l.match(/^([a-z_]+) = (.*)$/);
+    assert.ok(m, `unexpected TOML line ${i + 1}: ${l}`);
+    const [, k, v] = m;
+    assert.ok(!(k in table), `duplicate key ${k}`);
+    if (v === "'''" || v === '"""') {
+      const end = lines.findIndex((x, j) => j > i && x.endsWith(v));
+      assert.ok(end > i, `unclosed ${v}`);
+      const raw = [...lines.slice(i + 1, end), lines[end].slice(0, -3)].join('\n');
+      table[k] = v === "'''" ? raw : basic(raw);
+      i = end;
+    } else if (v === 'true' || v === 'false') table[k] = v === 'true';
+    else { assert.ok(/^"(?:[^"\\]|\\.)*"$/.test(v), `bad basic string: ${v}`); table[k] = basic(v.slice(1, -1)); }
+  }
+  return out;
+}
+
+test('adapters: golden files for the two fixture roles, per tool', () => {
+  for (const f of ['builder', 'lead']) {
+    assert.equal(codex(fixture(f)).text, golden('codex', `${f}.toml`), `codex ${f}`);
+  }
+});
+
+test('adapters: codex output reads back with the same name, description, effort and body', () => {
+  for (const r of [...roles.map(role), fixture('builder'), fixture('lead')]) {
+    const g = codex(r);
+    assert.equal(g.path, `.codex/agents/${r.data.name}.toml`);
+    const t = readToml(g.text);
+    assert.equal(t.name, r.data.name);
+    assert.equal(t.description, r.data.description);
+    assert.equal(t.model_reasoning_effort, r.data.effort, r.data.name);
+    assert.ok(!('model' in t), 'no model: Claude aliases do not map');
+    assert.ok(t.developer_instructions.startsWith(PREAMBLE), r.data.name);
+    assert.ok(t.developer_instructions.endsWith(r.body.replace(/^\n+/, '')), r.data.name);
+    const shell = r.data.tools.some((x) => x === 'Bash' || x === 'PowerShell');
+    assert.deepEqual(t.features, shell ? undefined : { shell_tool: false }, r.data.name);
+    assert.match(g.text.split('\n')[1], /^# LIMITS: no per-agent tool list in Codex/);
+    if (r.data.maxTurns) assert.ok(g.text.includes(`maxTurns ${r.data.maxTurns} dropped`));
+  }
+  assert.ok(codex(role('manager')).text.includes('the Agent(...) allow-list and SendMessage are dropped'));
+  assert.ok(codex(role('qa-engineer')).text.includes('model "opus" not mapped'));
+});
+
+test('adapters: TOML strings survive quotes, backslashes, control characters and \'\'\' in the body', () => {
+  assert.equal(tomlBasic('a "b" \\ c\td\ne\u0001'), '"a \\"b\\" \\\\ c\\td\\ne\\u0001"');
+  assert.equal(readToml(`k = ${tomlBasic('x "y" \\z \u0007')}`).k, 'x "y" \\z \u0007');
+  const hard = "line one\nhas ''' three quotes and \"\"\" too\nand a back\\slash\tand a \u0001\n";
+  assert.ok(tomlMultiline(hard).startsWith('"""'));
+  assert.equal(readToml(`k = ${tomlMultiline(hard)}`).k, hard);
+  assert.ok(tomlMultiline('plain\\path\n').startsWith("'''"), 'a literal string keeps backslashes as they are');
+  assert.equal(readToml(`k = ${tomlMultiline('ends with a quote\'')}`).k, 'ends with a quote\'');
+  assert.equal(readToml(`k = ${tomlMultiline('crlf\r\nbody\r\n')}`).k, 'crlf\nbody\n');
+  const a = fixture('builder');
+  a.body = "Body with ''' inside\n";
+  assert.equal(readToml(codex(a).text).developer_instructions, `${PREAMBLE}\n\n${a.body}`);
+});
+
+test('adapters: unknown tool, bad role name or effort, and a role with no description are refused', () => {
+  assert.throws(() => generate('cursor', fixture('builder')), AdapterError);
+  assert.throws(() => generate('__proto__', fixture('builder')), AdapterError);
+  const bad = fixture('builder');
+  bad.data.name = 'Bad Name';
+  assert.throws(() => codex(bad), AdapterError);
+  const eff = fixture('builder');
+  eff.data.effort = 'turbo';
+  assert.throws(() => codex(eff), AdapterError);
+  const nodesc = fixture('lead');
+  delete nodesc.data.description;
+  assert.throws(() => codex(nodesc), AdapterError);
+});
+
+test('adapters: a CRLF role file gives the same output as the LF one', () => {
+  const text = fs.readFileSync(path.join(D, 'adapters', 'builder.md'), 'utf8');
+  const crlf = parseAgent(text.replace(/\n/g, '\r\n'));
+  assert.equal(codex(crlf).text, golden('codex', 'builder.toml'));
+  assert.ok(!codex(crlf).text.includes('\r'));
+});
+
+test('adapters: the preview CLI prints every role, or one, and refuses bad input', () => {
+  const o = [];
+  const e = [];
+  assert.equal(cli(['--tool', 'codex'], { out: (s) => o.push(s), err: (s) => e.push(s) }), 0);
+  assert.equal(o.filter((l) => l.startsWith('==> .codex/agents/')).length, roles.length);
+  o.length = 0;
+  assert.equal(cli(['--tool', 'codex', '--role', 'qa-engineer'], { out: (s) => o.push(s), err: (s) => e.push(s) }), 0);
+  assert.deepEqual(o.filter((l) => l.startsWith('==> ')), ['==> .codex/agents/qa-engineer.toml']);
+  assert.equal(cli(['--tool', 'antigravity'], { out: () => {}, err: (s) => e.push(s) }), 1);
+  assert.equal(cli(['--tool', 'codex', '--role', 'nobody'], { out: () => {}, err: (s) => e.push(s) }), 1);
+  assert.equal(cli(['--role', 'qa-engineer'], { out: () => {}, err: (s) => e.push(s) }), 2);
+  assert.equal(cli(['--tool'], { out: () => {}, err: (s) => e.push(s) }), 2);
+});
