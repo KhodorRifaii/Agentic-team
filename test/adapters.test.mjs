@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAgent } from '../scripts/lib/frontmatter.mjs';
-import { generate, codex, tomlBasic, tomlMultiline, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
+import { generate, codex, antigravity, tomlBasic, tomlMultiline, ANTIGRAVITY_TOOLS, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
 import { cli } from '../scripts/adapters.mjs';
 import { ROOT } from './helpers.mjs';
 
@@ -44,6 +44,7 @@ function readToml(text) {
 test('adapters: golden files for the two fixture roles, per tool', () => {
   for (const f of ['builder', 'lead']) {
     assert.equal(codex(fixture(f)).text, golden('codex', `${f}.toml`), `codex ${f}`);
+    assert.equal(antigravity(fixture(f)).text, golden('antigravity', `${f}.md`), `antigravity ${f}`);
   }
 });
 
@@ -81,6 +82,29 @@ test('adapters: TOML strings survive quotes, backslashes, control characters and
   assert.equal(readToml(codex(a).text).developer_instructions, `${PREAMBLE}\n\n${a.body}`);
 });
 
+test('adapters: antigravity uses only documented tool names; opus becomes pro; the manager is main-agent only', () => {
+  const documented = new Set(Object.values(ANTIGRAVITY_TOOLS));
+  for (const r of roles.map(role)) {
+    const g = antigravity(r);
+    assert.equal(g.path, `.agents/agents/${r.data.name}.md`);
+    const fm = g.text.split('\n---\n')[0].split('\n');
+    assert.equal(fm[0], '---');
+    assert.equal(fm[1], `name: ${r.data.name}`);
+    assert.equal(JSON.parse(fm[2].slice('description: '.length)), r.data.description);
+    const tools = fm.filter((l) => l.startsWith('  - ')).map((l) => l.slice(4));
+    assert.ok(tools.length > 0 && tools.every((t) => documented.has(t)), `${r.data.name}: ${tools}`);
+    assert.equal(new Set(tools).size, tools.length, 'no duplicate (Bash and PowerShell both map to run_command)');
+    assert.ok(fm.includes(`model: ${r.data.model === 'opus' ? 'pro' : 'inherit'}`), r.data.name);
+    assert.ok(fm.includes(`subagent: ${r.data.name === 'manager' ? 'false' : 'true'}`), r.data.name);
+    assert.ok(g.text.endsWith(r.body.replace(/^\n+/, '').replace(/\n*$/, '\n')), r.data.name);
+    assert.ok(g.text.includes('LIMITS: '), r.data.name);
+  }
+  const qa = antigravity(role('qa-engineer')).text;
+  assert.ok(!qa.includes('edit_file') && !qa.includes('write_file'), 'QA gets no file-writing tool');
+  assert.ok(qa.includes('dropped tools with no documented Antigravity name: Grep, Glob, Skill'));
+  assert.ok(antigravity(role('qa-engineer')).text.includes('model: pro'));
+});
+
 test('adapters: unknown tool, bad role name or effort, and a role with no description are refused', () => {
   assert.throws(() => generate('cursor', fixture('builder')), AdapterError);
   assert.throws(() => generate('__proto__', fixture('builder')), AdapterError);
@@ -92,13 +116,14 @@ test('adapters: unknown tool, bad role name or effort, and a role with no descri
   assert.throws(() => codex(eff), AdapterError);
   const nodesc = fixture('lead');
   delete nodesc.data.description;
-  assert.throws(() => codex(nodesc), AdapterError);
+  assert.throws(() => antigravity(nodesc), AdapterError);
 });
 
 test('adapters: a CRLF role file gives the same output as the LF one', () => {
   const text = fs.readFileSync(path.join(D, 'adapters', 'builder.md'), 'utf8');
   const crlf = parseAgent(text.replace(/\n/g, '\r\n'));
   assert.equal(codex(crlf).text, golden('codex', 'builder.toml'));
+  assert.equal(antigravity(crlf).text, golden('antigravity', 'builder.md'));
   assert.ok(!codex(crlf).text.includes('\r'));
 });
 
@@ -108,9 +133,9 @@ test('adapters: the preview CLI prints every role, or one, and refuses bad input
   assert.equal(cli(['--tool', 'codex'], { out: (s) => o.push(s), err: (s) => e.push(s) }), 0);
   assert.equal(o.filter((l) => l.startsWith('==> .codex/agents/')).length, roles.length);
   o.length = 0;
-  assert.equal(cli(['--tool', 'codex', '--role', 'qa-engineer'], { out: (s) => o.push(s), err: (s) => e.push(s) }), 0);
-  assert.deepEqual(o.filter((l) => l.startsWith('==> ')), ['==> .codex/agents/qa-engineer.toml']);
-  assert.equal(cli(['--tool', 'antigravity'], { out: () => {}, err: (s) => e.push(s) }), 1);
+  assert.equal(cli(['--tool', 'antigravity', '--role', 'qa-engineer'], { out: (s) => o.push(s), err: (s) => e.push(s) }), 0);
+  assert.deepEqual(o.filter((l) => l.startsWith('==> ')), ['==> .agents/agents/qa-engineer.md']);
+  assert.equal(cli(['--tool', 'cursor'], { out: () => {}, err: (s) => e.push(s) }), 1);
   assert.equal(cli(['--tool', 'codex', '--role', 'nobody'], { out: () => {}, err: (s) => e.push(s) }), 1);
   assert.equal(cli(['--role', 'qa-engineer'], { out: () => {}, err: (s) => e.push(s) }), 2);
   assert.equal(cli(['--tool'], { out: () => {}, err: (s) => e.push(s) }), 2);

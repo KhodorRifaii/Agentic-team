@@ -75,7 +75,52 @@ export function codex(agent) {
   return { path: `.codex/agents/${name}.toml`, text: `${lines.join('\n')}\n`, limits };
 }
 
-export const ADAPTERS = { codex };
+// ---- Antigravity -----------------------------------------------------------------
+// Only the tool names the Antigravity subagents page names. Any other name is dropped:
+// the page warns that an unmapped or misspelled tool name may hang the subagent.
+export const ANTIGRAVITY_TOOLS = { Read: 'read_file', Edit: 'edit_file', Write: 'write_file', Bash: 'run_command', PowerShell: 'run_command' };
+
+export function antigravity(agent) {
+  needRole(agent);
+  const { name, description, tools, model, effort, maxTurns } = agent.data;
+  const mapped = [];
+  const dropped = [];
+  for (const t of tools) {
+    const m = ANTIGRAVITY_TOOLS[t];
+    if (m) { if (!mapped.includes(m)) mapped.push(m); } else dropped.push(t);
+  }
+  const isManager = tools.some((t) => /^(Agent|Task)\(/.test(t));
+  const agModel = model === 'opus' ? 'pro' : 'inherit';
+  const limits = [];
+  if (dropped.length) limits.push(`dropped tools with no documented Antigravity name: ${dropped.join(', ')}`);
+  if (model && model !== 'inherit') limits.push(`model "${model}" became "${agModel}"`);
+  if (effort) limits.push(`effort ${effort} dropped (no such field)`);
+  if (maxTurns) limits.push(`maxTurns ${maxTurns} dropped (no such field)`);
+  if (isManager) limits.push('a role with the Agent(...) tool runs only as the main agent (subagent: false)');
+  limits.push('the guardrail hook is not installed');
+  const fm = [
+    '---',
+    `name: ${name}`,
+    `description: ${JSON.stringify(description)}`,
+    mapped.length ? 'tools:' : 'tools: []',
+    ...mapped.map((m) => `  - ${m}`),
+    `model: ${agModel}`,
+    'mainAgent: true',
+    `subagent: ${isManager ? 'false' : 'true'}`,
+    '---',
+  ];
+  const body = [
+    SOURCE_NOTE.replace('ROLE', name),
+    `LIMITS: ${limits.join('; ')}.`,
+    '',
+    PREAMBLE,
+    '',
+    agent.body.replace(/^\n+/, ''),
+  ].join('\n');
+  return { path: `.agents/agents/${name}.md`, text: `${fm.join('\n')}\n${body.replace(/\n*$/, '\n')}`, limits };
+}
+
+export const ADAPTERS = { codex, antigravity };
 
 export function generate(tool, agent) {
   const fn = Object.hasOwn(ADAPTERS, tool) ? ADAPTERS[tool] : null;
