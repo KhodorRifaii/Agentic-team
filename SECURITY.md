@@ -22,6 +22,8 @@ Out of scope:
 
 The approval rules (draft-only, nothing external without the human's yes, `drafts/` for marketing output, QA never edits) are written instructions for the agents. They are not technical enforcement: an agent with a shell can still run commands. The installer does enforce its own checks: the install-command pattern, symlink refusal, and no overwrite without `--force`.
 
+Keep `.agentic-team/` in `.gitignore`. A project install copies the guardrail to `.agentic-team/bin/hooks/guard.mjs`, and Claude Code runs it with `node` before every matched tool call. If the folder is committed, a change to that one file in a pull request reads like a vendored helper but runs on every contributor's machine. If you do commit it, review every diff under `.agentic-team/bin/`, or use the plugin route, where the guard runs from the plugin folder.
+
 ## Third-party skills
 
 The installer shows every skill command, asks before it runs any, and refuses commands that do not match its pattern. It cannot check what a skill does once installed. Read a skill before you install it.
