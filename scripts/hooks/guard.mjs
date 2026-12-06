@@ -91,7 +91,11 @@ export function decide(input, env) {
       // memory.json picks the state folder and shared/ holds the team rules: writing either
       // would let the manager widen its own write area or change its own rules.
       const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp'), env.path.join(team, 'memory.json'), env.path.join(team, 'shared')];
-      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${locked.join(', ')}), because that would change its own rules or write area; refused: ${target}` };
+      if (locked.some((d) => inside(d, target, env))) {
+        // each folder once (state/bin is team/bin without memory mode), relative inside the project
+        const shown = [...new Set(locked.map((d) => (inside(project, d, env) ? env.path.relative(project, d) : d)))];
+        return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${shown.join(', ')}), because that would change its own rules or write area; refused: ${target}` };
+      }
       return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}, because it coordinates and the specialists do the work; refused: ${target}` };
     }
     if (role === 'marketing-specialist') {

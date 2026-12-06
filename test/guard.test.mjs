@@ -393,3 +393,13 @@ test('agent-rules section 9 matches the refusal text: report, never route around
   assert.match(sec, /routed around/);
   assert.doesNotMatch(sec, /is a rule break, even when it was a mistake/);
 });
+
+test('the manager refusal names each locked folder once, relative to the project (review B4)', () => {
+  const d = decide(write('manager', '/p/.agentic-team/bin/x.mjs'), P());
+  no(d);
+  assert.equal((d.reason.match(/\.agentic-team\/bin(?![\w/])/g) || []).length, 1, d.reason);
+  assert.doesNotMatch(d.reason.split('; refused:')[0], /\/p\//, d.reason);
+  const vault = P({ stateDir: () => '/v/team' });
+  const r = decide(write('manager', '/v/team/bin/x'), vault).reason;
+  assert.match(r, /\/v\/team\/bin/, 'a state folder outside the project stays absolute');
+});
