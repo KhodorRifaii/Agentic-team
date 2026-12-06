@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { decide, QA_WRITE_DIRS, WRITE_LIMITED_ROLES } from '../scripts/hooks/guard.mjs';
+import { decide, QA_WRITE_DIRS, WRITE_LIMITED_ROLES, refusalMessage } from '../scripts/hooks/guard.mjs';
 import { ROOT, tmpDir } from './helpers.mjs';
 
 const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
@@ -97,6 +97,7 @@ test('the script: exit 2 with the reason on deny, exit 0 on allow and on bad JSO
   let r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'README.md'))));
   assert.equal(r.status, 2);
   assert.match(r.stderr, /Agentic-team guardrail: marketing-specialist may write only under/);
+  assert.match(r.stderr, /BLOCKED: Write by marketing-specialist[\s\S]*rule break/);
   r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'drafts', 'a.md'))));
   assert.equal(r.status, 0, r.stderr);
   r = run('{not json');
@@ -317,4 +318,26 @@ test('the Claude hook entry has a 10 s timeout (the command default is 600 s), a
   assert.equal(mergeGuardHook(r.text).changed, false);
   const own = JSON.stringify({ hooks: { PreToolUse: [{ ...guardEntry(), hooks: [{ ...guardEntry().hooks[0], timeout: 30 }] }] } });
   assert.equal(mergeGuardHook(own).changed, false, 'a timeout the user set is kept');
+});
+
+test('every refusal says what was blocked, why, and that it is a rule break with a cost', () => {
+  const cases = [
+    [write('manager', '/p/src/a.js'), /coordinates/],
+    [write('manager', '/p/.agentic-team/memory.json'), /own rules or write area/],
+    [write('marketing-specialist', '/p/README.md'), /draft/],
+    [write('qa-engineer', '/p/src/a.js'), /review/],
+    [bash('ai-engineer', 'git push'), /human's yes/],
+  ];
+  for (const [input, why] of cases) {
+    const d = decide(input, P());
+    assert.equal(d.allow, false);
+    assert.match(d.reason, why, d.reason);
+    const m = refusalMessage(input, d.reason);
+    assert.match(m, /^Agentic-team guardrail: /);
+    assert.match(m, new RegExp(`BLOCKED: ${input.tool_name} by ${input.agent_type}`));
+    assert.match(m, /rule break/);
+    assert.match(m, /do not retry it another way/i);
+    assert.match(m, /counts against/);
+    assert.match(m, /agent-rules\.md section 9/);
+  }
 });

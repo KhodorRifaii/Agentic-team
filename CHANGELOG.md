@@ -21,6 +21,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 - The Claude Code guardrail entry (project `.claude/settings.json` and plugin `hooks/hooks.json`) sets `timeout: 10`; the command-hook default is 600 s. Re-running the installer adds it to an existing entry and keeps a timeout you set.
 - `SECURITY.md` and `docs/how-it-works.md` now say why `.agentic-team/` should stay in `.gitignore`: the installed guard script there runs on every matched tool call.
 
+### Changed
+
+- Guardrail refusals now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that a refusal is a rule break that counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, and report it as `Rule break: ...`; the manager records it in the role's lessons and QA fails a refusal that was routed around.
+
 ## [0.2.0] - 2026-12-03
 
 Second release. Model per job, a guardrail hook, solo mode, optional Obsidian memory mode, Node 22 and 24, and fixes from live testing (22 headless runs, plugin install from the marketplace, memory mode in the Obsidian app). The lists below cover everything since the project started, including what shipped in 0.1.0 on 2026-12-02.

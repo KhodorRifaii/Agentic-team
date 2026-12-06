@@ -86,21 +86,21 @@ export function decide(input, env) {
     const target = env.path.resolve(project, raw);
     if (role === 'manager') {
       let state;
-      try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder, and it cannot be resolved: ${e.message}` }; }
+      try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder (it coordinates, it does not do the work), and the state folder cannot be resolved: ${e.message}` }; }
       const team = env.path.join(project, '.agentic-team');
       // memory.json picks the state folder and shared/ holds the team rules: writing either
       // would let the manager widen its own write area or change its own rules.
       const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp'), env.path.join(team, 'memory.json'), env.path.join(team, 'shared')];
-      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${locked.join(', ')}); refused: ${target}` };
-      return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}; refused: ${target}` };
+      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${locked.join(', ')}), because that would change its own rules or write area; refused: ${target}` };
+      return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}, because it coordinates and the specialists do the work; refused: ${target}` };
     }
     if (role === 'marketing-specialist') {
       const drafts = env.path.join(project, 'drafts');
-      return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}; refused: ${target}` };
+      return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}, because everything it writes is a draft for the human; refused: ${target}` };
     }
     if (role === 'qa-engineer') {
       const ok = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))].some((d) => d && inside(d, target, env));
-      return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
+      return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
     }
     return { allow: true };
   }
@@ -108,7 +108,7 @@ export function decide(input, env) {
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     const hit = BUILDER_DENY.find(([re]) => re.test(cmd));
-    if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}; ask the human to do it (approvals.md)` };
+    if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}, because it needs the human's yes; ask the human to do it (approvals.md)` };
   }
   return { allow: true };
 }
@@ -123,6 +123,17 @@ export function realEnvFor(input, environ = process.env) {
   };
 }
 
+// The text the agent sees when a call is refused: what was blocked, why, and that it
+// has a cost. The first line stays "Agentic-team guardrail: <reason>".
+export function refusalMessage(input, reason) {
+  const tool = (input && typeof input.tool_name === 'string' && input.tool_name) || 'tool call';
+  const role = (input && typeof input.agent_type === 'string' && input.agent_type) || 'unknown role';
+  return `Agentic-team guardrail: ${reason}\n`
+    + `BLOCKED: ${tool} by ${role}. This is a rule break and it counts against your work in review. `
+    + 'Do not retry it another way (another tool, a variable, a script or another language). '
+    + 'Stop this action and report it in your hand-off as "Rule break: <what was blocked>" (agent-rules.md section 9).\n';
+}
+
 function isMain(metaUrl, argv1 = process.argv[1]) {
   if (!argv1) return false;
   try { return fs.realpathSync(argv1) === fileURLToPath(metaUrl); } catch { return false; }
@@ -134,7 +145,7 @@ if (isMain(import.meta.url)) {
   try {
     const d = decide(input, realEnvFor(input));
     if (d.note) process.stderr.write(`${d.note}\n`);
-    if (!d.allow) { process.stderr.write(`Agentic-team guardrail: ${d.reason}\n`); process.exit(2); }
+    if (!d.allow) { process.stderr.write(refusalMessage(input, d.reason)); process.exit(2); }
     process.exit(0);
   } catch (e) {
     process.stderr.write(`guard: internal error (${e && e.message}); allowed\n`);
