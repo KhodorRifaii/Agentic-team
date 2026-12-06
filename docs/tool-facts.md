@@ -2,7 +2,7 @@
 
 What each coding tool reads, and what this repo generates for it. Same idea as [claude-code-facts.md](claude-code-facts.md): if a tool's docs change, this file and the generators must change with them.
 
-Nothing for a tool other than Claude Code has been live-tested. The files for Codex and Antigravity are generated from the Claude agent files and checked by unit tests only. No other tool was started, and no role ran in one.
+Outside Claude Code, one role has run once: `qa-engineer` in Antigravity CLI, a role-identity check only (see [Antigravity: one live run](#antigravity-one-live-run)). Nothing else for a tool other than Claude Code has been live-tested: the files for Codex and Antigravity are generated from the Claude agent files and checked by unit tests.
 
 Status words:
 
@@ -16,7 +16,7 @@ Status words:
 |---|---|---|---|---|---|---|
 | Claude Code | `CLAUDE.md`; `AGENTS.md` only when no `CLAUDE.md`, `.claude/CLAUDE.md` or `CLAUDE.local.md` exists (2.1.277+); a `CLAUDE.md` with `@AGENTS.md` imports it | `.claude/agents/*.md` | Native agent files; the `AGENTS.md` charter, and a one-line import in a `CLAUDE.md` that already exists | Read in docs 2026-12-06 | [Memory](https://code.claude.com/docs/en/memory) | 2026-12-06 |
 | Codex CLI | `AGENTS.md` | `.codex/agents/<name>.toml`: `name`, `description`, `developer_instructions`; optional `model`, `model_reasoning_effort`; an agent file can only switch capabilities off: `features.shell_tool`, `apps`, `plugins`, `memories`, `request_permissions_tool`; effort levels depend on the selected model. UNVERIFIED: hyphenated agent names (every docs example uses underscores, and the docs set no rule) and whether Codex discovers `.codex/agents` in a project installed here | `.codex/agents/<role>.toml` with `--tools codex`; generated, not live-tested | Read in docs 2026-12-06 | [Subagents](https://learn.chatgpt.com/docs/agent-configuration/subagents) | 2026-12-06 |
-| Antigravity CLI (`agy`) | `AGENTS.md`, `GEMINI.md` | `.agents/agents/<name>.md` with YAML: `name`, `description`, `tools`, `mainAgent`, `subagent`, `model` (`inherit`, `flash`, `pro`), `commandExecutionPolicy`, `mcpServers`, `skills` | `.agents/agents/<role>.md` with `--tools antigravity`; generated, not live-tested | Read in docs 2026-12-06 | [Discovery](https://antigravity.google/docs/customization-discovery/), [Subagents](https://antigravity.google/docs/subagents) | 2026-12-06 |
+| Antigravity CLI (`agy`) | `AGENTS.md`, `GEMINI.md` | `.agents/agents/<name>.md` with YAML: `name`, `description`, `tools`, `mainAgent`, `subagent`, `model` (`inherit`, `flash`, `pro`), `commandExecutionPolicy`, `mcpServers`, `skills` | `.agents/agents/<role>.md` with `--tools antigravity`; generated, not live-tested except one headless `qa-engineer` run (below) | Read in docs 2026-12-06 | [Discovery](https://antigravity.google/docs/customization-discovery/), [Subagents](https://antigravity.google/docs/subagents) | 2026-12-06 |
 | Gemini CLI | `GEMINI.md`; `AGENTS.md` only if `context.fileName` lists it | `.gemini/agents/*.md` | The `AGENTS.md` charter only (no agent files yet) | From research, not re-read | [GEMINI.md](https://geminicli.com/docs/cli/gemini-md/), [Subagents](https://geminicli.com/docs/core/subagents/) | 2026-12-06 |
 | Grok Build (formerly Cursor) | `AGENTS.md`, `.cursor/rules/*.mdc` | `.cursor/agents` and `.claude/agents` in the editor; `.grok/agents` loads only with the "Include Third-Party Plugins, Skills, and Other Configs" setting on, and the Terminal UI reads only `.grok/agents` | The `AGENTS.md` charter; whether the editor uses `.claude/agents` as they are is UNVERIFIED (not tried) | Read in docs 2026-12-06 | [Subagents](https://docs.grok.com/build/agents-window/subagents), [Rules](https://docs.grok.com/build/agents-window/rules) | 2026-12-06 |
 | GitHub Copilot | `AGENTS.md`, `.github/copilot-instructions.md` | `.github/agents/*.agent.md` | The `AGENTS.md` charter only; skills and hooks support UNVERIFIED | From research, not re-read | [Repository instructions](https://docs.github.com/en/copilot/how-tos/configure-custom-instructions/add-repository-instructions), [Custom agents](https://docs.github.com/en/copilot/reference/custom-agents-configuration) | 2026-12-06 |
@@ -50,6 +50,12 @@ So in Codex and Antigravity the draft-only rule and "QA never edits" are instruc
 ## Codex: one offline check
 
 `codex debug prompt-input` (Codex CLI 0.171.0) renders what the model would be given, without a model call. Run in a scratch project after `node install.mjs --all --no-skills --tools codex`, its output held the whole charter from `AGENTS.md` (the roles table and the rules). This is an offline prompt render, not a live run: it does not show that Codex lists or starts the generated `.codex/agents` files (UNVERIFIED, see above).
+
+## Antigravity: one live run
+
+On 2026-12-06, with `agy` 1.5.25 (Homebrew cask `antigravity-cli`), `agy --agent qa-engineer -p "<question>"` in a project installed with `--tools antigravity` loaded the generated `.agents/agents/qa-engineer.md`: the answer named the role `qa-engineer` and its hard rule "never edit the work I review". It was one short headless run with no tool use. A headless run that uses tools needs permission allow-rules, or the calls are denied: in a first test the "command" permission was denied.
+
+Scope: one run, one tool version, role identity and charter only. Not tested: tool use, the `tools` mapping, write blocking, other roles, and hooks (none is installed for Antigravity).
 
 ## The AGENTS.md charter
 
