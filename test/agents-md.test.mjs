@@ -241,3 +241,18 @@ test('agents-md: no memory file at any level up to the home folder means skipped
   assert.equal(r2.code, 0, r2.err);
   assert.equal(read(path.join(t, 'CLAUDE.md')), IMPORT_BLOCK);
 });
+
+test('agents-md: a home folder given through a symlink still stops the walk', POSIX, async () => {
+  const base = tmpDir();
+  const realHome = path.join(base, 'real-home');
+  fs.mkdirSync(path.join(realHome, 'p', 'q'), { recursive: true });
+  fs.symlinkSync(realHome, path.join(base, 'home-link'));
+  fs.writeFileSync(path.join(base, 'CLAUDE.md'), '# above home: not looked at\n');
+  fs.mkdirSync(path.join(realHome, '.claude'));
+  fs.writeFileSync(path.join(realHome, '.claude', 'CLAUDE.md'), '# the user file: does not count\n');
+  const t = path.join(realHome, 'p', 'q');
+  const r = await run(['--all', '--no-skills', '--target', t], { homedir: path.join(base, 'home-link') });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(!fs.existsSync(path.join(t, 'CLAUDE.md')), r.out);
+  assert.match(r.out, /skipped\s+\S*CLAUDE\.md \(none exists/);
+});

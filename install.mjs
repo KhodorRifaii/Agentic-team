@@ -419,10 +419,13 @@ export async function main(argv, io) {
   // the home folder when TARGET is inside it. In the home folder itself, .claude/CLAUDE.md is
   // the user's own file, which does not stop Claude Code from reading AGENTS.md.
   const parentMemoryFile = () => {
-    const underHome = homedir && inside(homedir, TARGET) !== null;
+    // TARGET is a real path, so compare it with the real home folder (HOME may be a link).
+    let home = homedir || null;
+    if (home) { try { home = fs.realpathSync(home); } catch { /* keep the given path */ } }
+    const underHome = home && inside(home, TARGET) !== null;
     let d = path.dirname(TARGET);
     while (true) {
-      const atHome = homedir && samePath(d, homedir, pathEnv);
+      const atHome = home && samePath(d, home, pathEnv);
       const names = atHome ? [['CLAUDE.md'], ['CLAUDE.local.md']] : MEMORY_FILES;
       const hit = names.map((parts) => path.join(d, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
       if (hit) return hit;
