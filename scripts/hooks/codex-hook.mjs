@@ -18,14 +18,17 @@ import { fileURLToPath } from 'node:url';
 import { decide, realEnvFor, WRITE_LIMITED_ROLES } from './guard.mjs';
 
 const HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
+// Codex trims each patch line with Rust's trim() (Unicode White_Space: JS \s plus U+0085)
+// before it matches a header, so an indented header is still applied: read it the same way.
+const TRIM = /^[\s\u0085]+|[\s\u0085]+$/g;
 
 // File paths named by an apply_patch text, in order.
 export function patchPaths(text) {
   if (typeof text !== 'string') return [];
   const out = [];
   for (const line of text.split(/\r?\n/)) {
-    const m = HEADER.exec(line);
-    if (m && m[1].trim()) out.push(m[1].trim());
+    const m = HEADER.exec(line.replace(TRIM, ''));
+    if (m && m[1].replace(TRIM, '')) out.push(m[1].replace(TRIM, ''));
   }
   return out;
 }

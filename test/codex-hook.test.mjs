@@ -152,3 +152,12 @@ test('mergeCodexHook never rewrites or widens a user hook (inspection findings)'
   const again = mergeCodexHook(JSON.stringify(b), cmd);
   assert.equal(again.changed, false);
 });
+
+test('apply_patch headers indented with space, tab, NBSP or U+0085 are read, as Codex trims them (review 1)', () => {
+  for (const ind of [' ', '  ', '\t', ' ', '\u0085']) {
+    const body = `*** Add File: tmp/ok.txt\n+x\n${ind}*** Update File: src/app.js\n@@\n-a\n+b`;
+    assert.deepEqual(patchPaths(`*** Begin Patch\n${body}\n*** End Patch`), ['tmp/ok.txt', 'src/app.js'], JSON.stringify(ind));
+    no(decideCodex(patch('qa-engineer', body), P()), /never edits/);
+  }
+  assert.deepEqual(patchPaths('*** Update File: a.md \u0085'), ['a.md']);
+});
