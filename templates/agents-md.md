@@ -21,5 +21,5 @@ Each role's full instructions are in its instructions file. They were written fo
 
 - Claude Code: `claude --agent <role>` for a direct chat, or `claude --agent manager` and let the manager brief the others.
 - Another tool: if the installer generated agent files for it (`--tools`), use that tool's subagent feature with the role's name. Otherwise read the role's instructions file and follow it.
-- Files for tools other than Claude Code are generated, not live-tested. In those tools the draft-only rule and "QA never edits" are instructions only, and the guardrail hook does not run.
+- Files for tools other than Claude Code are generated; outside Claude Code there was only one role-identity run in Antigravity, nothing else is live-tested. In those tools the draft-only rule and "QA never edits" are instructions only. The guardrail hook does not run there. In Codex, with `--tools codex`, the guardrail hook is installed but UNVERIFIED: it can tell roles apart only in subagents Codex spawns, and it was never run live.
 <!-- agentic-team:charter-end -->

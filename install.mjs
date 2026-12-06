@@ -44,7 +44,8 @@ Options:
                   the AGENTS.md import into an existing CLAUDE.md
   --tools LIST    also generate agent files for other coding tools, as a
                   comma list of: TOOLS
-                  (generated, not live-tested; project installs only)
+                  (generated; outside Claude Code only one role-identity run
+                  in Antigravity; project installs only)
   --memory DIR    optional memory mode: keep board.md, decisions.md,
                   lessons/, briefs/ and plans/ in DIR (for example a folder
                   inside an Obsidian vault) instead of DIR/.agentic-team;

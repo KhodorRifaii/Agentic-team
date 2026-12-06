@@ -2,7 +2,8 @@
 // a parsed role file (scripts/lib/frontmatter.mjs) in, one file out ({ path, text, limits }).
 // No I/O here; the installer writes the files. Field names come only from each tool's
 // docs as read on the date in docs/tool-facts.md. What a tool cannot express is dropped
-// and named in the file's LIMITS line, never copied silently. Nothing here is live-tested.
+// and named in the file's LIMITS line, never copied silently. Not live-tested, except one
+// headless role-identity run of an Antigravity file (docs/tool-facts.md).
 
 import { splitTools } from './frontmatter.mjs';
 
@@ -15,6 +16,12 @@ export const PREAMBLE = [
   'To hand work to another role, use your tool\'s own subagent feature with that role\'s name; the shared team rules are in AGENTS.md.',
   'Here the draft-only rule and "QA never edits" are instructions, not guarantees: a shell can still change files, and the Agentic-team guardrail hook does not run in this tool.',
 ].join('\n');
+
+// Codex can have the guardrail shim (install with --tools codex, then trust the hook in Codex).
+export const CODEX_PREAMBLE = PREAMBLE.replace(
+  'and the Agentic-team guardrail hook does not run in this tool.',
+  'and the Agentic-team guardrail hook may run here only if the project was installed with --tools codex and you trusted the hook in Codex; it then checks file writes and a few commands, and only for subagents Codex spawns (UNVERIFIED, not live-tested).',
+);
 
 const SHELL_TOOLS = new Set(['Bash', 'PowerShell']);
 const toolName = (t) => t.replace(/\(.*$/s, '');
@@ -88,7 +95,7 @@ export function codex(agent) {
     `description = ${tomlBasic(description)}`,
   ];
   if (effort) lines.push(`model_reasoning_effort = ${tomlBasic(effort)}`);
-  lines.push(`developer_instructions = ${tomlMultiline(`${PREAMBLE}\n\n${agent.body.replace(/^\n+/, '')}`)}`);
+  lines.push(`developer_instructions = ${tomlMultiline(`${CODEX_PREAMBLE}\n\n${agent.body.replace(/^\n+/, '')}`)}`);
   if (!hasShell(tools)) lines.push('', '[features]', 'shell_tool = false');
   return { path: `.codex/agents/${name}.toml`, text: `${lines.join('\n')}\n`, limits };
 }
