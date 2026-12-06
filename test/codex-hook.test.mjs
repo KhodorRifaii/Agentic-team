@@ -75,7 +75,7 @@ test('projectDirFor: the installed shim finds its project even from a subfolder'
   assert.equal(projectDirFor(path.join(ROOT, 'scripts', 'hooks', 'codex-hook.mjs'), {}, path), process.cwd());
 });
 
-test('process: a refusal exits 2 with the reason on stderr; bad JSON exits 0 with a note', () => {
+test('process: a refusal exits 2 with the same refusal text as the Claude hook; bad JSON exits 0 with a note', () => {
   const proj = tmpDir();
   const hooks = path.join(proj, '.agentic-team', 'bin', 'hooks');
   fs.mkdirSync(hooks, { recursive: true });
@@ -88,6 +88,12 @@ test('process: a refusal exits 2 with the reason on stderr; bad JSON exits 0 wit
   const refused = run(JSON.stringify(patch('marketing-specialist', '*** Add File: notes.md\n+x', sub)));
   assert.equal(refused.status, 2, refused.stderr);
   assert.match(refused.stderr, /Agentic-team guardrail: .*drafts/);
+  assert.match(refused.stderr, /BLOCKED: apply_patch by marketing-specialist/);
+  assert.match(refused.stderr, /routing around a refusal counts against your work/);
+  assert.match(refused.stderr, /"Guard false block: <command>"/);
+  const shellRefused = run(JSON.stringify({ hook_event_name: 'PreToolUse', cwd: sub, tool_name: 'Bash', agent_type: 'ai-engineer', tool_input: { command: 'git push' } }));
+  assert.equal(shellRefused.status, 2, shellRefused.stderr);
+  assert.match(shellRefused.stderr, /BLOCKED: Bash by ai-engineer[\s\S]*Guard false block/);
   const allowed = run(JSON.stringify(patch('marketing-specialist', '*** Add File: ../drafts/a.md\n+x', sub)));
   assert.equal(allowed.status, 0, allowed.stderr);
   const bad = run('{not json');

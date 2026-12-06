@@ -17,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { decide, realEnvFor, WRITE_LIMITED_ROLES } from './guard.mjs';
+import { decide, realEnvFor, refusalMessage, WRITE_LIMITED_ROLES } from './guard.mjs';
 
 const HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
 // Codex trims each patch line with Rust's trim() (Unicode White_Space: JS \s plus U+0085)
@@ -169,7 +169,7 @@ if (isMain(import.meta.url)) {
     const project = projectDirFor(script, input, path, fs, exclude);
     const d = decideCodex(input, realEnvFor(input, { CLAUDE_PROJECT_DIR: project }));
     for (const n of d.notes) process.stderr.write(`${n}\n`);
-    if (!d.allow) { process.stderr.write(`Agentic-team guardrail: ${d.reason}\n`); process.exit(2); }
+    if (!d.allow) { process.stderr.write(refusalMessage(input, d.reason)); process.exit(2); }
     process.exit(0);
   } catch (e) {
     process.stderr.write(`codex-hook: internal error (${e && e.message}); allowed\n`);

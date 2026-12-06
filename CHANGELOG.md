@@ -23,7 +23,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
-- Guardrail refusals now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that routing around a refusal counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, report it as `Rule break: ...` (or `Guard false block: ...` when the call only mentioned the words, then reword); the manager records rule breaks in the role's lessons and QA fails a refusal that was routed around.
+- Guardrail refusals, from the Claude hook and the Codex shim alike, now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that routing around a refusal counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, report it as `Rule break: ...` (or `Guard false block: ...` when the call only mentioned the words, then reword); the manager records rule breaks in the role's lessons and QA fails a refusal that was routed around.
 
 ## [0.2.0] - 2026-12-03
 
