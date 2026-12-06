@@ -282,3 +282,11 @@ test('WRITE_LIMITED_ROLES matches decide(): listed roles are refused a project f
     assert.equal(d.allow, !WRITE_LIMITED_ROLES.has(r), `${r}: ${d.reason || 'allowed'}`);
   }
 });
+
+test('manager may not write memory.json or the shared rules (it would widen its own write area)', () => {
+  no(decide(write('manager', '/p/.agentic-team/memory.json'), P()), /memory\.json/);
+  no(decide(write('manager', '.agentic-team/memory.json', 'Edit'), P()), /memory\.json/);
+  no(decide(write('manager', '/p/.agentic-team/shared/rules.md'), P()), /shared/);
+  ok(decide(write('manager', '/p/.agentic-team/board.md'), P()));
+  ok(decide(write('manager', '/p/.agentic-team/lessons/manager.md'), P()));
+});

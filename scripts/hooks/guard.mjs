@@ -88,8 +88,10 @@ export function decide(input, env) {
       let state;
       try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder, and it cannot be resolved: ${e.message}` }; }
       const team = env.path.join(project, '.agentic-team');
-      const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp')];
-      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder (${locked.join(', ')}); refused: ${target}` };
+      // memory.json picks the state folder and shared/ holds the team rules: writing either
+      // would let the manager widen its own write area or change its own rules.
+      const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp'), env.path.join(team, 'memory.json'), env.path.join(team, 'shared')];
+      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${locked.join(', ')}); refused: ${target}` };
       return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}; refused: ${target}` };
     }
     if (role === 'marketing-specialist') {

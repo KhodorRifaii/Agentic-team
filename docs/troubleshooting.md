@@ -44,7 +44,7 @@ The memory folder may not be under a link, so use the folder's real path:
 
 ## A tool call fails with "Agentic-team guardrail: ..."
 
-The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
+The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder, but not `.agentic-team/memory.json`, `shared/`, `bin/` or `tmp/`; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
 
 ### Known false blocks and gaps
 

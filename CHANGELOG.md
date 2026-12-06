@@ -14,6 +14,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
   - Codex guardrail hook: with `--tools codex` (not with `--no-hooks`) the installer copies `codex-hook.mjs` next to the guard and merges one PreToolUse entry (`Bash|apply_patch`) into `.codex/hooks.json`, keeping other hooks. The shim checks every path an `apply_patch` touches and refuses a patch it cannot read for roles with write limits. It can tell roles apart only in subagents Codex spawns: the 0.171.0 release schema and source send `agent_type` (the role, or `default`) for those and nothing for the main session; not in the docs and not live-tested (UNVERIFIED). Indented patch headers, patches run through the shell (for roles with write limits only in the one heredoc shape Codex intercepts; any other shell form is refused), linked git worktrees and POSIX paths with a backslash are handled. Antigravity and Gemini CLI get no hook: their hook input names no agent.
   - The skills CLI pin stays at 1.10.0 (1.10.1 read, not adopted); `claude plugin validate --strict` passes on 2.1.337.
 
+### Security
+
+- The manager may no longer write `.agentic-team/memory.json` or `.agentic-team/shared/`: `memory.json` picks the state folder, so writing it let the manager widen its own write area (for example to `.claude/settings.json`), and `shared/` holds the team rules.
+
 ## [0.2.0] - 2026-12-03
 
 Second release. Model per job, a guardrail hook, solo mode, optional Obsidian memory mode, Node 22 and 24, and fixes from live testing (22 headless runs, plugin install from the marketplace, memory mode in the Obsidian app). The lists below cover everything since the project started, including what shipped in 0.1.0 on 2026-12-02.
