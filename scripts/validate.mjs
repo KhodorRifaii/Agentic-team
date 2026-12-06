@@ -688,7 +688,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   const TF = 'docs/tool-facts.md';
   if (exists(TF)) {
     const tf = read(TF);
-    check(tf.includes('Nothing for a tool other than Claude Code has been live-tested.'), 'tool-facts.md says nothing outside Claude Code is live-tested');
+    check(tf.includes('Nothing else for a tool other than Claude Code has been live-tested'), 'tool-facts.md says nothing else outside Claude Code is live-tested');
     const rows = section(tf, 'What each tool reads').filter((l) => l.startsWith('| ')).slice(1); // the |---| line does not start with '| '; slice drops the header
     const statusOk = (s) => /^Read in docs \d{4}-\d{2}-\d{2}$/.test(s) || s === 'From research, not re-read' || s === 'UNVERIFIED';
     const badRows = rows.filter((l) => {

@@ -797,9 +797,9 @@
  {
   "id": "tool-facts live-test sentence removed",
   "file": "docs/tool-facts.md",
-  "old": "Nothing for a tool other than Claude Code has been live-tested.",
-  "new": "Everything works.",
-  "expect": "tool-facts.md says nothing outside Claude Code is live-tested"
+  "old": "Nothing else for a tool other than Claude Code has been live-tested",
+  "new": "Everything works",
+  "expect": "tool-facts.md says nothing else outside Claude Code is live-tested"
  },
  {
   "id": "tool-facts row loses its source",
