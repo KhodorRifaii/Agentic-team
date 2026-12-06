@@ -5,8 +5,12 @@ export const PROJECT_GUARD_ARG = '${CLAUDE_PROJECT_DIR}/.agentic-team/bin/hooks/
 export const PLUGIN_GUARD_ARG = '${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs';
 
 // Exec form (command + args, no shell), so a path with spaces stays one argument.
+// The guard answers in milliseconds; without a timeout a hung run would hold the
+// session for Claude Code's 600 s command default (and a timed-out PreToolUse hook
+// does not block the call anyway).
+export const GUARD_TIMEOUT = 10;
 export function guardEntry(arg = PROJECT_GUARD_ARG) {
-  return { matcher: GUARD_MATCHER, hooks: [{ type: 'command', command: 'node', args: [arg] }] };
+  return { matcher: GUARD_MATCHER, hooks: [{ type: 'command', command: 'node', args: [arg], timeout: GUARD_TIMEOUT }] };
 }
 
 const isObj = (x) => x !== null && typeof x === 'object' && !Array.isArray(x);
@@ -26,9 +30,13 @@ export function mergeGuardHook(text, arg = PROJECT_GUARD_ARG) {
   const pre = hooks.PreToolUse || [];
   const i = pre.findIndex((e) => hasGuard(e, arg));
   if (i >= 0) {
-    if (pre[i].matcher === GUARD_MATCHER) return { text, changed: false };
+    const ours = (h) => isObj(h) && Array.isArray(h.args) && h.args.includes(arg);
+    const noTimeout = pre[i].hooks.some((h) => ours(h) && h.timeout === undefined);
+    if (pre[i].matcher === GUARD_MATCHER && !noTimeout) return { text, changed: false };
     // an older install: keep the entry, update its matcher (for example to add PowerShell)
-    const updated = pre.map((e, j) => (j === i ? { ...e, matcher: GUARD_MATCHER } : e));
+    // and give our handler the timeout; a timeout the user set stays
+    const hooksOf = (e) => e.hooks.map((h) => (ours(h) && h.timeout === undefined ? { ...h, timeout: GUARD_TIMEOUT } : h));
+    const updated = pre.map((e, j) => (j === i ? { ...e, matcher: GUARD_MATCHER, hooks: hooksOf(e) } : e));
     return { text: `${JSON.stringify({ ...obj, hooks: { ...hooks, PreToolUse: updated } }, null, 2)}\n`, changed: true };
   }
   const next = { ...obj, hooks: { ...hooks, PreToolUse: [...pre, guardEntry(arg)] } };

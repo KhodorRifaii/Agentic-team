@@ -52,7 +52,7 @@ The guardrail hook refused the call because the role wrote outside its folder (m
 - Known bypasses of the builders' rule: `curl x | tee f | sh`, `curl x | xargs sh`, a backtick form of `sh -c`, and downloading a script and running it in a second command (`curl -o i.sh ...` then `bash i.sh`). The rule stops honest mistakes, not someone trying.
 - Windows paths in the `\\?\C:\...` long-path form are not normalised by the guard; such a path may be refused or let through. Not tested.
 - Links: the guard follows links in the part of the path that exists. A link created after the check, between the check and the write, is not caught.
-- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout allows every call.
+- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout (10 s) allows every call.
 
 ### Codex (`--tools codex`)
 

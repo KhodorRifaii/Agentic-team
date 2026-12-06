@@ -304,3 +304,17 @@ test('the git push rule stays fast on long paths and repeated options (no catast
   ok(decide(bash('ai-engineer', `git -C C:${'\\seg'.repeat(26)} status`), P()));
   no(decide(bash('ai-engineer', 'git -C "a b" -c user.name=x --no-pager push'), P()), /git push/);
 });
+
+test('the Claude hook entry has a 10 s timeout (the command default is 600 s), and an older install gets it', async () => {
+  assert.equal(guardEntry().hooks[0].timeout, 10);
+  const { readFileSync } = await import('node:fs');
+  const plugin = JSON.parse(readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8'));
+  assert.deepEqual(plugin.hooks.PreToolUse[0].hooks[0], { type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'], timeout: 10 });
+  const old = JSON.stringify({ hooks: { PreToolUse: [{ matcher: guardEntry().matcher, hooks: [{ type: 'command', command: 'node', args: [PROJECT_GUARD_ARG] }] }] } });
+  const r = mergeGuardHook(old);
+  assert.equal(r.changed, true);
+  assert.equal(JSON.parse(r.text).hooks.PreToolUse[0].hooks[0].timeout, 10);
+  assert.equal(mergeGuardHook(r.text).changed, false);
+  const own = JSON.stringify({ hooks: { PreToolUse: [{ ...guardEntry(), hooks: [{ ...guardEntry().hooks[0], timeout: 30 }] }] } });
+  assert.equal(mergeGuardHook(own).changed, false, 'a timeout the user set is kept');
+});

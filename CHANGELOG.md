@@ -18,6 +18,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 - The manager may no longer write `.agentic-team/memory.json` or `.agentic-team/shared/`: `memory.json` picks the state folder, so writing it let the manager widen its own write area (for example to `.claude/settings.json`), and `shared/` holds the team rules.
 - The `git push` rule no longer backtracks for seconds on long Windows paths or repeated `-C`/`-c` options (a hook that runs past its timeout lets the tool run). `-c`/`-C` now always takes a value.
+- The Claude Code guardrail entry (project `.claude/settings.json` and plugin `hooks/hooks.json`) sets `timeout: 10`; the command-hook default is 600 s. Re-running the installer adds it to an existing entry and keeps a timeout you set.
 
 ## [0.2.0] - 2026-12-03
 
