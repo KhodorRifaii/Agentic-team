@@ -227,3 +227,22 @@ test('codexHookCommand refuses a backslash off Windows, where sh would change it
   }
   assert.equal(codexHookCommand('C:\\Work\\p\\.agentic-team\\bin\\hooks\\codex-hook.mjs', 'win32'), 'node "C:\\Work\\p\\.agentic-team\\bin\\hooks\\codex-hook.mjs"');
 });
+
+test('cd <dir> && apply_patch: relative paths start from <dir>, as Codex applies them (re-check R1)', () => {
+  const sh = (dir, body) => `cd ${dir} && apply_patch <<'EOF'\n*** Begin Patch\n${body}\n*** End Patch\nEOF`;
+  no(decideCodex(bash('qa-engineer', sh('src', '*** Add File: build/x.js\n+x')), P()), /never edits/);
+  no(decideCodex(bash('marketing-specialist', sh('src', '*** Add File: drafts/x.md\n+x')), P()), /drafts/);
+  no(decideCodex(bash('manager', sh('src', '*** Add File: .agentic-team/n.md\n+x')), P()), /state folder/);
+  no(decideCodex(bash('qa-engineer', sh('"src"', '*** Add File: build/x.js\n+x')), P()), /never edits/);
+  no(decideCodex(bash('qa-engineer', sh("'src'", '*** Add File: build/x.js\n+x')), P()), /never edits/);
+  no(decideCodex(bash('qa-engineer', ['bash', '-lc', sh('src', '*** Add File: build/x.js\n+x')]), P()), /never edits/);
+  ok(decideCodex(bash('qa-engineer', sh('tmp', '*** Add File: x.txt\n+x')), P()));
+  ok(decideCodex(bash('marketing-specialist', sh('drafts', '*** Add File: x.md\n+x')), P()));
+  ok(decideCodex(bash('ai-engineer', sh('src', '*** Add File: build/x.js\n+x')), P()));
+  const ins = toGuardInputs(bash('qa-engineer', sh('src', '*** Add File: a.js\n+x')), path.posix);
+  assert.equal(ins[1].tool_input.file_path, '/p/src/a.js');
+  for (const dir of ['"$D"', '`pwd`', '~/x', 'a\\ b', 'sr*']) {
+    no(decideCodex(bash('qa-engineer', sh(dir, '*** Add File: tmp/x\n+x')), P()), /cannot be read/, dir);
+    ok(decideCodex(bash('ai-engineer', sh(dir, '*** Add File: tmp/x\n+x')), P()));
+  }
+});

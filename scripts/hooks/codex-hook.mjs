@@ -46,6 +46,28 @@ function bashCommand(ti) {
 // A patch inside a shell command: Codex 0.171.0 applies `apply_patch` run through the shell
 // and sends only the Bash hook for it (read in its source, not in the docs).
 const PATCH_IN_SHELL = /\*\*\* Begin Patch/;
+// `cd <dir> && apply_patch <<EOF`: Codex 0.171.0 (apply-patch/src/invocation.rs) applies the
+// patch's relative paths from <dir> (a word, "string" or 'raw string'). Not anchored, so it
+// also covers a shell that runs a real apply_patch after the cd.
+const CD_BEFORE_PATCH = /(?:^|[\s;&|(])cd\s+(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))\s*&&\s*(?:apply_patch|applypatch)\b/;
+// Any other `cd ... && apply_patch` (for example `cd a\ b`, or a command between): the target is not readable here.
+const CD_ANY_BEFORE_PATCH = /(?:^|[\s;&|(])cd\s[^\n]*?&&\s*(?:apply_patch|applypatch)\b/;
+const cwdOf = (input) => (typeof input.cwd === 'string' && input.cwd ? input.cwd : null);
+// The folder a patch's relative paths start from: the Codex cwd (null if none), the cwd plus
+// a readable `cd` target, or undefined when the target needs the shell to read ($, backtick,
+// backslash, ~, glob).
+function patchBase(input, ti, p) {
+  const cwd = cwdOf(input);
+  if (input.tool_name !== 'Bash') return cwd;
+  const command = bashCommand(ti);
+  const m = CD_BEFORE_PATCH.exec(command);
+  if (!m) return CD_ANY_BEFORE_PATCH.test(command) ? undefined : cwd;
+  const dir = m[1] ?? m[2] ?? m[3];
+  if (/[$`\\~*?[]/.test(dir)) return undefined;
+  if (p.isAbsolute(dir)) return dir;
+  return cwd ? p.resolve(cwd, dir) : undefined;
+}
+
 // The patch text a call carries: apply_patch's input, or a Bash command holding a patch; else null.
 function patchText(input, ti) {
   if (input.tool_name === 'apply_patch') return typeof ti.command === 'string' ? ti.command : '';
@@ -62,9 +84,9 @@ export function toGuardInputs(input, p = path) {
   const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
   const role = roleOf(input);
   const writes = (text) => {
-    const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : null;
+    const cwd = patchBase(input, ti, p);
     const files = patchPaths(text);
-    if (!files.length) return [withRole({ tool_name: 'Write', tool_input: {} }, role)];
+    if (!files.length || cwd === undefined) return [withRole({ tool_name: 'Write', tool_input: {} }, role)];
     return files.map((f) => withRole({ tool_name: 'Write', tool_input: { file_path: cwd && !p.isAbsolute(f) ? p.resolve(cwd, f) : f } }, role));
   };
   if (input.tool_name === 'Bash') {
@@ -84,7 +106,7 @@ export function decideCodex(input, env) {
   const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
   const text = patchText(input, ti);
   if (text !== null && WRITE_LIMITED_ROLES.has(role)) {
-    if (!patchPaths(text).length) return { allow: false, reason: `${role} may not apply a patch whose file paths cannot be read`, notes };
+    if (!patchPaths(text).length || patchBase(input, ti, env.path) === undefined) return { allow: false, reason: `${role} may not apply a patch whose file paths cannot be read`, notes };
   }
   for (const gi of toGuardInputs(input, env.path)) {
     const d = decide(gi, env);
