@@ -120,10 +120,15 @@ export function decideCodex(input, env) {
 // (a linked git worktree, where Codex may run the main checkout's hook, or a copy of the
 // project). Else the folder the installer put this file in (<project>/.agentic-team/bin/hooks/).
 // Run from anywhere else (the repo copy, by hand): the cwd, as guard.mjs does.
-export function projectDirFor(scriptPath, input, p = path, f = fs) {
+// A candidate inside any `.agentic-team` folder or inside one of `exclude` (the installed
+// project's state folder) is skipped: a role that may write there could plant an install
+// with its own memory.json and so choose its own limits.
+export function projectDirFor(scriptPath, input, p = path, f = fs, exclude = []) {
+  const inside = (d, root) => { const r = p.relative(root, d); return r === '' || (!r.startsWith('..') && !p.isAbsolute(r)); };
   if (input && typeof input.cwd === 'string' && p.isAbsolute(input.cwd)) {
     for (let d = p.resolve(input.cwd); ; d = p.dirname(d)) {
-      try { if (f.statSync(p.join(d, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')).isFile()) return d; } catch { /* keep looking */ }
+      const planted = d.split(p.sep).includes('.agentic-team') || exclude.some((x) => x && inside(d, x));
+      try { if (!planted && f.statSync(p.join(d, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')).isFile()) return d; } catch { /* keep looking */ }
       if (p.dirname(d) === d) break;
     }
   }
@@ -143,7 +148,12 @@ if (isMain(import.meta.url)) {
   let input = null;
   try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { process.stderr.write('codex-hook: hook input is not valid JSON; allowed\n'); process.exit(0); }
   try {
-    const project = projectDirFor(fileURLToPath(import.meta.url), input);
+    const script = fileURLToPath(import.meta.url);
+    // the installed project's state folder (memory mode may put it outside the project)
+    const home = projectDirFor(script, {});
+    const exclude = [];
+    try { exclude.push(realEnvFor(input, { CLAUDE_PROJECT_DIR: home }).stateDir()); } catch { /* none readable: nothing more to skip */ }
+    const project = projectDirFor(script, input, path, fs, exclude);
     const d = decideCodex(input, realEnvFor(input, { CLAUDE_PROJECT_DIR: project }));
     for (const n of d.notes) process.stderr.write(`${n}\n`);
     if (!d.allow) { process.stderr.write(`Agentic-team guardrail: ${d.reason}\n`); process.exit(2); }

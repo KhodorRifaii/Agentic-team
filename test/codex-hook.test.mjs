@@ -246,3 +246,38 @@ test('cd <dir> && apply_patch: relative paths start from <dir>, as Codex applies
     ok(decideCodex(bash('ai-engineer', sh(dir, '*** Add File: tmp/x\n+x')), P()));
   }
 });
+
+test('projectDirFor ignores an install planted inside a team folder or the state folder (re-check R2)', () => {
+  const root = tmpDir();
+  const shimIn = (d) => { const h = path.join(d, '.agentic-team', 'bin', 'hooks'); fs.mkdirSync(h, { recursive: true }); fs.writeFileSync(path.join(h, 'codex-hook.mjs'), ''); return path.join(h, 'codex-hook.mjs'); };
+  const proj = path.join(root, 'proj');
+  const shim = shimIn(proj);
+  const fake = path.join(proj, '.agentic-team', 'fake');
+  shimIn(fake);
+  assert.equal(projectDirFor(shim, { cwd: fake }), proj, 'inside .agentic-team: not a project');
+  const vault = path.join(root, 'vault', 'team');
+  const planted = path.join(vault, 'x');
+  shimIn(planted);
+  assert.equal(projectDirFor(shim, { cwd: planted }, path, fs, [vault]), proj, 'inside the state folder: not a project');
+  assert.equal(projectDirFor(shim, { cwd: planted }), planted, 'without the exclusion it would have been taken');
+});
+
+test('process: a manager cannot pick its own state by planting an install with memory.json in its state folder', () => {
+  const proj = path.join(tmpDir(), 'proj');
+  const install = (d) => {
+    const hooks = path.join(d, '.agentic-team', 'bin', 'hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    fs.mkdirSync(path.join(d, '.agentic-team', 'bin', 'lib'), { recursive: true });
+    for (const f of ['guard.mjs', 'codex-hook.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'hooks', f), path.join(hooks, f));
+    for (const f of ['paths.mjs', 'memory.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', f), path.join(d, '.agentic-team', 'bin', 'lib', f));
+    return path.join(hooks, 'codex-hook.mjs');
+  };
+  const shim = install(proj);
+  fs.mkdirSync(path.join(proj, 'src'));
+  const fake = path.join(proj, '.agentic-team', 'fake');
+  install(fake);
+  fs.writeFileSync(path.join(fake, '.agentic-team', 'memory.json'), JSON.stringify({ version: 1, memoryDir: path.join(proj, 'src') }));
+  const r = spawnSync(process.execPath, [shim], { input: JSON.stringify(patch('manager', `*** Add File: ${path.join(proj, 'src', 'app.js')}\n+x`, fake)), cwd: fake, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+  assert.equal(r.status, 2, r.stderr);
+  assert.match(r.stderr, /state folder/);
+});
