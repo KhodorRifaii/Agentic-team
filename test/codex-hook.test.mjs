@@ -94,3 +94,47 @@ test('process: a refusal exits 2 with the reason on stderr; bad JSON exits 0 wit
   assert.equal(bad.status, 0);
   assert.match(bad.stderr, /not valid JSON; allowed/);
 });
+
+import { mergeCodexHook, codexHookCommand, codexEntry, CODEX_MATCHER } from '../scripts/lib/settings.mjs';
+
+test('codexHookCommand quotes a plain absolute path and refuses characters a shell string cannot hold', () => {
+  assert.equal(codexHookCommand('/w/my proj/.agentic-team/bin/hooks/codex-hook.mjs'), 'node "/w/my proj/.agentic-team/bin/hooks/codex-hook.mjs"');
+  assert.equal(codexHookCommand('C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs'), 'node "C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs"');
+  for (const bad of ['/w/a"b/x.mjs', '/w/50%/x.mjs', '/w/$HOME/x.mjs', '/w/a`b/x.mjs', '/w/a!b/x.mjs', '/w/a\nb/x.mjs']) assert.equal(codexHookCommand(bad), null, JSON.stringify(bad));
+});
+
+test('mergeCodexHook keeps other hooks and keys, adds one entry, is idempotent, and updates a moved path', () => {
+  const cmd = 'node "/w/p/.agentic-team/bin/hooks/codex-hook.mjs"';
+  const fresh = mergeCodexHook(null, cmd);
+  assert.equal(fresh.changed, true);
+  assert.deepEqual(JSON.parse(fresh.text), { hooks: { PreToolUse: [codexEntry(cmd)] } });
+  assert.equal(codexEntry(cmd).matcher, CODEX_MATCHER);
+  assert.deepEqual(codexEntry(cmd).hooks[0], { type: 'command', command: cmd, commandWindows: cmd, timeout: 10, statusMessage: 'Agentic-team guardrail' });
+  const user = { description: 'mine', hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'echo hi' }] }], PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'python3 policy.py' }] }] } };
+  const first = mergeCodexHook(JSON.stringify(user), cmd);
+  const obj = JSON.parse(first.text);
+  assert.equal(obj.description, 'mine');
+  assert.deepEqual(obj.hooks.SessionStart, user.hooks.SessionStart);
+  assert.deepEqual(obj.hooks.PreToolUse[0], user.hooks.PreToolUse[0]);
+  assert.equal(obj.hooks.PreToolUse.length, 2);
+  const again = mergeCodexHook(first.text, cmd);
+  assert.equal(again.changed, false);
+  assert.equal(again.text, first.text);
+  const moved = 'node "C:\\New\\p\\.agentic-team\\bin\\hooks\\codex-hook.mjs"';
+  const m = JSON.parse(mergeCodexHook(first.text, moved).text);
+  assert.equal(m.hooks.PreToolUse.length, 2, 'updated in place, not added');
+  assert.equal(m.hooks.PreToolUse[1].hooks[0].command, moved);
+  assert.equal(m.hooks.PreToolUse[1].hooks[0].commandWindows, moved);
+  const oldMatcher = JSON.parse(first.text);
+  oldMatcher.hooks.PreToolUse[1].matcher = 'Bash';
+  assert.equal(JSON.parse(mergeCodexHook(JSON.stringify(oldMatcher), cmd).text).hooks.PreToolUse[1].matcher, CODEX_MATCHER);
+});
+
+test('mergeCodexHook refuses a file it cannot read safely, naming .codex/hooks.json and --no-hooks', () => {
+  const cmd = 'node "/w/p/.agentic-team/bin/hooks/codex-hook.mjs"';
+  assert.throws(() => mergeCodexHook('{oops', cmd), /\.codex\/hooks\.json is not valid JSON.*--no-hooks/);
+  assert.throws(() => mergeCodexHook('[]', cmd), /JSON object/);
+  assert.throws(() => mergeCodexHook('{"hooks":[]}', cmd), /"hooks" in \.codex\/hooks\.json must be an object/);
+  assert.throws(() => mergeCodexHook('{"hooks":{"PreToolUse":{}}}', cmd), /must be an array/);
+  assert.equal(mergeCodexHook('  \n', cmd).changed, true, 'an empty file counts as none');
+});
