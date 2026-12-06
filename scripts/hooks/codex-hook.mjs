@@ -33,6 +33,24 @@ export function patchPaths(text) {
   return out;
 }
 
+// The command text of a Codex Bash call: a string, a list of strings (joined with spaces),
+// or `cmd` (unified exec, UNVERIFIED field name); '' otherwise.
+function bashCommand(ti) {
+  if (typeof ti.command === 'string') return ti.command;
+  if (Array.isArray(ti.command) && ti.command.every((x) => typeof x === 'string')) return ti.command.join(' ');
+  if (typeof ti.cmd === 'string') return ti.cmd;
+  return '';
+}
+// A patch inside a shell command: Codex 0.171.0 applies `apply_patch` run through the shell
+// and sends only the Bash hook for it (read in its source, not in the docs).
+const PATCH_IN_SHELL = /\*\*\* Begin Patch/;
+// The patch text a call carries: apply_patch's input, or a Bash command holding a patch; else null.
+function patchText(input, ti) {
+  if (input.tool_name === 'apply_patch') return typeof ti.command === 'string' ? ti.command : '';
+  if (input.tool_name === 'Bash') { const c = bashCommand(ti); return PATCH_IN_SHELL.test(c) ? c : null; }
+  return null;
+}
+
 const roleOf = (input) => (typeof input.agent_type === 'string' && input.agent_type ? input.agent_type : undefined);
 const withRole = (obj, role) => (role === undefined ? obj : { ...obj, agent_type: role });
 
@@ -41,19 +59,18 @@ export function toGuardInputs(input, p = path) {
   if (!input || typeof input !== 'object') return [];
   const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
   const role = roleOf(input);
-  if (input.tool_name === 'Bash') {
-    let command = '';
-    if (typeof ti.command === 'string') command = ti.command;
-    else if (Array.isArray(ti.command) && ti.command.every((x) => typeof x === 'string')) command = ti.command.join(' ');
-    else if (typeof ti.cmd === 'string') command = ti.cmd;
-    return [withRole({ tool_name: 'Bash', tool_input: { command } }, role)];
-  }
-  if (input.tool_name === 'apply_patch') {
+  const writes = (text) => {
     const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : null;
-    const files = patchPaths(ti.command);
+    const files = patchPaths(text);
     if (!files.length) return [withRole({ tool_name: 'Write', tool_input: {} }, role)];
     return files.map((f) => withRole({ tool_name: 'Write', tool_input: { file_path: cwd && !p.isAbsolute(f) ? p.resolve(cwd, f) : f } }, role));
+  };
+  if (input.tool_name === 'Bash') {
+    const command = bashCommand(ti);
+    const text = patchText(input, ti);
+    return [withRole({ tool_name: 'Bash', tool_input: { command } }, role), ...(text === null ? [] : writes(text))];
   }
+  if (input.tool_name === 'apply_patch') return writes(patchText(input, ti));
   return [];
 }
 
@@ -62,9 +79,10 @@ export function decideCodex(input, env) {
   if (!input || typeof input !== 'object') return { allow: true, notes: ['codex-hook: no hook input; allowed'] };
   const role = (roleOf(input) || '').replace(/^agentic-team:/, '');
   const notes = [];
-  if (input.tool_name === 'apply_patch' && WRITE_LIMITED_ROLES.has(role)) {
-    const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
-    if (!patchPaths(ti.command).length) return { allow: false, reason: `${role} may not apply a patch whose file paths cannot be read`, notes };
+  const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
+  const text = patchText(input, ti);
+  if (text !== null && WRITE_LIMITED_ROLES.has(role)) {
+    if (!patchPaths(text).length) return { allow: false, reason: `${role} may not apply a patch whose file paths cannot be read`, notes };
   }
   for (const gi of toGuardInputs(input, env.path)) {
     const d = decide(gi, env);

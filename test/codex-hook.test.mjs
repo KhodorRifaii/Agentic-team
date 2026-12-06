@@ -202,3 +202,19 @@ test('process: the main checkout\'s hook command, run from a worktree, applies t
   // (QA is not used for the refusal: the test project sits in the OS temp folder, where QA may write)
   assert.equal(run(patch('marketing-specialist', '*** Update File: src/app.js\n@@\n-a\n+b', wt)).status, 2);
 });
+
+test('apply_patch sent through the shell (Bash) is also checked per path, string or array form (review 3)', () => {
+  const heredoc = "apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: src/app.js\n@@\n-a\n+b\n*** End Patch\nEOF";
+  no(decideCodex(bash('qa-engineer', heredoc), P()), /never edits/);
+  no(decideCodex(bash('qa-engineer', ['bash', '-lc', heredoc]), P()), /never edits/);
+  no(decideCodex(bash('marketing-specialist', heredoc), P()), /drafts/);
+  ok(decideCodex(bash('ai-engineer', heredoc), P()));
+  ok(decideCodex(bash('qa-engineer', "apply_patch <<'EOF'\n*** Begin Patch\n*** Add File: tmp/x.txt\n+x\n*** End Patch\nEOF"), P()));
+  const ins = toGuardInputs(bash('qa-engineer', heredoc, { cwd: '/p/src' }), path.posix);
+  assert.deepEqual(ins.map((i) => i.tool_name), ['Bash', 'Write']);
+  assert.equal(ins[1].tool_input.file_path, '/p/src/src/app.js', 'relative to the Codex cwd');
+  no(decideCodex(bash('qa-engineer', 'apply_patch <<EOF\n*** Begin Patch\ngarbage\n*** End Patch\nEOF'), P()), /cannot be read/);
+  no(decideCodex(bash('qa-engineer', ['sh', '-c', '*** Begin Patch\ngarbage']), P()), /cannot be read/);
+  ok(decideCodex(bash('ai-engineer', 'apply_patch <<EOF\n*** Begin Patch\ngarbage\n*** End Patch\nEOF'), P()));
+  ok(decideCodex(bash('qa-engineer', 'node --test'), P()), 'plain commands are unchanged');
+});
