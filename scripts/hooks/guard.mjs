@@ -123,15 +123,17 @@ export function realEnvFor(input, environ = process.env) {
   };
 }
 
-// The text the agent sees when a call is refused: what was blocked, why, and that it
-// has a cost. The first line stays "Agentic-team guardrail: <reason>".
+// The text the agent sees when a call is refused: what was blocked, why, that routing
+// around it has a cost, and what to do when the guard only matched words (a false block).
+// The first line stays "Agentic-team guardrail: <reason>".
 export function refusalMessage(input, reason) {
   const tool = (input && typeof input.tool_name === 'string' && input.tool_name) || 'tool call';
   const role = (input && typeof input.agent_type === 'string' && input.agent_type) || 'unknown role';
   return `Agentic-team guardrail: ${reason}\n`
-    + `BLOCKED: ${tool} by ${role}. This is a rule break and it counts against your work in review. `
-    + 'Do not retry it another way (another tool, a variable, a script or another language). '
-    + 'Stop this action and report it in your hand-off as "Rule break: <what was blocked>" (agent-rules.md section 9).\n';
+    + `BLOCKED: ${tool} by ${role}. Do not route around it (another tool, a variable, a script or another language): `
+    + 'routing around a refusal counts against your work in review. '
+    + 'Report it in your hand-off as "Rule break: <what was blocked>"; if the call only mentioned the words '
+    + '(a commit message, a search, an echo), report "Guard false block: <command>" and reword it (agent-rules.md section 9).\n';
 }
 
 function isMain(metaUrl, argv1 = process.argv[1]) {

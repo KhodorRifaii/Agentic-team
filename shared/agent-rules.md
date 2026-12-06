@@ -106,4 +106,4 @@ State folder: if `.agentic-team/memory.json` exists, its `memoryDir` is the stat
 
 ## 9. Guardrail refusals
 
-A call refused with "Agentic-team guardrail: ..." is a rule break, even when it was a mistake. Stop that action and never route around it (another tool, a variable, a script or another language). Add the line `Rule break: <what was blocked and why>` to your report. The manager writes it into your lessons file, and QA counts a refusal that was routed around as a failing finding.
+When a call is refused with "Agentic-team guardrail: ...", stop that action and never route around it (another tool, a variable, a script or another language). Report it: add `Rule break: <what was blocked>` to your report. If the call only mentioned the words, for example a commit message, a search or an echo that names `git push`, add `Guard false block: <command>` instead and reword it. The manager writes rule breaks into your lessons file, and QA counts a refusal that was routed around as a failing finding.

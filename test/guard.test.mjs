@@ -97,7 +97,7 @@ test('the script: exit 2 with the reason on deny, exit 0 on allow and on bad JSO
   let r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'README.md'))));
   assert.equal(r.status, 2);
   assert.match(r.stderr, /Agentic-team guardrail: marketing-specialist may write only under/);
-  assert.match(r.stderr, /BLOCKED: Write by marketing-specialist[\s\S]*rule break/);
+  assert.match(r.stderr, /BLOCKED: Write by marketing-specialist[\s\S]*Guard false block/);
   r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'drafts', 'a.md'))));
   assert.equal(r.status, 0, r.stderr);
   r = run('{not json');
@@ -320,7 +320,7 @@ test('the Claude hook entry has a 10 s timeout (the command default is 600 s), a
   assert.equal(mergeGuardHook(own).changed, false, 'a timeout the user set is kept');
 });
 
-test('every refusal says what was blocked, why, and that it is a rule break with a cost', () => {
+test('every refusal says what was blocked, why, that routing around it costs, and how to report a false block (review B3)', () => {
   const cases = [
     [write('manager', '/p/src/a.js'), /coordinates/],
     [write('manager', '/p/.agentic-team/memory.json'), /own rules or write area/],
@@ -335,9 +335,12 @@ test('every refusal says what was blocked, why, and that it is a rule break with
     const m = refusalMessage(input, d.reason);
     assert.match(m, /^Agentic-team guardrail: /);
     assert.match(m, new RegExp(`BLOCKED: ${input.tool_name} by ${input.agent_type}`));
-    assert.match(m, /rule break/);
-    assert.match(m, /do not retry it another way/i);
-    assert.match(m, /counts against/);
+    assert.match(m, /Do not route around it/);
+    assert.match(m, /routing around a refusal counts against your work in review/);
+    assert.doesNotMatch(m, /This is a rule break and it counts/, 'a false block is not a rule break');
+    assert.match(m, /"Rule break: <what was blocked>"/);
+    assert.match(m, /"Guard false block: <command>"/);
+    assert.match(m, /reword/);
     assert.match(m, /agent-rules\.md section 9/);
   }
 });
@@ -380,4 +383,13 @@ test('builder rules stay near-linear on large padded commands, well inside the 1
     assert.ok(times[3] < 16 * times[0] + 100, `${name} grows faster than linear: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
   }
   no(decide(bash('ai-engineer', 'x '.repeat(40000) + 'git push'), P()), /git push/);
+});
+
+test('agent-rules section 9 matches the refusal text: report, never route around, false blocks reported as such (review B3)', () => {
+  const rules = fs.readFileSync(path.join(ROOT, 'shared', 'agent-rules.md'), 'utf8');
+  const sec = rules.slice(rules.indexOf('## 9. Guardrail refusals'));
+  assert.match(sec, /Rule break: <what was blocked>/);
+  assert.match(sec, /Guard false block: <command>/);
+  assert.match(sec, /routed around/);
+  assert.doesNotMatch(sec, /is a rule break, even when it was a mistake/);
 });
