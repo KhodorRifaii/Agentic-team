@@ -589,7 +589,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
     for (const [label, phrase] of [
-      ['other tools: generated only, not live-tested', 'Those files are generated only, not live-tested in any other tool'],
+      ['other tools: one Antigravity run, nothing else live-tested', 'Outside Claude Code only one role-identity run in Antigravity was done; nothing else was live-tested in another tool'],
+      ['Codex main session not checked', 'so the main Codex session is never checked'],
+      ['builder rules look 32 words ahead', 'look at most 32 options or words ahead'],
       ['small comparison only', 'Small comparison only: 3 small tasks, one run per cell'],
       ['comparison is not a benchmark', 'It is not a benchmark.'],
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
@@ -604,6 +606,13 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['allow-list only in main-session mode', 'only works when the manager runs as the main session'],
       ['sync only through board.md', 'They sync only through `board.md`'],
     ]) check(limits.includes(phrase), `README.md Limits keeps: ${label}`, `missing: ${phrase}`);
+    // The other-tools table says what has been run, per tool.
+    const tools = section(rm, 'Other coding tools').join('\n');
+    for (const [label, phrase] of [
+      ['tools table: Codex not live-tested', 'one offline prompt render only; not live-tested'],
+      ['tools table: Antigravity one run', 'One headless role-identity run of `qa-engineer`; nothing else'],
+      ['tools table: Gemini consumer access moved', 'Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18'],
+    ]) check(tools.includes(phrase), `README.md ${label}`, `missing: ${phrase}`);
     // The plugin section stays honest: untested, unverified names, the docs' security sentence.
     const plug = section(rm, 'Install as a plugin (experimental)').join('\n');
     for (const [label, phrase] of [
