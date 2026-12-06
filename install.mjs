@@ -16,7 +16,7 @@ import { parseAgent, FrontmatterError } from './scripts/lib/frontmatter.mjs';
 import { generate as generateFor, ADAPTERS, AdapterError } from './scripts/lib/adapters.mjs';
 import { buildCharter, hasManualImport, importBlock, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
-import { mergeGuardHook } from './scripts/lib/settings.mjs';
+import { mergeGuardHook, mergeCodexHook, codexHookCommand } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
 
 const USAGE = `Usage: node install.mjs <role> [options]
@@ -39,6 +39,7 @@ Options:
   --state-only    only the team files in DIR/.agentic-team (and drafts/): no
                   .claude/ files and no skills step; for the plugin route
   --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
+                  (nor, with --tools codex, to DIR/.codex/hooks.json)
   --no-agents-md  do not write the team charter block into DIR/AGENTS.md or
                   the AGENTS.md import into an existing CLAUDE.md
   --tools LIST    also generate agent files for other coding tools, as a
@@ -66,6 +67,8 @@ Installed layout (in the target project):
                                             settings and hooks are kept; not with
                                             --global, --state-only or --no-hooks)
   .codex/agents/<role>.toml                (only with --tools codex)
+  .agentic-team/bin/hooks/codex-hook.mjs,  (only with --tools codex, not with --no-hooks:
+  .codex/hooks.json                         the guardrail for Codex, one entry merged in)
   .agents/agents/<role>.md                 (only with --tools antigravity)
   AGENTS.md, CLAUDE.md                     (a marked team charter block in AGENTS.md and
                                             a marked @AGENTS.md import in CLAUDE.md, only
@@ -374,6 +377,30 @@ export async function main(argv, io) {
     out(`hook       ${show(dst)} (guardrail merged)`);
   };
 
+  // The Codex shim (with --tools codex): copied next to guard.mjs, and one entry merged into
+  // the project's .codex/hooks.json the same way as .claude/settings.json above.
+  const codexHook = () => {
+    const shim = path.join(TEAM_DIR, 'bin', 'hooks', 'codex-hook.mjs');
+    const dst = path.join(TARGET, '.codex', 'hooks.json');
+    const command = codexHookCommand(shim);
+    if (!command) { say(`skipped    ${show(dst)} (the project path has a character a hook command cannot quote: " % $ \` ! or a line break)`); return; }
+    putFile(path.join(SRC, 'scripts', 'hooks', 'codex-hook.mjs'), shim);
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    const current = exists(dst) ? fs.readFileSync(dst, 'utf8') : null;
+    let res;
+    try { res = mergeCodexHook(current, command); } catch (e) { die(`${e.message} (nothing was changed)`); }
+    if (!res.changed) { say(`unchanged  ${show(dst)} (Codex guardrail hook already there)`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would merge the Codex guardrail hook into ${show(dst)}`); return; }
+    fs.mkdirSync(path.dirname(dst), { recursive: true });
+    const tmp = `${dst}.tmp-${process.pid}`;
+    createExclusive(tmp, { data: res.text });
+    fs.renameSync(tmp, dst);
+    made++;
+    out(`hook       ${show(dst)} (guardrail merged; Codex asks you to review and trust it; it enforces only if Codex sends the agent's name, UNVERIFIED)`);
+  };
+
   // A marked block in a project file (the AGENTS.md charter, the CLAUDE.md import): the rest
   // of the file is kept byte for byte; bad markers, a link, a non-file or non-UTF-8 text stop
   // the install in the check pass, so nothing is changed.
@@ -498,6 +525,7 @@ export async function main(argv, io) {
     putFile(path.join(SRC, 'scripts', 'hooks', 'guard.mjs'), path.join(TEAM_DIR, 'bin', 'hooks', 'guard.mjs'));
     for (const lib of ['paths.mjs', 'memory.mjs']) putFile(path.join(SRC, 'scripts', 'lib', lib), path.join(TEAM_DIR, 'bin', 'lib', lib));
     if (!o.stateOnly && !o.global && !o.noHooks) mergeSettings();
+    if (o.tools.includes('codex') && !o.noHooks) codexHook();
     makeDir(path.join(TEAM_DIR, 'tmp'));
     makeDir(path.join(STATE_DIR, 'briefs'), stateStops);
     makeDir(path.join(STATE_DIR, 'plans'), stateStops);
