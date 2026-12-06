@@ -32,7 +32,7 @@ The manager reads `board.md` before every report, so it sees what you did in dir
 |---|---|
 | Which tools a role has | Claude Code's `tools` field in the agent file |
 | The manager may start only the four other roles | The `Agent(...)` allow-list, only when the manager is the main session |
-| QA never edits | The guardrail hook refuses QA's Write and Edit outside the temp folder and `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`. QA's Bash and PowerShell can still change files |
+| QA never edits | The guardrail hook refuses QA's Write and Edit outside the temp folder and `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`. The hook has no Bash or PowerShell rule for QA, the manager or marketing (only the builders' push, publish and download rules exist), so QA's shell can still change files. The manager and marketing have no shell in their tools list; giving them one would let them write anywhere |
 | `drafts/` folder for marketing | The guardrail hook refuses the marketing specialist's writes outside `drafts/` (tested once live) |
 | The manager writes only state files | The guardrail hook refuses the manager's writes outside the state folder |
 | No `git push`, `npm publish` or download piped into a shell by the builders | The guardrail hook matches the Bash command text; easy to get around |

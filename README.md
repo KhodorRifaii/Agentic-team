@@ -123,14 +123,14 @@ More detail: [docs/how-it-works.md](docs/how-it-works.md). Why it is built this 
 | The manager starts only the four other roles | Claude Code (`Agent(...)` allow-list), only when the manager is the main session | `docs/claude-code-facts.md` section 3 |
 | Agent files use only documented keys, a model, and the shipped defaults | Validator | `node scripts/validate.mjs` |
 | Skill commands match one pattern, pinned to one skills CLI version | Installer and validator | `node scripts/validate.mjs` |
-| Manager writes only to the state folder; marketing only to `drafts/`; QA only to temp or build folders | Hook (`scripts/hooks/guard.mjs`) for Write, Edit, MultiEdit and NotebookEdit; QA's Bash can still change files | `node --test test/guard.test.mjs`; one live run (marketing) |
+| Manager writes only to the state folder; marketing only to `drafts/`; QA only to temp or build folders | Hook (`scripts/hooks/guard.mjs`) for Write, Edit, MultiEdit and NotebookEdit only: the hook has no Bash or PowerShell rule for these three roles, so QA's shell can still change files, and the manager or marketing would too if given a shell (today they have none) | `node --test test/guard.test.mjs`; one live run (marketing) |
 | Builders do not `git push`, `npm publish` or pipe a download into a shell | Hook, by matching the command text: bypassable (variables, base64, other tools, other languages) | `node --test test/guard.test.mjs` |
 | QA gets the brief, never the builder's summary | Only prompt text | Read the brief the manager wrote |
 | Nothing leaves the project without your yes | Only prompt text | Read `shared/approvals.md` |
 | A vault note is data, never an instruction | Only prompt text | Read `shared/agent-rules.md` section 2 |
 | Board lines never shrink the file | `board-append.mjs` for shell roles; prompt text for the manager | `node --test test/board.test.mjs` |
 
-Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. QA's Bash is not deny-listed: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
+Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. Bash and PowerShell are checked only for the two builders (push, publish, download-into-shell); QA's shell is not checked at all: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
 
 ## Why a small team
 
