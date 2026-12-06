@@ -150,3 +150,12 @@ test('tools: a project path a hook command cannot quote skips the Codex hook and
   assert.ok(!fs.existsSync(path.join(t, '.codex', 'hooks.json')));
   assert.ok(!fs.existsSync(path.join(t, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')));
 });
+
+test('tools: off Windows, a project path with a backslash skips the Codex hook (sh would change it)', { skip: process.platform === 'win32' }, async () => {
+  const t = path.join(tmpDir(), 'dbl\\\\back');
+  fs.mkdirSync(t);
+  const r = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /skipped\s+.*hooks\.json \(the project path has a character a hook command cannot quote/);
+  assert.ok(!fs.existsSync(path.join(t, '.codex', 'hooks.json')));
+});

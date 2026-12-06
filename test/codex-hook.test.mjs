@@ -99,7 +99,7 @@ import { mergeCodexHook, codexHookCommand, codexEntry, CODEX_MATCHER } from '../
 
 test('codexHookCommand quotes a plain absolute path and refuses characters a shell string cannot hold', () => {
   assert.equal(codexHookCommand('/w/my proj/.agentic-team/bin/hooks/codex-hook.mjs'), 'node "/w/my proj/.agentic-team/bin/hooks/codex-hook.mjs"');
-  assert.equal(codexHookCommand('C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs'), 'node "C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs"');
+  assert.equal(codexHookCommand('C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs', 'win32'), 'node "C:\\Work\\My Proj\\.agentic-team\\bin\\hooks\\codex-hook.mjs"');
   for (const bad of ['/w/a"b/x.mjs', '/w/50%/x.mjs', '/w/$HOME/x.mjs', '/w/a`b/x.mjs', '/w/a!b/x.mjs', '/w/a\nb/x.mjs']) assert.equal(codexHookCommand(bad), null, JSON.stringify(bad));
 });
 
@@ -217,4 +217,13 @@ test('apply_patch sent through the shell (Bash) is also checked per path, string
   no(decideCodex(bash('qa-engineer', ['sh', '-c', '*** Begin Patch\ngarbage']), P()), /cannot be read/);
   ok(decideCodex(bash('ai-engineer', 'apply_patch <<EOF\n*** Begin Patch\ngarbage\n*** End Patch\nEOF'), P()));
   ok(decideCodex(bash('qa-engineer', 'node --test'), P()), 'plain commands are unchanged');
+});
+
+test('codexHookCommand refuses a backslash off Windows, where sh would change it inside double quotes (review 4)', () => {
+  for (const plat of ['linux', 'darwin']) {
+    assert.equal(codexHookCommand('/w/dbl\\\\back/.agentic-team/bin/hooks/codex-hook.mjs', plat), null);
+    assert.equal(codexHookCommand('/w/one\\back/.agentic-team/bin/hooks/codex-hook.mjs', plat), null);
+    assert.equal(codexHookCommand('/w/plain/.agentic-team/bin/hooks/codex-hook.mjs', plat), 'node "/w/plain/.agentic-team/bin/hooks/codex-hook.mjs"');
+  }
+  assert.equal(codexHookCommand('C:\\Work\\p\\.agentic-team\\bin\\hooks\\codex-hook.mjs', 'win32'), 'node "C:\\Work\\p\\.agentic-team\\bin\\hooks\\codex-hook.mjs"');
 });

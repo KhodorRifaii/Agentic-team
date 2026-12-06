@@ -383,7 +383,7 @@ export async function main(argv, io) {
     const shim = path.join(TEAM_DIR, 'bin', 'hooks', 'codex-hook.mjs');
     const dst = path.join(TARGET, '.codex', 'hooks.json');
     const command = codexHookCommand(shim);
-    if (!command) { say(`skipped    ${show(dst)} (the project path has a character a hook command cannot quote: " % $ \` ! or a line break)`); return; }
+    if (!command) { say(`skipped    ${show(dst)} (the project path has a character a hook command cannot quote: " % $ \` ! a line break, or off Windows a backslash)`); return; }
     putFile(path.join(SRC, 'scripts', 'hooks', 'codex-hook.mjs'), shim);
     g(dst);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);

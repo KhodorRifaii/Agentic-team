@@ -41,9 +41,11 @@ export function mergeGuardHook(text, arg = PROJECT_GUARD_ARG) {
 // sh and in cmd.exe). `Bash` covers shell commands and unified exec; `apply_patch` file edits.
 export const CODEX_MATCHER = 'Bash|apply_patch';
 
-// null when the path holds a character that a quoted shell string would change or end.
-export function codexHookCommand(absScript) {
+// null when the path holds a character that a quoted shell string would change or end; off
+// Windows that includes a backslash (sh changes \\ inside double quotes; cmd.exe leaves it).
+export function codexHookCommand(absScript, platform = process.platform) {
   if (/["%$`!\r\n]/.test(absScript)) return null;
+  if (platform !== 'win32' && absScript.includes('\\')) return null;
   return `node "${absScript}"`;
 }
 
