@@ -40,7 +40,6 @@ export function mergeGuardHook(text, arg = PROJECT_GUARD_ARG) {
 // project, so the command holds the shim's absolute path in double quotes (one argument in
 // sh and in cmd.exe). `Bash` covers shell commands and unified exec; `apply_patch` file edits.
 export const CODEX_MATCHER = 'Bash|apply_patch';
-const CODEX_SHIM = '.agentic-team/bin/hooks/codex-hook.mjs';
 
 // null when the path holds a character that a quoted shell string would change or end.
 export function codexHookCommand(absScript) {
@@ -52,10 +51,13 @@ export function codexEntry(command) {
   return { matcher: CODEX_MATCHER, hooks: [{ type: 'command', command, commandWindows: command, timeout: 10, statusMessage: 'Agentic-team guardrail' }] };
 }
 
-const isOurs = (h) => isObj(h) && typeof h.command === 'string' && h.command.replace(/\\/g, '/').includes(CODEX_SHIM);
+// Ours only in the exact form codexHookCommand writes; a command that merely mentions the path is the user's.
+const OURS = /^node "[^"]*[\\/]\.agentic-team[\\/]bin[\\/]hooks[\\/]codex-hook\.mjs"$/;
+const isOurs = (h) => isObj(h) && typeof h.command === 'string' && OURS.test(h.command);
 
 // Same contract as mergeGuardHook: other keys and hooks stay; a second run changes nothing;
-// an entry from an older install (the project moved, or an older matcher) is updated in place.
+// an entry from an older install (the project moved, or an older matcher) is updated in place;
+// a user hook is never rewritten and its matcher never widened.
 export function mergeCodexHook(text, command) {
   const where = '.codex/hooks.json';
   let obj = {};
@@ -70,12 +72,16 @@ export function mergeCodexHook(text, command) {
   const want = codexEntry(command);
   const i = pre.findIndex((e) => isObj(e) && Array.isArray(e.hooks) && e.hooks.some(isOurs));
   let next;
-  if (i >= 0) {
+  if (i < 0) next = [...pre, want];
+  else if (pre[i].hooks.every(isOurs)) {
+    // our own entry: unchanged when it already matches, else updated in place (moved project, older matcher)
     const e = pre[i];
-    const same = e.matcher === CODEX_MATCHER && e.hooks.every((h) => !isOurs(h) || (h.command === command && h.commandWindows === command));
-    if (same) return { text, changed: false };
-    const upd = { ...e, matcher: CODEX_MATCHER, hooks: e.hooks.map((h) => (isOurs(h) ? { ...h, command, commandWindows: command } : h)) };
-    next = pre.map((x, j) => (j === i ? upd : x));
-  } else next = [...pre, want];
+    if (e.matcher === CODEX_MATCHER && e.hooks.length === 1 && e.hooks[0].command === command && e.hooks[0].commandWindows === command) return { text, changed: false };
+    next = pre.map((x, j) => (j === i ? { ...e, matcher: CODEX_MATCHER, hooks: [{ ...e.hooks[0], command, commandWindows: command }] } : x));
+  } else {
+    // our handler shares an entry with the user's hooks: take ours out (their matcher stays) and add our own entry
+    next = pre.map((x, j) => (j === i ? { ...x, hooks: x.hooks.filter((h) => !isOurs(h)) } : x));
+    next.push(want);
+  }
   return { text: `${JSON.stringify({ ...obj, hooks: { ...hooks, PreToolUse: next } }, null, 2)}\n`, changed: true };
 }

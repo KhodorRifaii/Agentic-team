@@ -138,3 +138,17 @@ test('mergeCodexHook refuses a file it cannot read safely, naming .codex/hooks.j
   assert.throws(() => mergeCodexHook('{"hooks":{"PreToolUse":{}}}', cmd), /must be an array/);
   assert.equal(mergeCodexHook('  \n', cmd).changed, true, 'an empty file counts as none');
 });
+
+test('mergeCodexHook never rewrites or widens a user hook (inspection findings)', () => {
+  const cmd = 'node "/w/p/.agentic-team/bin/hooks/codex-hook.mjs"';
+  const mention = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo .agentic-team/bin/hooks/codex-hook.mjs' }] };
+  const a = JSON.parse(mergeCodexHook(JSON.stringify({ hooks: { PreToolUse: [mention] } }), cmd).text);
+  assert.deepEqual(a.hooks.PreToolUse[0], mention, 'a command that only mentions the path is not ours');
+  assert.equal(a.hooks.PreToolUse.length, 2);
+  const shared = { matcher: 'Bash', hooks: [{ type: 'command', command: 'python3 policy.py' }, { type: 'command', command: 'node "/old/p/.agentic-team/bin/hooks/codex-hook.mjs"' }] };
+  const b = JSON.parse(mergeCodexHook(JSON.stringify({ hooks: { PreToolUse: [shared] } }), cmd).text);
+  assert.deepEqual(b.hooks.PreToolUse[0], { matcher: 'Bash', hooks: [shared.hooks[0]] }, 'user hook keeps its matcher; ours leaves the shared entry');
+  assert.deepEqual(b.hooks.PreToolUse[1], codexEntry(cmd));
+  const again = mergeCodexHook(JSON.stringify(b), cmd);
+  assert.equal(again.changed, false);
+});
