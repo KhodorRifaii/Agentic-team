@@ -290,3 +290,17 @@ test('manager may not write memory.json or the shared rules (it would widen its 
   ok(decide(write('manager', '/p/.agentic-team/board.md'), P()));
   ok(decide(write('manager', '/p/.agentic-team/lessons/manager.md'), P()));
 });
+
+test('the git push rule stays fast on long paths and repeated options (no catastrophic backtracking)', () => {
+  const slow = [`git -C C:${'\\seg'.repeat(26)} status`, `git -C ${'\\'.repeat(40)}x log`, `git -C C:${'\\seg'.repeat(26)} push`,
+    `git ${'-C a '.repeat(40)}status`, `git ${'-c -x '.repeat(40)}status`, `git ${'--a=x" '.repeat(30)}status`, `git ${'"-C" "a b" '.repeat(40)}status`];
+  for (const cmd of slow) {
+    const t0 = process.hrtime.bigint();
+    decide(bash('ai-engineer', cmd), P());
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 100, `${ms.toFixed(1)} ms for ${cmd.slice(0, 40)}...`);
+  }
+  no(decide(bash('ai-engineer', `git -C C:${'\\seg'.repeat(26)} push`), P()), /git push/);
+  ok(decide(bash('ai-engineer', `git -C C:${'\\seg'.repeat(26)} status`), P()));
+  no(decide(bash('ai-engineer', 'git -C "a b" -c user.name=x --no-pager push'), P()), /git push/);
+});
