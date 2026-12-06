@@ -435,7 +435,7 @@ export async function main(argv, io) {
     const found = MEMORY_FILES.map((parts) => path.join(TARGET, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
     const C = found || path.join(TARGET, 'CLAUDE.md');
     if (isLink(A, pathEnv)) {
-      say(`kept       ${show(A)} (a link; the charter was not written through it, and no import was added)`);
+      say(`kept       ${show(A)} (a link; the charter was not written through it, and no import was added: replace the link with a real AGENTS.md, or copy the block by hand)`);
       return;
     }
     writeBlock(A, charterText(), CHARTER_MARKERS, 'team charter block');

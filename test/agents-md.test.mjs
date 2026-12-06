@@ -151,6 +151,7 @@ test('agents-md: an AGENTS.md that is a link is kept, never written through; no 
   assert.equal(read(other), 'x\n');
   assert.equal(read(path.join(t, 'CLAUDE.md')), '# Notes\n');
   assert.match(r.out, /kept\s+\S*AGENTS\.md \(a link; the charter was not written/);
+  assert.match(r.out, /replace the link with a real AGENTS\.md, or copy the block by hand/);
 });
 
 test('agents-md: any other symlinked CLAUDE.md is refused with the --no-agents-md hint', POSIX, async () => {
