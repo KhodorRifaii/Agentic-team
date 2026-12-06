@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-06
+
+Third release. Other coding tools (the `AGENTS.md` charter, generated agent files for Codex and Antigravity, a guardrail hook shim for Codex), a harder guard, and refusals that say what was blocked, why, and what to report. Outside Claude Code only one role-identity run in Antigravity was done; nothing else in this release was live-tested in another tool.
+
 ### Added
 
 - Other coding tools (2026-12-06). Everything here is generated only; one headless `qa-engineer` run in Antigravity checked role identity only (see `docs/tool-facts.md`).
@@ -13,6 +17,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
   - `docs/tool-facts.md`: what each of 10 tools reads, with sources, read dates and UNVERIFIED marks, checked by the validator; plus one offline Codex prompt render (not a live run).
   - Codex guardrail hook: with `--tools codex` (not with `--no-hooks`) the installer copies `codex-hook.mjs` next to the guard and merges one PreToolUse entry (`Bash|apply_patch`) into `.codex/hooks.json`, keeping other hooks. The shim checks every path an `apply_patch` touches and refuses a patch it cannot read for roles with write limits. It can tell roles apart only in subagents Codex spawns: the 0.171.0 release schema and source send `agent_type` (the role, or `default`) for those and nothing for the main session; not in the docs and not live-tested (UNVERIFIED). Indented patch headers, patches run through the shell (for roles with write limits only in the one heredoc shape Codex intercepts; any other shell form is refused), linked git worktrees and POSIX paths with a backslash are handled. Antigravity and Gemini CLI get no hook: their hook input names no agent.
   - The skills CLI pin stays at 1.10.0 (1.10.1 read, not adopted); `claude plugin validate --strict` passes on 2.1.337.
+  - README: an Other coding tools table with what each tool gets and what has been run, and a What changed in 0.3.0 section. `docs/tool-facts.md` records that Gemini CLI's free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18 (its README, read 2026-12-06).
 
 ### Security
 
@@ -24,6 +29,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 ### Changed
 
 - Guardrail refusals, from the Claude hook and the Codex shim alike, now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that routing around a refusal counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, report it as `Rule break: ...` (or `Guard false block: ...` when the call only mentioned the words, then reword); the manager records rule breaks in the role's lessons and QA fails a refusal that was routed around.
+- The installer help, the generated files and the `AGENTS.md` charter now state the same status: one Antigravity role-identity run, nothing else live-tested outside Claude Code. Generated Codex files say the guardrail hook may run there (UNVERIFIED, only for subagents Codex spawns); Antigravity files say it does not run.
+
+### Known limits
+
+- The Codex hook shim never checks the main Codex session (only spawned subagents carry the role, by Codex 0.171.0's source, not its docs). Its Windows command has not run. Not live-tested.
+- The builder rules look at most 32 options or words ahead of `git push` or `npm publish`.
+- CI: all five jobs (Linux and Windows on Node 22 and 24, macOS on Node 22) passed tests, the validator and the selftest in run 47679918338 on commit 5569734. Nothing was tried by hand on a real Windows machine.
 
 ## [0.2.0] - 2026-12-03
 
