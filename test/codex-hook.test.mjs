@@ -1,0 +1,96 @@
+// Codex shim around the guardrail: Codex PreToolUse input -> guard decisions -> exit code.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { toGuardInputs, decideCodex, projectDirFor, patchPaths } from '../scripts/hooks/codex-hook.mjs';
+import { ROOT, tmpDir } from './helpers.mjs';
+
+const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
+const bash = (role, command, extra = {}) => ({ hook_event_name: 'PreToolUse', cwd: '/p', tool_name: 'Bash', tool_input: { command }, ...(role ? { agent_type: role } : {}), ...extra });
+const patch = (role, body, cwd = '/p') => ({ hook_event_name: 'PreToolUse', cwd, tool_name: 'apply_patch', tool_input: { command: `*** Begin Patch\n${body}\n*** End Patch\n` }, ...(role ? { agent_type: role } : {}) });
+const ok = (d) => assert.equal(d.allow, true, d.reason);
+const no = (d, re) => { assert.equal(d.allow, false); if (re) assert.match(d.reason, re); };
+
+test('Bash: string, array and cmd commands become one guard input with the role', () => {
+  assert.deepEqual(toGuardInputs(bash('ai-engineer', 'npm test'), path.posix), [{ tool_name: 'Bash', tool_input: { command: 'npm test' }, agent_type: 'ai-engineer' }]);
+  assert.equal(toGuardInputs(bash('ai-engineer', ['bash', '-lc', 'npm test']), path.posix)[0].tool_input.command, 'bash -lc npm test');
+  const ex = { hook_event_name: 'PreToolUse', cwd: '/p', tool_name: 'Bash', tool_input: { cmd: 'npm test' }, agent_type: 'ai-engineer' };
+  assert.equal(toGuardInputs(ex, path.posix)[0].tool_input.command, 'npm test');
+  assert.equal(toGuardInputs(bash('ai-engineer', 42), path.posix)[0].tool_input.command, '');
+});
+
+test('builders may not push from Codex; other roles and other commands pass', () => {
+  no(decideCodex(bash('ai-engineer', 'git push origin main'), P()), /git push/);
+  no(decideCodex(bash('prompt-engineer', ['bash', '-lc', 'npm publish']), P()), /npm publish/);
+  ok(decideCodex(bash('ai-engineer', 'node --test'), P()));
+  ok(decideCodex(bash('qa-engineer', 'git push'), P()));
+});
+
+test('apply_patch: every Add, Update, Delete and Move path is checked; one bad path refuses the patch', () => {
+  assert.deepEqual(patchPaths('*** Begin Patch\r\n*** Add File: a.md\r\n+x\r\n*** Update File: src/b.js\n*** Move to: src/c.js\n@@\n*** Delete File: /abs/d.txt\n*** End Patch'), ['a.md', 'src/b.js', 'src/c.js', '/abs/d.txt']);
+  const ins = toGuardInputs(patch('marketing-specialist', '*** Add File: drafts/a.md\n+hi'), path.posix);
+  assert.deepEqual(ins, [{ tool_name: 'Write', tool_input: { file_path: '/p/drafts/a.md' }, agent_type: 'marketing-specialist' }]);
+  ok(decideCodex(patch('marketing-specialist', '*** Add File: drafts/a.md\n+hi'), P()));
+  no(decideCodex(patch('marketing-specialist', '*** Add File: drafts/a.md\n+hi\n*** Update File: README.md\n@@\n-a\n+b'), P()), /drafts/);
+  no(decideCodex(patch('marketing-specialist', '*** Update File: drafts/a.md\n*** Move to: README.md'), P()), /drafts/);
+  no(decideCodex(patch('qa-engineer', '*** Update File: src/app.js\n@@\n-a\n+b'), P()), /never edits/);
+  no(decideCodex(patch('manager', '*** Delete File: src/app.js'), P()), /state folder/);
+  ok(decideCodex(patch('manager', '*** Add File: .agentic-team/briefs/T1.md\n+x'), P()));
+});
+
+test('apply_patch: relative paths resolve against the Codex cwd, not the project root', () => {
+  // Codex started in /p/drafts: "a.md" is /p/drafts/a.md
+  ok(decideCodex(patch('marketing-specialist', '*** Add File: a.md\n+x', '/p/drafts'), P()));
+  no(decideCodex(patch('marketing-specialist', '*** Add File: drafts/a.md\n+x', '/p/src'), P()), /drafts/);
+});
+
+test('apply_patch whose paths cannot be read: refused for roles with write limits, allowed for builders', () => {
+  for (const role of ['qa-engineer', 'marketing-specialist', 'manager']) no(decideCodex(patch(role, 'garbage'), P()), /cannot be read/);
+  no(decideCodex({ tool_name: 'apply_patch', tool_input: 'x', agent_type: 'qa-engineer', cwd: '/p' }, P()), /cannot be read/);
+  const d = decideCodex(patch('ai-engineer', 'garbage'), P());
+  ok(d);
+  assert.match(d.notes.join('\n'), /without a path/);
+});
+
+test('no agent_type: allowed with the role-unknown note; other tools and bad input are allowed', () => {
+  const d = decideCodex(bash(null, 'git push'), P());
+  ok(d);
+  assert.match(d.notes.join('\n'), /role unknown/);
+  const e = decideCodex(bash('', 'git push'), P());
+  ok(e);
+  assert.deepEqual(toGuardInputs({ tool_name: 'update_plan', tool_input: {}, agent_type: 'qa-engineer' }, path.posix), []);
+  const u = decideCodex({ tool_name: 'update_plan', tool_input: {}, agent_type: 'qa-engineer' }, P());
+  ok(u);
+  assert.deepEqual(u.notes, []);
+  ok(decideCodex(null, P()));
+  ok(decideCodex({ tool_name: 'apply_patch', tool_input: 'x' }, P()), 'no role: allowed');
+});
+
+test('projectDirFor: the installed shim finds its project even from a subfolder', () => {
+  const proj = path.join('/w', 'my proj');
+  assert.equal(projectDirFor(path.join(proj, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs'), { cwd: path.join(proj, 'src') }, path), proj);
+  assert.equal(projectDirFor(path.join(ROOT, 'scripts', 'hooks', 'codex-hook.mjs'), { cwd: '/elsewhere' }, path), path.resolve('/elsewhere'));
+  assert.equal(projectDirFor(path.join(ROOT, 'scripts', 'hooks', 'codex-hook.mjs'), {}, path), process.cwd());
+});
+
+test('process: a refusal exits 2 with the reason on stderr; bad JSON exits 0 with a note', () => {
+  const proj = tmpDir();
+  const hooks = path.join(proj, '.agentic-team', 'bin', 'hooks');
+  fs.mkdirSync(hooks, { recursive: true });
+  fs.mkdirSync(path.join(proj, '.agentic-team', 'bin', 'lib'), { recursive: true });
+  for (const f of ['guard.mjs', 'codex-hook.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'hooks', f), path.join(hooks, f));
+  for (const f of ['paths.mjs', 'memory.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', f), path.join(proj, '.agentic-team', 'bin', 'lib', f));
+  const sub = path.join(proj, 'src');
+  fs.mkdirSync(sub);
+  const run = (input) => spawnSync(process.execPath, [path.join(hooks, 'codex-hook.mjs')], { input, cwd: sub, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+  const refused = run(JSON.stringify(patch('marketing-specialist', '*** Add File: notes.md\n+x', sub)));
+  assert.equal(refused.status, 2, refused.stderr);
+  assert.match(refused.stderr, /Agentic-team guardrail: .*drafts/);
+  const allowed = run(JSON.stringify(patch('marketing-specialist', '*** Add File: ../drafts/a.md\n+x', sub)));
+  assert.equal(allowed.status, 0, allowed.stderr);
+  const bad = run('{not json');
+  assert.equal(bad.status, 0);
+  assert.match(bad.stderr, /not valid JSON; allowed/);
+});

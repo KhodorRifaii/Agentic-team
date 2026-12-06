@@ -1,0 +1,103 @@
+#!/usr/bin/env node
+// Codex PreToolUse shim around the guardrail (guard.mjs). Node, no dependencies.
+//
+// Codex sends one JSON object on stdin (https://developers.openai.com/codex/hooks):
+// `tool_name` is `Bash` for shell commands and unified exec, `apply_patch` for file edits,
+// and both put their input in `tool_input.command`. This shim turns that into the inputs
+// decide() reads (Bash, or one Write per file the patch touches) and blocks by exiting 2
+// with the reason on stderr, which the Codex docs list as a PreToolUse block.
+//
+// UNVERIFIED: the Codex docs list `agent_type` only for SubagentStart and SubagentStop. The
+// PreToolUse schema on Codex's main branch has an optional `agent_type`; whether a release
+// sends it, with the role name from the agent file, was not checked. Without it every call
+// is allowed with a note, as in a plain Claude session. Same failure policy as guard.mjs:
+// anything unreadable is allowed (fail open).
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { decide, realEnvFor, WRITE_LIMITED_ROLES } from './guard.mjs';
+
+const HEADER = /^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/;
+
+// File paths named by an apply_patch text, in order.
+export function patchPaths(text) {
+  if (typeof text !== 'string') return [];
+  const out = [];
+  for (const line of text.split(/\r?\n/)) {
+    const m = HEADER.exec(line);
+    if (m && m[1].trim()) out.push(m[1].trim());
+  }
+  return out;
+}
+
+const roleOf = (input) => (typeof input.agent_type === 'string' && input.agent_type ? input.agent_type : undefined);
+const withRole = (obj, role) => (role === undefined ? obj : { ...obj, agent_type: role });
+
+// Codex PreToolUse input -> the guard inputs decide() reads ([] for tools the guard ignores).
+export function toGuardInputs(input, p = path) {
+  if (!input || typeof input !== 'object') return [];
+  const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
+  const role = roleOf(input);
+  if (input.tool_name === 'Bash') {
+    let command = '';
+    if (typeof ti.command === 'string') command = ti.command;
+    else if (Array.isArray(ti.command) && ti.command.every((x) => typeof x === 'string')) command = ti.command.join(' ');
+    else if (typeof ti.cmd === 'string') command = ti.cmd;
+    return [withRole({ tool_name: 'Bash', tool_input: { command } }, role)];
+  }
+  if (input.tool_name === 'apply_patch') {
+    const cwd = typeof input.cwd === 'string' && input.cwd ? input.cwd : null;
+    const files = patchPaths(ti.command);
+    if (!files.length) return [withRole({ tool_name: 'Write', tool_input: {} }, role)];
+    return files.map((f) => withRole({ tool_name: 'Write', tool_input: { file_path: cwd && !p.isAbsolute(f) ? p.resolve(cwd, f) : f } }, role));
+  }
+  return [];
+}
+
+// { allow, reason?, notes[] }: the first refusal wins.
+export function decideCodex(input, env) {
+  if (!input || typeof input !== 'object') return { allow: true, notes: ['codex-hook: no hook input; allowed'] };
+  const role = (roleOf(input) || '').replace(/^agentic-team:/, '');
+  const notes = [];
+  if (input.tool_name === 'apply_patch' && WRITE_LIMITED_ROLES.has(role)) {
+    const ti = input.tool_input && typeof input.tool_input === 'object' ? input.tool_input : {};
+    if (!patchPaths(ti.command).length) return { allow: false, reason: `${role} may not apply a patch whose file paths cannot be read`, notes };
+  }
+  for (const gi of toGuardInputs(input, env.path)) {
+    const d = decide(gi, env);
+    if (d.note) notes.push(d.note);
+    if (!d.allow) return { allow: false, reason: d.reason, notes };
+  }
+  return { allow: true, notes };
+}
+
+// The installer puts this file in <project>/.agentic-team/bin/hooks/, so the project is
+// found from the script's own place, not from the Codex cwd (which may be a subfolder).
+// Run from anywhere else (the repo copy, by hand): the cwd, as guard.mjs does.
+export function projectDirFor(scriptPath, input, p = path) {
+  const hooks = p.dirname(scriptPath);
+  const bin = p.dirname(hooks);
+  const team = p.dirname(bin);
+  if (p.basename(hooks) === 'hooks' && p.basename(bin) === 'bin' && p.basename(team) === '.agentic-team') return p.dirname(team);
+  return p.resolve((input && typeof input.cwd === 'string' && input.cwd) || process.cwd());
+}
+
+function isMain(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false;
+  try { return fs.realpathSync(argv1) === fileURLToPath(metaUrl); } catch { return false; }
+}
+
+if (isMain(import.meta.url)) {
+  let input = null;
+  try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { process.stderr.write('codex-hook: hook input is not valid JSON; allowed\n'); process.exit(0); }
+  try {
+    const project = projectDirFor(fileURLToPath(import.meta.url), input);
+    const d = decideCodex(input, realEnvFor(input, { CLAUDE_PROJECT_DIR: project }));
+    for (const n of d.notes) process.stderr.write(`${n}\n`);
+    if (!d.allow) { process.stderr.write(`Agentic-team guardrail: ${d.reason}\n`); process.exit(2); }
+    process.exit(0);
+  } catch (e) {
+    process.stderr.write(`codex-hook: internal error (${e && e.message}); allowed\n`);
+    process.exit(0);
+  }
+}

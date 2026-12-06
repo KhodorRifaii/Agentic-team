@@ -20,6 +20,9 @@ import { resolveStateDir } from '../lib/memory.mjs';
 const WRITE_TOOLS = new Set(['Write', 'Edit', 'MultiEdit', 'NotebookEdit']);
 // Folders qa-engineer may write to, relative to the project, besides the OS temp folder.
 export const QA_WRITE_DIRS = ['tmp', 'build', 'dist', 'out', 'coverage', '.agentic-team/tmp'];
+// Roles whose writes decide() limits (one branch each below); every other role may write.
+// The Codex shim uses it to refuse a patch whose paths it cannot read. A test keeps it in step.
+export const WRITE_LIMITED_ROLES = new Set(['manager', 'marketing-specialist', 'qa-engineer']);
 // Bash patterns the builders may not run.
 // Known false blocks (documented in docs/troubleshooting.md): text that only mentions a
 // push, such as `echo git push` or `git log --grep="git push"`, and `git push --dry-run`.
