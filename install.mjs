@@ -415,6 +415,21 @@ export async function main(argv, io) {
   // .claude/CLAUDE.md, then CLAUDE.local.md): with none, Claude Code 2.1.277 and later reads
   // AGENTS.md directly (memory docs), so no new file is created.
   const MEMORY_FILES = [['CLAUDE.md'], ['.claude', 'CLAUDE.md'], ['CLAUDE.local.md']];
+  // The nearest memory file above TARGET, walking up to the file system root, or only up to
+  // the home folder when TARGET is inside it. In the home folder itself, .claude/CLAUDE.md is
+  // the user's own file, which does not stop Claude Code from reading AGENTS.md.
+  const parentMemoryFile = () => {
+    const underHome = homedir && inside(homedir, TARGET) !== null;
+    let d = path.dirname(TARGET);
+    while (true) {
+      const atHome = homedir && samePath(d, homedir, pathEnv);
+      const names = atHome ? [['CLAUDE.md'], ['CLAUDE.local.md']] : MEMORY_FILES;
+      const hit = names.map((parts) => path.join(d, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
+      if (hit) return hit;
+      if ((underHome && atHome) || path.dirname(d) === d) return null;
+      d = path.dirname(d);
+    }
+  };
   const agentsMdBlocks = () => {
     const A = path.join(TARGET, 'AGENTS.md');
     const found = MEMORY_FILES.map((parts) => path.join(TARGET, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
@@ -433,7 +448,14 @@ export async function main(argv, io) {
         return;
       }
     }
-    if (!found) { say(`skipped    ${show(C)} (none exists; Claude Code 2.1.277 and later reads AGENTS.md directly)`); return; }
+    if (!found) {
+      // Claude Code also counts a memory file in any folder above the project; then it reads
+      // that file instead of AGENTS.md, so the project gets its own CLAUDE.md with the import.
+      const parent = parentMemoryFile();
+      if (!parent) { say(`skipped    ${show(C)} (none exists here or in a parent folder; Claude Code 2.1.277 and later reads AGENTS.md directly)`); return; }
+      writeBlock(C, importBlock('AGENTS.md'), IMPORT_MARKERS, `AGENTS.md import; ${show(parent)} in a parent folder would hide AGENTS.md`, 'AGENTS.md');
+      return;
+    }
     const rel = path.relative(path.dirname(C), A).split(path.sep).join('/');
     writeBlock(C, importBlock(rel), IMPORT_MARKERS, 'AGENTS.md import', rel);
   };

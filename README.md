@@ -34,7 +34,7 @@ What lands in your project:
 
 ```text
 my-project/
-├── AGENTS.md            team charter block for tools that read AGENTS.md; an existing CLAUDE.md gets one line importing it
+├── AGENTS.md            team charter block for tools that read AGENTS.md; CLAUDE.md gets an import line if one exists here or above
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
 │   ├── skills/          assemble and new-agent

@@ -8,20 +8,22 @@ import { main } from '../install.mjs';
 import { IMPORT_BLOCK, IMPORT_LINE, CHARTER_MARKERS } from '../scripts/lib/charter.mjs';
 import { ROOT, tmpDir } from './helpers.mjs';
 
-async function run(args) {
+async function run(args, over = {}) {
   const outLines = [];
   const errLines = [];
   const io = {
     out: (s) => outLines.push(s), err: (s) => errLines.push(s), env: {}, platform: process.platform,
     homedir: tmpDir('agentic-home-'), spawn: () => { throw new Error('runner must not be called'); },
-    execPath: process.execPath, stdin: Readable.from([]), nodeVersion: '22.20.0', src: ROOT,
+    execPath: process.execPath, stdin: Readable.from([]), nodeVersion: '22.20.0', src: ROOT, ...over,
   };
   let code;
   try { code = await main(args, io); } catch (e) { if (typeof e.code === 'number') code = e.code; else throw e; }
   return { code, out: outLines.join('\n'), err: errLines.join('\n') };
 }
 const read = (p) => fs.readFileSync(p, 'utf8');
-const install = (t, ...more) => run(['--all', '--no-skills', '--target', t, ...more]);
+// The home folder is the temp root above t, so the walk for a parent memory file stops there
+// and a memory file of the person running the tests can never count.
+const install = (t, ...more) => run(['--all', '--no-skills', '--target', t, ...more], { homedir: path.dirname(t) });
 
 test('agents-md: a fresh install creates AGENTS.md with the charter and no memory file', async () => {
   const t = tmpDir();
@@ -31,7 +33,7 @@ test('agents-md: a fresh install creates AGENTS.md with the charter and no memor
   assert.ok(a.startsWith(`<!-- ${CHARTER_MARKERS.start} -->`));
   for (const role of ['manager', 'ai-engineer', 'qa-engineer', 'marketing-specialist', 'prompt-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
   for (const f of ['CLAUDE.md', 'CLAUDE.local.md', path.join('.claude', 'CLAUDE.md')]) assert.ok(!fs.existsSync(path.join(t, f)), `${f} is not created`);
-  assert.match(r.out, /skipped\s+\S*CLAUDE\.md \(none exists; Claude Code 2\.1\.277 and later reads AGENTS\.md directly\)/);
+  assert.match(r.out, /skipped\s+\S*CLAUDE\.md \(none exists here or in a parent folder; Claude Code 2\.1\.277 and later reads AGENTS\.md directly\)/);
   // a second run changes nothing
   const r2 = await install(t);
   assert.equal(r2.code, 0, r2.err);
@@ -180,8 +182,8 @@ test('agents-md: --dry-run writes nothing; --no-agents-md, --global and --state-
 
 test('agents-md: adding one role later keeps the roles installed before in the charter', async () => {
   const t = tmpDir();
-  assert.equal((await run(['manager', 'ai-engineer', '--no-skills', '--target', t])).code, 0);
-  assert.equal((await run(['qa-engineer', '--no-skills', '--target', t])).code, 0);
+  assert.equal((await run(['manager', 'ai-engineer', '--no-skills', '--target', t], { homedir: path.dirname(t) })).code, 0);
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', t], { homedir: path.dirname(t) })).code, 0);
   const a = read(path.join(t, 'AGENTS.md'));
   for (const role of ['manager', 'ai-engineer', 'qa-engineer']) assert.ok(a.includes(`| \`${role}\` |`), role);
   assert.ok(!a.includes('| `prompt-engineer` |'));
@@ -202,4 +204,39 @@ test('agents-md: a read-only AGENTS.md or memory file stops the install in the c
     assert.deepEqual(fs.readdirSync(t), [name], `${name}: no half-finished install`);
     assert.equal(read(path.join(t, name)), '# Mine\n');
   }
+});
+
+test('agents-md: a memory file in a parent folder gets a project CLAUDE.md with the import', async () => {
+  for (const parts of [['CLAUDE.md'], ['.claude', 'CLAUDE.md'], ['CLAUDE.local.md']]) {
+    const home = tmpDir();
+    const mono = path.join(home, 'mono');
+    fs.mkdirSync(path.join(mono, ...parts.slice(0, -1)), { recursive: true });
+    fs.writeFileSync(path.join(mono, ...parts), '# Monorepo\n');
+    const app = path.join(mono, 'app');
+    fs.mkdirSync(app);
+    const r = await run(['--all', '--no-skills', '--target', app], { homedir: home });
+    assert.equal(r.code, 0, r.err);
+    assert.equal(read(path.join(app, 'CLAUDE.md')), IMPORT_BLOCK, parts.join('/'));
+    assert.ok(r.out.includes(path.join(mono, ...parts)) || r.out.includes(['~', 'mono', ...parts].join(path.sep)), `names the parent file: ${r.out}`);
+    assert.equal(read(path.join(mono, ...parts)), '# Monorepo\n', 'the parent file is not touched');
+  }
+});
+
+test('agents-md: no memory file at any level up to the home folder means skipped; the walk stops at home', async () => {
+  const base = tmpDir();
+  const home = path.join(base, 'home');
+  fs.mkdirSync(path.join(home, 'p', 'q'), { recursive: true });
+  fs.writeFileSync(path.join(base, 'CLAUDE.md'), '# above home: not looked at\n');
+  fs.mkdirSync(path.join(home, '.claude'));
+  fs.writeFileSync(path.join(home, '.claude', 'CLAUDE.md'), '# the user file: does not count\n');
+  const t = path.join(home, 'p', 'q');
+  const r = await run(['--all', '--no-skills', '--target', t], { homedir: home });
+  assert.equal(r.code, 0, r.err);
+  assert.ok(!fs.existsSync(path.join(t, 'CLAUDE.md')));
+  assert.match(r.out, /skipped\s+\S*CLAUDE\.md \(none exists/);
+  // a CLAUDE.md in the home folder itself is an ancestor and counts
+  fs.writeFileSync(path.join(home, 'CLAUDE.md'), '# home\n');
+  const r2 = await run(['--all', '--no-skills', '--target', t], { homedir: home });
+  assert.equal(r2.code, 0, r2.err);
+  assert.equal(read(path.join(t, 'CLAUDE.md')), IMPORT_BLOCK);
 });
