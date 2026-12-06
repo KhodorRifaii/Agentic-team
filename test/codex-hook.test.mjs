@@ -161,3 +161,44 @@ test('apply_patch headers indented with space, tab, NBSP or U+0085 are read, as 
   }
   assert.deepEqual(patchPaths('*** Update File: a.md \u0085'), ['a.md']);
 });
+
+test('projectDirFor: from a linked worktree or copy, the nearest installed shim above the Codex cwd wins (review 2)', () => {
+  const root = tmpDir();
+  const shimIn = (d) => { const h = path.join(d, '.agentic-team', 'bin', 'hooks'); fs.mkdirSync(h, { recursive: true }); fs.writeFileSync(path.join(h, 'codex-hook.mjs'), ''); return path.join(h, 'codex-hook.mjs'); };
+  const main = path.join(root, 'main');
+  const wt = path.join(root, 'wt');
+  const mainShim = shimIn(main);
+  shimIn(wt);
+  fs.mkdirSync(path.join(wt, 'src', 'sub'), { recursive: true });
+  assert.equal(projectDirFor(mainShim, { cwd: path.join(wt, 'src', 'sub') }), wt);
+  assert.equal(projectDirFor(mainShim, { cwd: wt }), wt);
+  const plain = path.join(root, 'plain');
+  fs.mkdirSync(plain);
+  assert.equal(projectDirFor(mainShim, { cwd: plain }), main, 'no install above the cwd: the script location');
+  assert.equal(projectDirFor(mainShim, { cwd: 'relative/dir' }), main, 'a relative cwd is not walked');
+  // a worktree without its own install (bin/ not committed) keeps the main checkout
+  const wt2 = path.join(root, 'wt2');
+  fs.mkdirSync(path.join(wt2, '.agentic-team'), { recursive: true });
+  assert.equal(projectDirFor(mainShim, { cwd: wt2 }), main);
+});
+
+test('process: the main checkout\'s hook command, run from a worktree, applies the worktree\'s folders', () => {
+  const root = tmpDir();
+  const mk = (d) => {
+    const hooks = path.join(d, '.agentic-team', 'bin', 'hooks');
+    fs.mkdirSync(hooks, { recursive: true });
+    fs.mkdirSync(path.join(d, '.agentic-team', 'bin', 'lib'), { recursive: true });
+    for (const f of ['guard.mjs', 'codex-hook.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'hooks', f), path.join(hooks, f));
+    for (const f of ['paths.mjs', 'memory.mjs']) fs.copyFileSync(path.join(ROOT, 'scripts', 'lib', f), path.join(d, '.agentic-team', 'bin', 'lib', f));
+    return path.join(hooks, 'codex-hook.mjs');
+  };
+  const mainShim = mk(path.join(root, 'main'));
+  const wt = path.join(root, 'wt');
+  mk(wt);
+  const run = (input) => spawnSync(process.execPath, [mainShim], { input: JSON.stringify(input), cwd: wt, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
+  assert.equal(run(patch('manager', '*** Add File: .agentic-team/board.md\n+x', wt)).status, 0);
+  assert.equal(run(patch('qa-engineer', '*** Add File: tmp/n.txt\n+x', wt)).status, 0);
+  assert.equal(run(patch('marketing-specialist', '*** Add File: drafts/p.md\n+x', wt)).status, 0);
+  // (QA is not used for the refusal: the test project sits in the OS temp folder, where QA may write)
+  assert.equal(run(patch('marketing-specialist', '*** Update File: src/app.js\n@@\n-a\n+b', wt)).status, 2);
+});

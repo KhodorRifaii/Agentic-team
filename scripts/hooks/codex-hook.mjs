@@ -74,10 +74,17 @@ export function decideCodex(input, env) {
   return { allow: true, notes };
 }
 
-// The installer puts this file in <project>/.agentic-team/bin/hooks/, so the project is
-// found from the script's own place, not from the Codex cwd (which may be a subfolder).
+// The project: the nearest folder at or above the Codex cwd that holds an installed shim
+// (a linked git worktree, where Codex may run the main checkout's hook, or a copy of the
+// project). Else the folder the installer put this file in (<project>/.agentic-team/bin/hooks/).
 // Run from anywhere else (the repo copy, by hand): the cwd, as guard.mjs does.
-export function projectDirFor(scriptPath, input, p = path) {
+export function projectDirFor(scriptPath, input, p = path, f = fs) {
+  if (input && typeof input.cwd === 'string' && p.isAbsolute(input.cwd)) {
+    for (let d = p.resolve(input.cwd); ; d = p.dirname(d)) {
+      try { if (f.statSync(p.join(d, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')).isFile()) return d; } catch { /* keep looking */ }
+      if (p.dirname(d) === d) break;
+    }
+  }
   const hooks = p.dirname(scriptPath);
   const bin = p.dirname(hooks);
   const team = p.dirname(bin);
