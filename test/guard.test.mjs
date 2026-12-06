@@ -341,3 +341,19 @@ test('every refusal says what was blocked, why, and that it is a rule break with
     assert.match(m, /agent-rules\.md section 9/);
   }
 });
+
+test('git push rule: a table of global-option forms, blocked or allowed as main did, plus forms main missed (review B1)', () => {
+  const cases = [
+    ['git push', 1], ['git push origin main', 1], ['git -C dir push', 1], ['git -C "a b" push', 1], ["git -C 'a b' push", 1],
+    ['git -C a\\ b push', 1], ['git -c x=y push', 1], ['git -c "x=y z" push', 1], ['git --git-dir=.git push', 1],
+    ['git --git-dir=".git" push', 1], ["git --git-dir='/x y' push", 1], ['git --work-tree=/w --git-dir=/g push', 1],
+    ['git "-C" dir push', 1], ['GIT push', 1], ['git -C C:\\a\\b push', 1], ['git --no-pager push', 1], ['git -P push', 1],
+    ['git -c core.sshCommand="ssh -i k" push', 1], ['git --exec-path=/x push', 1], ['git -C dir -c a=b --no-pager push', 1],
+    ['git --namespace="a b" push', 1], ['git -C "$D" push', 1], ['git -C $(pwd) push', 1], ['git -C=dir push', 1],
+    ['git status', 0], ['git log --grep push', 0], ['git pushd', 0], ['echo git', 0],
+  ];
+  for (const [cmd, blocked] of cases) {
+    const d = decide(bash('ai-engineer', cmd), P());
+    assert.equal(d.allow, !blocked, `${blocked ? 'should block' : 'should allow'}: ${cmd}`);
+  }
+});
