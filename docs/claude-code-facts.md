@@ -221,6 +221,8 @@ The directory also runs a safety scan and a policy review that this command does
 
 The icon warning is one of the checks for Anthropic's directory listing ("These plugin directory checks do not change the result below"). No icon was added: the listing is not planned, and the docs say the first icon becomes the listing icon only once. An earlier run also printed advice that the README had no marketplace install line; the README plugin section now has one.
 
+Re-run on 2026-12-06 with Claude Code 2.1.337: `claude plugin validate --strict .` still exits 0. It now also lists the guardrail hook under "Provides" and prints two plugin-directory warnings: the same ICON_MISSING, and ARCHIVE_OS_METADATA_FILE for a `.DS_Store` file in the local folder. That file is not committed (`git ls-files` does not list it; `.gitignore` names it), so a git checkout does not contain it. With `--profile directory --strict` the command exits 1 on these two warnings. The `engines` pin stays at the tested 2.1.334: a validate run is not a functional test.
+
 ## 10. Model per job (read and tested 2026-12-02, Claude Code 2.1.334)
 
 Source: https://code.claude.com/docs/en/sub-agents (Supported frontmatter fields; Choose a model).

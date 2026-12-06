@@ -4,6 +4,15 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Other coding tools (2026-12-06). Everything here is generated only: nothing was live-tested in Codex, Antigravity or any tool other than Claude Code.
+  - AGENTS.md charter: project installs write the team charter (roles, shared rules, how to start a role) as a marked block in `AGENTS.md`; the rest of the file is kept byte for byte. `--no-agents-md` skips it; `--global` and `--state-only` never write it. A linked `AGENTS.md` is kept, never written through; bad markers, other links, folders, non-UTF-8 or read-only files stop the install before anything is written.
+  - Import walk-up rule: a marked `@AGENTS.md` import goes into the first existing `CLAUDE.md`, `.claude/CLAUDE.md` (as `@../AGENTS.md`) or `CLAUDE.local.md`. If none exists but a parent folder has one, the project gets a `CLAUDE.md` with only the import; with none at any level (the installer stops at the home folder), nothing is created, because Claude Code 2.1.277 and later reads `AGENTS.md` directly. An existing whole-line import, or a memory file that links to `AGENTS.md`, is kept.
+  - Adapters and `--tools`: `--tools codex,antigravity` generates `.codex/agents/<role>.toml` and `.agents/agents/<role>.md` from the role files. Each file has a LIMITS line naming what that tool cannot express (tool lists, models, maxTurns, keys it does not read); `disallowedTools` is applied; a role without a tools line is refused. `scripts/adapters.mjs` previews the files; `scripts/lib/frontmatter.mjs` reads role files strictly.
+  - `docs/tool-facts.md`: what each of 10 tools reads, with sources, read dates and UNVERIFIED marks, checked by the validator; plus one offline Codex prompt render (not a live run).
+  - The skills CLI pin stays at 1.10.0 (1.10.1 read, not adopted); `claude plugin validate --strict` passes on 2.1.337.
+
 ## [0.2.0] - 2026-12-03
 
 Second release. Model per job, a guardrail hook, solo mode, optional Obsidian memory mode, Node 22 and 24, and fixes from live testing (22 headless runs, plugin install from the marketplace, memory mode in the Obsidian app). The lists below cover everything since the project started, including what shipped in 0.1.0 on 2026-12-02.

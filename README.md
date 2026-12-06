@@ -34,6 +34,7 @@ What lands in your project:
 
 ```text
 my-project/
+├── AGENTS.md            team charter block for tools that read AGENTS.md; CLAUDE.md gets an import line if one exists here or above
 ├── .claude/
 │   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
 │   ├── skills/          assemble and new-agent
@@ -106,8 +107,7 @@ To pick roles by answering a few questions instead, install with `--all` once an
 - Directly with one role: `claude --agent <role>`, or the launcher `.agentic-team/bin/<role>` (`.agentic-team\bin\<role>.cmd` on Windows).
 - Solo mode: one file, one step or one role means a direct chat with that role. Use the manager only when the work splits into independent parts or ships something outside the project. The manager is told to send you back to solo mode for small tasks. A direct chat runs on that role's own model: `opus` for qa-engineer, `sonnet` for prompt-engineer and marketing-specialist, and your session's model for ai-engineer and the manager. Routing examples: [docs/try-it-live.md](docs/try-it-live.md#solo-or-team-routing-table).
 - In a direct chat there is no QA, so the role reports DONE, not ready.
-- Both modes read and write `.agentic-team/board.md`; the manager reads it before every report.
-- The approval rules are the same in both.
+- Both modes read and write `.agentic-team/board.md` (the manager reads it before every report), and the approval rules are the same in both.
 
 ## How it works
 
@@ -146,7 +146,7 @@ Run `/new-agent` in Claude Code from a clone of this repo. It asks about the job
 
 ## Limits
 
-- Claude Code only. The agent files use Claude Code's subagent format.
+- Built for Claude Code. Project installs also write a team charter into `AGENTS.md`, which Codex, Antigravity, Copilot, Grok Build and Devin Desktop read by their docs (Gemini CLI and Aider need a setting), and `--tools codex,antigravity` generates agent files for Codex and Antigravity. Those files are generated only, not live-tested in any other tool; what each tool drops is in [docs/tool-facts.md](docs/tool-facts.md).
 - Small comparison only: 3 small tasks, one run per cell, written by the team's author. Both a single agent and the team passed every hidden test; the team used more turns, time and estimated cost on each task ([docs/comparison.md](docs/comparison.md)). It is not a benchmark.
 - Two recorded demo runs, one task each, all agents on one model ([docs/demo-run.md](docs/demo-run.md), [docs/demo-run-2.md](docs/demo-run-2.md)). Neither shows the manager sending work back after a NEEDS FIXES verdict.
 - In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.

@@ -787,5 +787,46 @@
   "old": "create the script with one plain `node -e` or `mkdir` command",
   "new": "write the script with the Write tool",
   "expect": "QA (no Write tool) is told to use node -e or mkdir"
+ },
+ {
+  "id": "tool-facts deleted",
+  "file": "docs/tool-facts.md",
+  "delete": true,
+  "expect": "required files exist"
+ },
+ {
+  "id": "tool-facts live-test sentence removed",
+  "file": "docs/tool-facts.md",
+  "old": "Nothing for a tool other than Claude Code has been live-tested.",
+  "new": "Everything works.",
+  "expect": "tool-facts.md says nothing outside Claude Code is live-tested"
+ },
+ {
+  "id": "tool-facts row loses its source",
+  "file": "docs/tool-facts.md",
+  "old": "[Conventions](https://aider.chat/docs/usage/conventions.html)",
+  "new": "Conventions page",
+  "expect": "every tool row has a status word"
+ },
+ {
+  "id": "tool-facts row loses its date",
+  "file": "docs/tool-facts.md",
+  "old": "[Agents](https://opencode.ai/docs/agents/) | 2026-12-06 |",
+  "new": "[Agents](https://opencode.ai/docs/agents/) | recently |",
+  "expect": "every tool row has a status word"
+ },
+ {
+  "id": "tool-facts UNVERIFIED claimed as verified",
+  "file": "docs/tool-facts.md",
+  "old": "| UNVERIFIED | [Conventions]",
+  "new": "| Verified | [Conventions]",
+  "expect": "every tool row has a status word"
+ },
+ {
+  "id": "tool-facts Codex row claims tested",
+  "file": "docs/tool-facts.md",
+  "old": "with `--tools codex`; generated, not live-tested",
+  "new": "with `--tools codex`; tested",
+  "expect": "Codex and Antigravity rows say generated, not live-tested"
  }
 ]

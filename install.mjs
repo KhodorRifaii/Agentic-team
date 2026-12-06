@@ -8,9 +8,13 @@ import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { createInterface } from 'node:readline';
 import { CMD_RE, parseSkillsTsv } from './scripts/lib/commands.mjs';
-import { guard, checkTarget, badWin32Name, samePath, Refusal } from './scripts/lib/paths.mjs';
+import { guard, checkTarget, badWin32Name, samePath, isLink, Refusal } from './scripts/lib/paths.mjs';
 import { findNpxCli, onPath, runSkillCommand } from './scripts/lib/npx.mjs';
-import { createExclusive } from './scripts/lib/fsx.mjs';
+import { createExclusive, rewriteInPlace } from './scripts/lib/fsx.mjs';
+import { plan as planBlock, decodeStrict, Stop } from './scripts/claude-md-block.mjs';
+import { parseAgent, FrontmatterError } from './scripts/lib/frontmatter.mjs';
+import { generate as generateFor, ADAPTERS, AdapterError } from './scripts/lib/adapters.mjs';
+import { buildCharter, hasManualImport, importBlock, CHARTER_MARKERS, IMPORT_MARKERS } from './scripts/lib/charter.mjs';
 import { checkMemoryDir, parseMemoryJson, memoryJson, frontmatter, findNameClash, MEMORY_FILE } from './scripts/lib/memory.mjs';
 import { mergeGuardHook } from './scripts/lib/settings.mjs';
 import { isMain } from './scripts/lib/main.mjs';
@@ -35,6 +39,11 @@ Options:
   --state-only    only the team files in DIR/.agentic-team (and drafts/): no
                   .claude/ files and no skills step; for the plugin route
   --no-hooks      do not add the guardrail hook to DIR/.claude/settings.json
+  --no-agents-md  do not write the team charter block into DIR/AGENTS.md or
+                  the AGENTS.md import into an existing CLAUDE.md
+  --tools LIST    also generate agent files for other coding tools, as a
+                  comma list of: TOOLS
+                  (generated, not live-tested; project installs only)
   --memory DIR    optional memory mode: keep board.md, decisions.md,
                   lessons/, briefs/ and plans/ in DIR (for example a folder
                   inside an Obsidian vault) instead of DIR/.agentic-team;
@@ -56,6 +65,14 @@ Installed layout (in the target project):
   .claude/settings.json                    (one PreToolUse hook entry merged in; other
                                             settings and hooks are kept; not with
                                             --global, --state-only or --no-hooks)
+  .codex/agents/<role>.toml                (only with --tools codex)
+  .agents/agents/<role>.md                 (only with --tools antigravity)
+  AGENTS.md, CLAUDE.md                     (a marked team charter block in AGENTS.md and
+                                            a marked @AGENTS.md import in CLAUDE.md, only
+                                            if CLAUDE.md, .claude/CLAUDE.md or
+                                            CLAUDE.local.md already exists; the
+                                            rest of each file is kept byte for byte; not
+                                            with --global, --state-only or --no-agents-md)
   drafts/                                  (only when marketing-specialist is installed)
   With --memory DIR: board.md, decisions.md, lessons/, briefs/ and plans/
   are in DIR instead, with YAML properties for Obsidian, and
@@ -100,10 +117,10 @@ export async function main(argv, io) {
   const die = (msg) => { err(`error: ${msg}`); throw new Exit(1); };
   const allRoles = fs.readdirSync(path.join(SRC, 'agents'), { withFileTypes: true })
     .filter((d) => d.isDirectory()).map((d) => d.name).sort();
-  const usage = () => USAGE.replace('ROLES', allRoles.join(', '));
+  const usage = () => USAGE.replace('ROLES', allRoles.join(', ')).replace('TOOLS', Object.keys(ADAPTERS).join(', '));
 
   let roles = [];
-  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false };
+  const o = { all: false, target: '.', global: false, dry: false, noSkills: false, force: false, yes: false, stateOnly: false, memory: null, noHooks: false, noAgentsMd: false, tools: [] };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--all') o.all = true;
@@ -115,6 +132,15 @@ export async function main(argv, io) {
     else if (a === '--yes') o.yes = true;
     else if (a === '--state-only') o.stateOnly = true;
     else if (a === '--no-hooks') o.noHooks = true;
+    else if (a === '--no-agents-md') o.noAgentsMd = true;
+    else if (a === '--tools') {
+      if (i + 1 >= argv.length) die(`--tools needs a list (${Object.keys(ADAPTERS).join(', ')})`);
+      for (const t of argv[++i].split(',').map((x) => x.trim())) {
+        if (!Object.hasOwn(ADAPTERS, t)) die(`unknown tool in --tools: '${t}' (known: ${Object.keys(ADAPTERS).join(', ')})`);
+        if (o.tools.includes(t)) die(`tool named twice in --tools: ${t}`);
+        o.tools.push(t);
+      }
+    }
     else if (a === '--memory') { if (i + 1 >= argv.length) die('--memory needs a folder'); o.memory = argv[++i]; }
     else if (a === '--help' || a === '-h') { out(usage()); return 0; }
     else if (a.startsWith('-')) die(`unknown option: ${a} (see --help)`);
@@ -135,6 +161,7 @@ export async function main(argv, io) {
   // The plugin route: the plugin folder is a cache that changes on update, so team
   // state is never written inside it (or inside this repo).
   const insideSrc = (t) => [SRC, fs.realpathSync(SRC)].some((root) => { const r = path.relative(root, t); return r === '' || (!r.startsWith('..') && !path.isAbsolute(r)); });
+  if (o.tools.length && (o.global || o.stateOnly)) die('--tools works only for a project install (not with --global or --state-only); nothing was changed');
   if (o.stateOnly) {
     if (o.global) die('--state-only and --global do not go together (state-only writes no .claude/ files)');
     if (insideSrc(TARGET)) die(`refusing to write team files inside the plugin or repo folder: ${TARGET} (nothing was changed)`);
@@ -256,6 +283,23 @@ export async function main(argv, io) {
       else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { src }); made++; out(`copied     ${show(dst)}`); }
     }
   };
+  // A generated file (agent files for other tools): same rules as putFile.
+  const putData = (data, dst) => {
+    g(dst);
+    if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
+    if (exists(dst)) {
+      if (fs.readFileSync(dst, 'utf8') === data) { say(`unchanged  ${show(dst)}`); return; }
+      if (!o.force) { if (mode === 'check') conflicts.push(dst); return; }
+      if (mode === 'apply') {
+        if (o.dry) out(`would overwrite ${show(dst)}`); else { fs.unlinkSync(dst); createExclusive(dst, { data }); made++; out(`overwrote  ${show(dst)}`); }
+      }
+      return;
+    }
+    if (mode === 'apply') {
+      if (o.dry) out(`would generate ${show(dst)}`);
+      else { fs.mkdirSync(path.dirname(dst), { recursive: true }); createExclusive(dst, { data }); made++; out(`generated  ${show(dst)}`); }
+    }
+  };
   const seedFile = (src, dst, role, props) => {
     g(dst, props ? stateStops : stops);
     if (isDir(dst)) die(`is a folder, not a file: ${dst}`);
@@ -330,6 +374,102 @@ export async function main(argv, io) {
     out(`hook       ${show(dst)} (guardrail merged)`);
   };
 
+  // A marked block in a project file (the AGENTS.md charter, the CLAUDE.md import): the rest
+  // of the file is kept byte for byte; bad markers, a link, a non-file or non-UTF-8 text stop
+  // the install in the check pass, so nothing is changed.
+  const HINT = 'fix it or re-run with --no-agents-md (nothing was changed)';
+  const writeBlock = (dst, block, markers, label, importPath) => {
+    try { guard(dst, stops, pathEnv); } catch (e) { if (e instanceof Refusal) die(`${e.message}; ${HINT}`); throw e; }
+    let st = null;
+    try { st = fs.lstatSync(dst); } catch (e) { if (e.code !== 'ENOENT') throw e; }
+    if (st && !st.isFile()) die(`${dst} exists but is not a regular file; ${HINT}`);
+    // Checked in the check pass, so a read-only file cannot stop the install half way.
+    try { fs.accessSync(st ? dst : path.dirname(dst), fs.constants.W_OK); } catch (e) {
+      if (e.code === 'ENOENT' && !st) { /* the folder is created later in this run */ } else die(`${show(dst)} cannot be written (${e.code}); ${HINT}`);
+    }
+    let current = null;
+    let p;
+    try {
+      if (st) current = decodeStrict(fs.readFileSync(dst), dst);
+      p = planBlock(current, block, markers);
+    } catch (e) {
+      if (e instanceof Stop) die(`${e.message} (${show(dst)}); ${HINT}`);
+      throw e;
+    }
+    if (markers === IMPORT_MARKERS && current !== null && !current.includes(markers.start) && hasManualImport(current, importPath)) {
+      say(`kept       ${show(dst)} (it already imports AGENTS.md)`);
+      return;
+    }
+    if (current !== null && p.text === current) { say(`unchanged  ${show(dst)} (${label})`); return; }
+    if (mode !== 'apply') return;
+    if (o.dry) { out(`would ${current === null ? 'create' : 'update'} ${show(dst)} (${label})`); return; }
+    if (current === null) createExclusive(dst, { data: p.text });
+    else rewriteInPlace(dst, p.text);
+    made++;
+    out(`${current === null ? 'created   ' : 'updated   '} ${show(dst)} (${label})`);
+  };
+  // A link is never written through. Two shared-file setups are kept as they are: an
+  // AGENTS.md that is itself a link (the charter is not written then, so no import either),
+  // and a memory file that links to this project's AGENTS.md (it already shows the charter).
+  // The import goes only into a memory file that already exists (CLAUDE.md, then
+  // .claude/CLAUDE.md, then CLAUDE.local.md): with none, Claude Code 2.1.277 and later reads
+  // AGENTS.md directly (memory docs), so no new file is created.
+  const MEMORY_FILES = [['CLAUDE.md'], ['.claude', 'CLAUDE.md'], ['CLAUDE.local.md']];
+  // The nearest memory file above TARGET, walking up to the file system root, or only up to
+  // the home folder when TARGET is inside it. In the home folder itself, .claude/CLAUDE.md is
+  // the user's own file, which does not stop Claude Code from reading AGENTS.md.
+  const parentMemoryFile = () => {
+    // TARGET is a real path, so compare it with the real home folder (HOME may be a link).
+    let home = homedir || null;
+    if (home) { try { home = fs.realpathSync(home); } catch { /* keep the given path */ } }
+    const underHome = home && inside(home, TARGET) !== null;
+    let d = path.dirname(TARGET);
+    while (true) {
+      const atHome = home && samePath(d, home, pathEnv);
+      const names = atHome ? [['CLAUDE.md'], ['CLAUDE.local.md']] : MEMORY_FILES;
+      const hit = names.map((parts) => path.join(d, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
+      if (hit) return hit;
+      if ((underHome && atHome) || path.dirname(d) === d) return null;
+      d = path.dirname(d);
+    }
+  };
+  const agentsMdBlocks = () => {
+    const A = path.join(TARGET, 'AGENTS.md');
+    const found = MEMORY_FILES.map((parts) => path.join(TARGET, ...parts)).find((p) => { try { fs.lstatSync(p); return true; } catch { return false; } });
+    const C = found || path.join(TARGET, 'CLAUDE.md');
+    if (isLink(A, pathEnv)) {
+      say(`kept       ${show(A)} (a link; the charter was not written through it, and no import was added: replace the link with a real AGENTS.md, or copy the block by hand)`);
+      return;
+    }
+    writeBlock(A, charterText(), CHARTER_MARKERS, 'team charter block');
+    if (isLink(C, pathEnv)) {
+      // realpath, or the link text when AGENTS.md does not exist yet (a dangling link to it)
+      let real = null;
+      try { real = fs.realpathSync(C); } catch { try { real = path.resolve(path.dirname(C), fs.readlinkSync(C)); } catch { real = null; } }
+      if (real && samePath(real, fs.existsSync(A) ? fs.realpathSync(A) : A, pathEnv)) {
+        say(`kept       ${show(C)} (a link to AGENTS.md)`);
+        return;
+      }
+    }
+    if (!found) {
+      // Claude Code also counts a memory file in any folder above the project; then it reads
+      // that file instead of AGENTS.md, so the project gets its own CLAUDE.md with the import.
+      const parent = parentMemoryFile();
+      if (!parent) { say(`skipped    ${show(C)} (none exists here or in a parent folder; Claude Code 2.1.277 and later reads AGENTS.md directly)`); return; }
+      writeBlock(C, importBlock('AGENTS.md'), IMPORT_MARKERS, `AGENTS.md import; ${show(parent)} in a parent folder would hide AGENTS.md`, 'AGENTS.md');
+      return;
+    }
+    const rel = path.relative(path.dirname(C), A).split(path.sep).join('/');
+    writeBlock(C, importBlock(rel), IMPORT_MARKERS, 'AGENTS.md import', rel);
+  };
+  const charterText = () => {
+    const roster = JSON.parse(fs.readFileSync(path.join(SRC, 'roster.json'), 'utf8')).agents;
+    // Roles installed now plus roles installed earlier, so adding one role later does not
+    // shrink the charter to that role.
+    const listed = roster.filter((a) => roles.includes(a.name) || exists(path.join(CLAUDE_DIR, 'agents', `${a.name}.md`)));
+    return buildCharter(fs.readFileSync(path.join(SRC, 'templates', 'agents-md.md'), 'utf8'), listed);
+  };
+
   const installAllFiles = () => {
     for (const r of roles) {
       if (!o.stateOnly) putFile(path.join(SRC, 'agents', r, 'agent.md'), path.join(CLAUDE_DIR, 'agents', `${r}.md`));
@@ -337,6 +477,16 @@ export async function main(argv, io) {
       const agentName = o.stateOnly ? `${PLUGIN_NAME}:${r}` : r;
       writeLauncher(path.join(TEAM_DIR, 'bin', r), launcherSh(agentName), true);
       writeLauncher(path.join(TEAM_DIR, 'bin', `${r}.cmd`), launcherCmd(agentName), false);
+    }
+    for (const tool of o.tools) {
+      for (const r of roles) {
+        let gen;
+        try { gen = generateFor(tool, parseAgent(fs.readFileSync(path.join(SRC, 'agents', r, 'agent.md'), 'utf8'))); } catch (e) {
+          if (e instanceof FrontmatterError || e instanceof AdapterError) die(`cannot generate the ${tool} file for ${r}: ${e.message} (nothing was changed)`);
+          throw e;
+        }
+        putData(gen.text, path.join(TARGET, ...gen.path.split('/')));
+      }
     }
     for (const f of fs.readdirSync(path.join(SRC, 'shared')).sort()) {
       putFile(path.join(SRC, 'shared', f), path.join(TEAM_DIR, 'shared', f));
@@ -359,6 +509,8 @@ export async function main(argv, io) {
         if (fs.existsSync(src)) putFile(src, path.join(CLAUDE_DIR, 'skills', sk, 'SKILL.md'));
       }
     }
+    // Last of the file steps: these edit the human's own files.
+    if (!o.stateOnly && !o.global && !o.noAgentsMd) agentsMdBlocks();
   };
 
   mode = 'check';

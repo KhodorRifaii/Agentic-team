@@ -19,8 +19,9 @@ import { isMain } from './lib/main.mjs';
 
 export const START = 'agentic-team:start';
 export const END = 'agentic-team:end';
+const DEFAULT_MARKERS = { start: START, end: END };
 
-class Stop extends Error {}
+export class Stop extends Error {}
 
 // Strict UTF-8: a NUL byte or any invalid sequence stops. A UTF-8 BOM is kept as is.
 export function decodeStrict(buf, label) {
@@ -39,7 +40,9 @@ function rawLines(text) {
   return text.match(/[^\n]*\n|[^\n]+$/g) || [];
 }
 
-export function plan(current, block) {
+// markers: the two marker strings of the block (default: the /assemble block in CLAUDE.md).
+// The installer passes its own pairs for the AGENTS.md charter and the CLAUDE.md import.
+export function plan(current, block, { start: START = DEFAULT_MARKERS.start, end: END = DEFAULT_MARKERS.end } = {}) {
   const bl = rawLines(block);
   if (!block.trim() || bl.filter((l) => l.includes(START)).length !== 1 || bl.filter((l) => l.includes(END)).length !== 1) {
     throw new Stop('the block file is empty or lacks its two markers');
