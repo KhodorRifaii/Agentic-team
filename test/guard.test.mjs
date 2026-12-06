@@ -357,3 +357,27 @@ test('git push rule: a table of global-option forms, blocked or allowed as main 
     assert.equal(d.allow, !blocked, `${blocked ? 'should block' : 'should allow'}: ${cmd}`);
   }
 });
+
+test('builder rules stay near-linear on large padded commands, well inside the 10 s hook timeout (review B2)', () => {
+  const shapes = {
+    'git -x=git': (n) => 'git' + ' -x=git'.repeat(n),
+    'git -C a': (n) => 'git' + ' -C a'.repeat(n),
+    'git --a="x': (n) => 'git' + ' --a="x'.repeat(n),
+    'curl curl': (n) => 'curl '.repeat(n),
+    'npm npm': (n) => 'npm '.repeat(n),
+    'iwr iwr': (n) => 'iwr '.repeat(n),
+    'padding + git push': (n) => 'x '.repeat(n) + 'git push',
+  };
+  for (const [name, make] of Object.entries(shapes)) {
+    const times = [];
+    for (const n of [5000, 10000, 20000, 40000]) {
+      const cmd = make(n);
+      const t0 = process.hrtime.bigint();
+      decide(bash('ai-engineer', cmd), P());
+      times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+    }
+    assert.ok(times[3] < 1000, `${name}: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+    assert.ok(times[3] < 16 * times[0] + 100, `${name} grows faster than linear: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+  }
+  no(decide(bash('ai-engineer', 'x '.repeat(40000) + 'git push'), P()), /git push/);
+});

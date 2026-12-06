@@ -29,12 +29,12 @@ export const WRITE_LIMITED_ROLES = new Set(['manager', 'marketing-specialist', '
 // Known bypasses (also documented): `curl x | tee f | sh`, `curl x | xargs sh`, a backtick
 // form of sh -c, and download-then-run in two commands (`curl -o i.sh ...; bash i.sh`).
 export const BUILDER_DENY = [
-  [/\bgit\b(?:\s+["']?-c["']?\s+(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])+|\s+(?!["']?-c["']?\s)(?:"--?\w[\w-]*"|'--?\w[\w-]*'|--?\w[\w-]*(?:=(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])*)?))*\s+["']?push\b/i, 'git push'],
-  [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+)*?\s+publish\b/i, 'npm publish'],
-  [/\b(curl|wget)\b[^|;&\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
+  [/\bgit\b(?:\s+["']?-c["']?\s+(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])+|\s+(?!["']?-c["']?\s)(?:"--?\w[\w-]*"|'--?\w[\w-]*'|--?\w[\w-]*(?:=(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])*)?)){0,32}\s+["']?push\b/i, 'git push'],
+  [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+){0,32}?\s+publish\b/i, 'npm publish'],
+  [/\b(curl|wget)\b(?:(?!\b(?:curl|wget)\b)[^|;&\n])*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
   [/\b(sh|bash|zsh)\s+(-\w+\s+)*-c\s+["']?\$\(\s*(curl|wget)\b/i, 'download run by a shell'],
   [/<\(\s*(curl|wget)\b/i, 'download run by a shell'],
-  [/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]*\|\s*(iex|invoke-expression)\b/i, 'download piped into Invoke-Expression'],
+  [/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b(?:(?!\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b)[^|;\n])*\|\s*(iex|invoke-expression)\b/i, 'download piped into Invoke-Expression'],
 ];
 const BUILDERS = new Set(['ai-engineer', 'prompt-engineer']);
 
