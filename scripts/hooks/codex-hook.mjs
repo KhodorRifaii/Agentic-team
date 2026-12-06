@@ -7,10 +7,12 @@
 // decide() reads (Bash, or one Write per file the patch touches) and blocks by exiting 2
 // with the reason on stderr, which the Codex docs list as a PreToolUse block.
 //
-// UNVERIFIED: the Codex docs list `agent_type` only for SubagentStart and SubagentStop. The
-// PreToolUse schema on Codex's main branch has an optional `agent_type`; whether a release
-// sends it, with the role name from the agent file, was not checked. Without it every call
-// is allowed with a note, as in a plain Claude session. Same failure policy as guard.mjs:
+// The Codex docs list `agent_type` only for SubagentStart and SubagentStop. The 0.171.0
+// release schema has an optional `agent_type` in PreToolUse too, and its source fills it with
+// a spawned subagent's role (or `default`); the main thread sends none, so a role run as
+// Codex's main session is never enforced. UNVERIFIED live: not run in Codex, and whether the
+// role equals the agent file's `name`. Without `agent_type` every call is allowed with a note,
+// as in a plain Claude session. Same failure policy as guard.mjs:
 // anything unreadable is allowed (fail open).
 import fs from 'node:fs';
 import path from 'node:path';

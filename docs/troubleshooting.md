@@ -59,7 +59,9 @@ The guardrail hook refused the call because the role wrote outside its folder (m
 - Codex skips a project hook until you review and trust it (and again after the installer changes it). Codex lists hooks that need review; see its [hooks docs](https://developers.openai.com/codex/hooks).
 - The entry in `.codex/hooks.json` holds the shim's absolute path. After moving the project, run the installer again: it updates its own entry and keeps your other hooks.
 - `skipped .codex/hooks.json (the project path has a character ...)`: the project path has `"`, `%`, `$`, a backtick, `!`, a line break or (off Windows) a backslash, which a hook command string cannot hold safely. Move the project to a plain path, or go without the Codex hook.
-- Every call allowed with `guard: role unknown`: Codex did not send the agent's name in the hook input. Whether it does is UNVERIFIED ([tool-facts.md](tool-facts.md#hooks-in-other-tools)).
+- Every call allowed with `guard: role unknown`: Codex did not send the agent's name in the hook input. By the 0.171.0 source it sends one only inside a subagent it spawned, never for the main session; live behaviour is UNVERIFIED ([tool-facts.md](tool-facts.md#hooks-in-other-tools)).
+- Codex rejects the whole `.codex/hooks.json` when it has an unknown top-level key (seen with Codex 0.171.0 in a local test: `unknown field 'extra'`), so a typo there turns off every hook in the file, not only ours.
+- To check offline (no model call) that Codex finds the hook and whether it is trusted, ask `codex app-server` for `hooks/list` over its JSON-RPC interface; in a local test with Codex 0.171.0 our entry showed matcher `Bash|apply_patch` and trust status `untrusted` until reviewed.
 - A command that only mentions `*** Begin Patch` (for example a `grep` for it) is read as a patch: the manager, marketing specialist and QA are refused when it names no readable path or a path outside their folders. Rephrase, or run it yourself.
 - To remove it, delete the entry from `.codex/hooks.json`.
 
