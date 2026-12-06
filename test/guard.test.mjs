@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { decide, QA_WRITE_DIRS } from '../scripts/hooks/guard.mjs';
+import { decide, QA_WRITE_DIRS, WRITE_LIMITED_ROLES } from '../scripts/hooks/guard.mjs';
 import { ROOT, tmpDir } from './helpers.mjs';
 
 const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
@@ -271,4 +271,14 @@ test('mergeGuardHook updates an older guard entry to the new matcher instead of 
 test('git push behind quoted or escaped flag values is still blocked', () => {
   for (const c of ['git -C "a b" push', "git -C 'a b' push", 'git -C a\\ b push', 'git "-C" . push', 'git -c "x=y z" push origin main']) no(decide(bash('ai-engineer', c), P()), /git push/);
   for (const c of ['git -C "a b" status', "git -C 'a b' log", 'git "-C" . diff']) ok(decide(bash('ai-engineer', c), P()));
+});
+
+test('WRITE_LIMITED_ROLES matches decide(): listed roles are refused a project file, the others may write it', () => {
+  const roles = fs.readdirSync(path.join(ROOT, 'agents')).filter((r) => fs.existsSync(path.join(ROOT, 'agents', r, 'agent.md')));
+  assert.ok(roles.length >= 5);
+  for (const r of WRITE_LIMITED_ROLES) assert.ok(roles.includes(r), `${r} is a real role`);
+  for (const r of roles) {
+    const d = decide(write(r, '/p/src/app.js'), P());
+    assert.equal(d.allow, !WRITE_LIMITED_ROLES.has(r), `${r}: ${d.reason || 'allowed'}`);
+  }
 });

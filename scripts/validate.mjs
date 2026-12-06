@@ -290,6 +290,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const wantHooks = JSON.stringify({ hooks: { PreToolUse: [{ matcher: 'Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell', hooks: [{ type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'] }] }] } });
     check(hooksFiles.join(' ') === 'hooks/hooks.json' && JSON.stringify(hj) === wantHooks, 'plugin hooks/hooks.json holds exactly the guardrail entry (exec form, ${CLAUDE_PLUGIN_ROOT})', hooksFiles.join(' '));
     check(exists('scripts/hooks/guard.mjs') && read('scripts/hooks/guard.mjs').includes('A GUARDRAIL, NOT A SANDBOX'), 'scripts/hooks/guard.mjs exists and says it is a guardrail, not a sandbox');
+    check(exists('scripts/hooks/codex-hook.mjs') && read('scripts/hooks/codex-hook.mjs').includes("from './guard.mjs'") && read('scripts/hooks/codex-hook.mjs').includes('UNVERIFIED'), 'scripts/hooks/codex-hook.mjs wraps ./guard.mjs and marks the Codex role field UNVERIFIED');
     check(exists('scripts/lib/settings.mjs') && read('scripts/lib/settings.mjs').includes("export const PROJECT_GUARD_ARG = '${CLAUDE_PROJECT_DIR}/.agentic-team/bin/hooks/guard.mjs';"), 'project settings hook points to the installed guard (exec form, ${CLAUDE_PROJECT_DIR})');
     // one source of truth: the manifest lists exactly the roster's agents/<role>/agent.md files
     const want = agents.map((a) => `./agents/${a.name}/agent.md`).sort();

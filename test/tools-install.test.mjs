@@ -85,3 +85,77 @@ test('tools: a symlinked .codex folder is refused', { skip: process.platform ===
   assert.match(r.err, /symlink/);
   assert.deepEqual(fs.readdirSync(elsewhere), []);
 });
+
+test('tools: --tools codex adds the Codex shim and one .codex/hooks.json entry; a re-run changes nothing', async () => {
+  const t = tmpDir();
+  const r = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.equal(r.code, 0, r.err);
+  const shim = path.join(t, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs');
+  assert.ok(fs.existsSync(shim));
+  const hooks = JSON.parse(fs.readFileSync(path.join(t, '.codex', 'hooks.json'), 'utf8'));
+  assert.equal(hooks.hooks.PreToolUse.length, 1);
+  assert.equal(hooks.hooks.PreToolUse[0].matcher, 'Bash|apply_patch');
+  assert.equal(hooks.hooks.PreToolUse[0].hooks[0].command, `node "${shim}"`);
+  assert.match(r.out, /hook\s+\S*hooks\.json \(guardrail merged; Codex asks you to review and trust it/);
+  const r2 = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.equal(r2.code, 0, r2.err);
+  assert.match(r2.out, /unchanged\s+\S*hooks\.json/);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(t, '.codex', 'hooks.json'), 'utf8')).hooks.PreToolUse.length, 1);
+});
+
+test('tools: the Codex hook keeps the user\'s own hooks; --no-hooks, dry runs and antigravity write none', async () => {
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, '.codex'));
+  const mine = { hooks: { PreToolUse: [{ matcher: 'Bash', hooks: [{ type: 'command', command: 'python3 policy.py' }] }] } };
+  fs.writeFileSync(path.join(t, '.codex', 'hooks.json'), JSON.stringify(mine));
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex'])).code, 0);
+  const got = JSON.parse(fs.readFileSync(path.join(t, '.codex', 'hooks.json'), 'utf8'));
+  assert.deepEqual(got.hooks.PreToolUse[0], mine.hooks.PreToolUse[0]);
+  assert.equal(got.hooks.PreToolUse.length, 2);
+
+  const n = tmpDir();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', n, '--tools', 'codex', '--no-hooks'])).code, 0);
+  assert.ok(!fs.existsSync(path.join(n, '.codex', 'hooks.json')));
+  assert.ok(!fs.existsSync(path.join(n, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')));
+
+  const d = tmpDir();
+  const dr = await run(['qa-engineer', '--no-skills', '--target', d, '--tools', 'codex', '--dry-run']);
+  assert.equal(dr.code, 0, dr.err);
+  assert.match(dr.out, /would merge the Codex guardrail hook into/);
+  assert.ok(!fs.existsSync(path.join(d, '.codex')));
+
+  const a = tmpDir();
+  assert.equal((await run(['qa-engineer', '--no-skills', '--target', a, '--tools', 'antigravity'])).code, 0);
+  assert.ok(!fs.existsSync(path.join(a, '.agents', 'hooks.json')));
+  assert.ok(!fs.existsSync(path.join(a, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')));
+});
+
+test('tools: a broken .codex/hooks.json stops the install before anything changes', async () => {
+  const t = tmpDir();
+  fs.mkdirSync(path.join(t, '.codex'));
+  fs.writeFileSync(path.join(t, '.codex', 'hooks.json'), '{oops');
+  const r = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.notEqual(r.code, 0);
+  assert.match(r.err, /\.codex\/hooks\.json is not valid JSON; fix it, or use --no-hooks \(nothing was changed\)/);
+  assert.ok(!fs.existsSync(path.join(t, '.agentic-team')));
+  assert.equal(fs.readFileSync(path.join(t, '.codex', 'hooks.json'), 'utf8'), '{oops');
+});
+
+test('tools: a project path a hook command cannot quote skips the Codex hook and says why', async () => {
+  const t = path.join(tmpDir(), 'odd$dir');
+  fs.mkdirSync(t);
+  const r = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /skipped\s+\S*hooks\.json \(the project path has a character a hook command cannot quote/);
+  assert.ok(!fs.existsSync(path.join(t, '.codex', 'hooks.json')));
+  assert.ok(!fs.existsSync(path.join(t, '.agentic-team', 'bin', 'hooks', 'codex-hook.mjs')));
+});
+
+test('tools: off Windows, a project path with a backslash skips the Codex hook (sh would change it)', { skip: process.platform === 'win32' }, async () => {
+  const t = path.join(tmpDir(), 'dbl\\\\back');
+  fs.mkdirSync(t);
+  const r = await run(['qa-engineer', '--no-skills', '--target', t, '--tools', 'codex']);
+  assert.equal(r.code, 0, r.err);
+  assert.match(r.out, /skipped\s+.*hooks\.json \(the project path has a character a hook command cannot quote/);
+  assert.ok(!fs.existsSync(path.join(t, '.codex', 'hooks.json')));
+});

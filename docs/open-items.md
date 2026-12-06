@@ -13,6 +13,7 @@ Things that are unverified or that only the maintainer can do. Each is checked o
 - [ ] `/assemble` real install after a yes, and the CLAUDE.md block write, run headless. The one headless run loaded the skill and printed the dry-run plan, then stopped for the yes. Step P replaced the shell snippet with `scripts/claude-md-block.mjs`, which `test/block.test.mjs` covers (fresh file run twice, one block, start only, end only, end before start, two blocks, both markers on one line, symlinked CLAUDE.md, a folder named CLAUDE.md, a CRLF file, a block path with a backslash and a space). The skill text that calls it has not been run headless.
 - [ ] `--max-turns` cap enforcement. The flag is documented and was accepted by `claude -p --max-turns 3`, but the cap was never reached, so enforcement is not shown.
 - [ ] Live install of a third-party skill with `node install.mjs` (the runner is tested only with a fake spawn).
+- [ ] Codex hook, live: does a released Codex send `agent_type` in PreToolUse, with the agent file's `name`? Does the trusted hook run, and does exit 2 block `apply_patch` and `Bash` for a subagent? Only unit tests so far (`test/codex-hook.test.mjs`).
 
 ## Windows, macOS and Linux (Step P)
 
