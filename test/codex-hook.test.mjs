@@ -288,3 +288,31 @@ test('the shell-patch check needs apply_patch or applypatch in the command, so a
   no(decideCodex(bash('qa-engineer', "applypatch <<'EOF'\n*** Begin Patch\n*** Update File: src/a.js\n*** End Patch\nEOF"), P()), /never edits/);
   assert.deepEqual(toGuardInputs(bash('qa-engineer', "grep '*** Begin Patch' f"), path.posix).map((i) => i.tool_name), ['Bash']);
 });
+
+test('a shell patch passes for limited roles only in the shapes Codex intercepts; any other form is refused (re-check R4)', () => {
+  const body = '*** Begin Patch\n*** Add File: src/x.js\n+x\n*** End Patch';
+  const hd = `apply_patch <<'EOF'\n${body}\nEOF`;
+  const qa = (command) => bash('qa-engineer', command, { cwd: '/p/tmp' });
+  const refused = [
+    `cd ..; ${hd}`,
+    `cd ..\n${hd}`,
+    `(cd ..; ${hd})`,
+    `pushd .. && ${hd}`,
+    `cd .. && cd . && ${hd}`,
+    ['bash', '-c', `cd .. && cd . && ${hd}`],
+    `bash -c "cd .. && ${hd}"`,
+    `env -C .. ${hd}`,
+    `CDPATH=.. cd src && ${hd}`,
+    `${hd}\ncd .. && ${hd}`,
+    `cd "$HOME/p" && ${hd}`,
+  ];
+  for (const c of refused) {
+    no(decideCodex(qa(c), P()), /cannot be read/, JSON.stringify(c));
+    ok(decideCodex(bash('ai-engineer', c, { cwd: '/p/tmp' }), P()));
+  }
+  ok(decideCodex(qa(hd.replace('src/x.js', 'x.js')), P()));
+  ok(decideCodex(qa(['apply_patch', body.replace('src/x.js', 'x.js')]), P()));
+  ok(decideCodex(qa(['bash', '-lc', hd.replace('src/x.js', 'x.js')]), P()));
+  ok(decideCodex(qa(`cd /p/tmp && apply_patch <<-"EOF"\n${body}\nEOF\n`), P()));
+  ok(decideCodex(qa(hd), P()), 'the intercepted shape from tmp/ writes tmp/src/x.js, which QA may write');
+});

@@ -48,24 +48,35 @@ function bashCommand(ti) {
 const PATCH_IN_SHELL = /\*\*\* Begin Patch/;
 // ...and only when the command also names the tool, so a grep for the marker is not a patch.
 const APPLY_PATCH_WORD = /\b(?:apply_patch|applypatch)\b/;
-// `cd <dir> && apply_patch <<EOF`: Codex 0.171.0 (apply-patch/src/invocation.rs) applies the
-// patch's relative paths from <dir> (a word, "string" or 'raw string'). Not anchored, so it
-// also covers a shell that runs a real apply_patch after the cd.
-const CD_BEFORE_PATCH = /(?:^|[\s;&|(])cd\s+(?:"([^"]*)"|'([^']*)'|([^\s;&|]+))\s*&&\s*(?:apply_patch|applypatch)\b/;
-// Any other `cd ... && apply_patch` (for example `cd a\ b`, or a command between): the target is not readable here.
-const CD_ANY_BEFORE_PATCH = /(?:^|[\s;&|(])cd\s[^\n]*?&&\s*(?:apply_patch|applypatch)\b/;
 const cwdOf = (input) => (typeof input.cwd === 'string' && input.cwd ? input.cwd : null);
-// The folder a patch's relative paths start from: the Codex cwd (null if none), the cwd plus
-// a readable `cd` target, or undefined when the target needs the shell to read ($, backtick,
-// backslash, ~, glob).
+// The one script shape Codex 0.171.0 intercepts (apply-patch/src/invocation.rs): a single
+// statement `[cd <dir> &&] apply_patch <<EOF ... EOF`. Any other shell form that names the
+// tool runs Codex's real apply_patch (on PATH) from wherever the shell is, which this shim
+// cannot know, so for those the base is undefined (refused for write-limited roles).
+const SOLE_PATCH = /^\s*(?:cd\s+(?:"([^"]*)"|'([^']*)'|([^\s;&|<>()"'`$\\]+))\s*&&\s*)?(?:apply_patch|applypatch)\s*<<-?\s*(["']?)([A-Za-z_]\w*)\4[ \t]*\n([\s\S]*)\n[ \t]*\5[ \t]*\n?\s*$/;
+function shellScript(ti) {
+  if (Array.isArray(ti.command) && ti.command.length === 3 && ti.command.every((x) => typeof x === 'string')
+    && /^(?:.*[\\/])?(?:ba|z)?sh$/.test(ti.command[0]) && /^-l?c$/.test(ti.command[1])) return ti.command[2];
+  if (typeof ti.command === 'string') return ti.command;
+  if (typeof ti.cmd === 'string') return ti.cmd;
+  return null;
+}
+// The folder a patch's relative paths start from: the Codex cwd (null if none) for the
+// apply_patch tool, `[apply_patch, body]` or the sole heredoc; the cwd plus a readable `cd`
+// target; or undefined for any other shell form, or a target the shell must read ($,
+// backtick, backslash, ~, glob).
 function patchBase(input, ti, p) {
   const cwd = cwdOf(input);
   if (input.tool_name !== 'Bash') return cwd;
-  const command = bashCommand(ti);
-  const m = CD_BEFORE_PATCH.exec(command);
-  if (!m) return CD_ANY_BEFORE_PATCH.test(command) ? undefined : cwd;
+  if (Array.isArray(ti.command) && ti.command.length === 2 && /^(?:apply_patch|applypatch)$/.test(ti.command[0])) return cwd;
+  const script = shellScript(ti);
+  const m = typeof script === 'string' ? SOLE_PATCH.exec(script) : null;
+  if (!m) return undefined;
+  if (m[6].split(/\r?\n/).some((l) => l.trim() === m[5])) return undefined; // a second statement after the heredoc
   const dir = m[1] ?? m[2] ?? m[3];
-  if (/[$`\\~*?[]/.test(dir)) return undefined;
+  if (dir === undefined) return cwd;
+  if (m[1] !== undefined && /[$`\\]/.test(m[1])) return undefined; // a double-quoted target can still expand
+  if (/[~*?[]/.test(dir)) return undefined;
   if (p.isAbsolute(dir)) return dir;
   return cwd ? p.resolve(cwd, dir) : undefined;
 }
