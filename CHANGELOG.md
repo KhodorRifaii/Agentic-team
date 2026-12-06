@@ -14,6 +14,17 @@ All notable changes to this project are listed here. The format follows [Keep a 
   - Codex guardrail hook: with `--tools codex` (not with `--no-hooks`) the installer copies `codex-hook.mjs` next to the guard and merges one PreToolUse entry (`Bash|apply_patch`) into `.codex/hooks.json`, keeping other hooks. The shim checks every path an `apply_patch` touches and refuses a patch it cannot read for roles with write limits. It can tell roles apart only in subagents Codex spawns: the 0.171.0 release schema and source send `agent_type` (the role, or `default`) for those and nothing for the main session; not in the docs and not live-tested (UNVERIFIED). Indented patch headers, patches run through the shell (for roles with write limits only in the one heredoc shape Codex intercepts; any other shell form is refused), linked git worktrees and POSIX paths with a backslash are handled. Antigravity and Gemini CLI get no hook: their hook input names no agent.
   - The skills CLI pin stays at 1.10.0 (1.10.1 read, not adopted); `claude plugin validate --strict` passes on 2.1.337.
 
+### Security
+
+- The manager may no longer write `.agentic-team/memory.json` or `.agentic-team/shared/`: `memory.json` picks the state folder, so writing it let the manager widen its own write area (for example to `.claude/settings.json`), and `shared/` holds the team rules.
+- The `git push` rule no longer backtracks for seconds on long Windows paths or repeated `-C`/`-c` options (a hook that runs past its timeout lets the tool run). `-c`/`-C` now always takes a value. Option values are read as quoted strings, escapes and plain characters, so `--git-dir=".git"`, `--namespace="a b"` and `-c core.sshCommand="ssh -i k"` before `push` are caught. The `git push` and `npm publish` rules look at most 32 options or words ahead, and the download rules stop at the next `curl`, `wget` or `iwr`, so a padded command of a few hundred KB is checked in milliseconds instead of running past the hook timeout (where the call would be let through).
+- The Claude Code guardrail entry (project `.claude/settings.json` and plugin `hooks/hooks.json`) sets `timeout: 10`; the command-hook default is 600 s. Re-running the installer adds it to an existing entry and keeps a timeout you set.
+- `SECURITY.md` and `docs/how-it-works.md` now say why `.agentic-team/` should stay in `.gitignore`: the installed guard script there runs on every matched tool call.
+
+### Changed
+
+- Guardrail refusals, from the Claude hook and the Codex shim alike, now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that routing around a refusal counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, report it as `Rule break: ...` (or `Guard false block: ...` when the call only mentioned the words, then reword); the manager records rule breaks in the role's lessons and QA fails a refusal that was routed around.
+
 ## [0.2.0] - 2026-12-03
 
 Second release. Model per job, a guardrail hook, solo mode, optional Obsidian memory mode, Node 22 and 24, and fixes from live testing (22 headless runs, plugin install from the marketplace, memory mode in the Obsidian app). The lists below cover everything since the project started, including what shipped in 0.1.0 on 2026-12-02.

@@ -103,3 +103,7 @@ State folder: if `.agentic-team/memory.json` exists, its `memoryDir` is the stat
 - `.agentic-team/prompts/`: prompt drafts with their test examples, written by the prompt engineer.
 - `drafts/` at the project root (not inside `.agentic-team/`): marketing drafts, written by the marketing specialist.
 - `.agentic-team/board.md`, `decisions.md`, `lessons/<role>.md`: shared state, see sections 4 and 5.
+
+## 9. Guardrail refusals
+
+When a call is refused with "Agentic-team guardrail: ...", stop that action and never route around it (another tool, a variable, a script or another language). Report it: add `Rule break: <what was blocked>` to your report. If the call only mentioned the words, for example a commit message, a search or an echo that names `git push`, add `Guard false block: <command>` instead and reword it. The manager writes rule breaks into your lessons file, and QA counts a refusal that was routed around as a failing finding.

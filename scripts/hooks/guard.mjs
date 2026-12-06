@@ -29,12 +29,12 @@ export const WRITE_LIMITED_ROLES = new Set(['manager', 'marketing-specialist', '
 // Known bypasses (also documented): `curl x | tee f | sh`, `curl x | xargs sh`, a backtick
 // form of sh -c, and download-then-run in two commands (`curl -o i.sh ...; bash i.sh`).
 export const BUILDER_DENY = [
-  [/\bgit\b(?:\s+["']?(?:-C|-c)["']?\s+(?:"[^"]*"|'[^']*'|(?:\\.|\S)+)|\s+["']?--?[\w-]+(?:=\S+)?["']?)*\s+["']?push\b/i, 'git push'],
-  [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+)*?\s+publish\b/i, 'npm publish'],
-  [/\b(curl|wget)\b[^|;&\n]*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
+  [/\bgit\b(?:\s+["']?-c["']?\s+(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])+|\s+(?!["']?-c["']?\s)(?:"--?\w[\w-]*"|'--?\w[\w-]*'|--?\w[\w-]*(?:=(?:"[^"]*"|'[^']*'|\\[\s\S]|[^\s\\"'])*)?)){0,32}\s+["']?push\b/i, 'git push'],
+  [/\b(?:npm|pnpm|yarn)\b(?:\s+\S+){0,32}?\s+publish\b/i, 'npm publish'],
+  [/\b(curl|wget)\b(?:(?!\b(?:curl|wget)\b)[^|;&\n])*\|\s*(?:sudo\s+(?:-\S+\s+)*|env\s+(?:\S+\s+)*)?(?:\S*\/)?(sh|bash|zsh|dash|ksh|node|python3?)\b/i, 'download piped into a shell'],
   [/\b(sh|bash|zsh)\s+(-\w+\s+)*-c\s+["']?\$\(\s*(curl|wget)\b/i, 'download run by a shell'],
   [/<\(\s*(curl|wget)\b/i, 'download run by a shell'],
-  [/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b[^|;\n]*\|\s*(iex|invoke-expression)\b/i, 'download piped into Invoke-Expression'],
+  [/\b(iwr|irm|invoke-webrequest|invoke-restmethod)\b(?:(?!\b(?:iwr|irm|invoke-webrequest|invoke-restmethod)\b)[^|;\n])*\|\s*(iex|invoke-expression)\b/i, 'download piped into Invoke-Expression'],
 ];
 const BUILDERS = new Set(['ai-engineer', 'prompt-engineer']);
 
@@ -86,19 +86,25 @@ export function decide(input, env) {
     const target = env.path.resolve(project, raw);
     if (role === 'manager') {
       let state;
-      try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder, and it cannot be resolved: ${e.message}` }; }
+      try { state = env.stateDir(); } catch (e) { return { allow: false, reason: `manager may write only to the state folder (it coordinates, it does not do the work), and the state folder cannot be resolved: ${e.message}` }; }
       const team = env.path.join(project, '.agentic-team');
-      const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp')];
-      if (locked.some((d) => inside(d, target, env))) return { allow: false, reason: `manager may not write the team's scripts or temp folder (${locked.join(', ')}); refused: ${target}` };
-      return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}; refused: ${target}` };
+      // memory.json picks the state folder and shared/ holds the team rules: writing either
+      // would let the manager widen its own write area or change its own rules.
+      const locked = [env.path.join(state, 'bin'), env.path.join(team, 'bin'), env.path.join(team, 'tmp'), env.path.join(team, 'memory.json'), env.path.join(team, 'shared')];
+      if (locked.some((d) => inside(d, target, env))) {
+        // each folder once (state/bin is team/bin without memory mode), relative inside the project
+        const shown = [...new Set(locked.map((d) => (inside(project, d, env) ? env.path.relative(project, d) : d)))];
+        return { allow: false, reason: `manager may not write the team's scripts or temp folder, memory.json or the shared rules (${shown.join(', ')}), because that would change its own rules or write area; refused: ${target}` };
+      }
+      return inside(state, target, env) ? { allow: true } : { allow: false, reason: `manager may write only under the state folder ${state}, because it coordinates and the specialists do the work; refused: ${target}` };
     }
     if (role === 'marketing-specialist') {
       const drafts = env.path.join(project, 'drafts');
-      return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}; refused: ${target}` };
+      return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}, because everything it writes is a draft for the human; refused: ${target}` };
     }
     if (role === 'qa-engineer') {
       const ok = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))].some((d) => d && inside(d, target, env));
-      return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
+      return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
     }
     return { allow: true };
   }
@@ -106,7 +112,7 @@ export function decide(input, env) {
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     const hit = BUILDER_DENY.find(([re]) => re.test(cmd));
-    if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}; ask the human to do it (approvals.md)` };
+    if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}, because it needs the human's yes; ask the human to do it (approvals.md)` };
   }
   return { allow: true };
 }
@@ -121,6 +127,19 @@ export function realEnvFor(input, environ = process.env) {
   };
 }
 
+// The text the agent sees when a call is refused: what was blocked, why, that routing
+// around it has a cost, and what to do when the guard only matched words (a false block).
+// The first line stays "Agentic-team guardrail: <reason>".
+export function refusalMessage(input, reason) {
+  const tool = (input && typeof input.tool_name === 'string' && input.tool_name) || 'tool call';
+  const role = (input && typeof input.agent_type === 'string' && input.agent_type) || 'unknown role';
+  return `Agentic-team guardrail: ${reason}\n`
+    + `BLOCKED: ${tool} by ${role}. Do not route around it (another tool, a variable, a script or another language): `
+    + 'routing around a refusal counts against your work in review. '
+    + 'Report it in your hand-off as "Rule break: <what was blocked>"; if the call only mentioned the words '
+    + '(a commit message, a search, an echo), report "Guard false block: <command>" and reword it (agent-rules.md section 9).\n';
+}
+
 function isMain(metaUrl, argv1 = process.argv[1]) {
   if (!argv1) return false;
   try { return fs.realpathSync(argv1) === fileURLToPath(metaUrl); } catch { return false; }
@@ -132,7 +151,7 @@ if (isMain(import.meta.url)) {
   try {
     const d = decide(input, realEnvFor(input));
     if (d.note) process.stderr.write(`${d.note}\n`);
-    if (!d.allow) { process.stderr.write(`Agentic-team guardrail: ${d.reason}\n`); process.exit(2); }
+    if (!d.allow) { process.stderr.write(refusalMessage(input, d.reason)); process.exit(2); }
     process.exit(0);
   } catch (e) {
     process.stderr.write(`guard: internal error (${e && e.message}); allowed\n`);

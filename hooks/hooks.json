@@ -9,7 +9,8 @@
             "command": "node",
             "args": [
               "${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs"
-            ]
+            ],
+            "timeout": 10
           }
         ]
       }

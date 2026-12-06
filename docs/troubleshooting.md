@@ -44,15 +44,17 @@ The memory folder may not be under a link, so use the folder's real path:
 
 ## A tool call fails with "Agentic-team guardrail: ..."
 
-The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
+The message says what was blocked (`BLOCKED: <tool> by <role>`), why, and that routing around it counts against the agent's work: the agent must stop, not route around it, and report it as `Rule break: ...`, or as `Guard false block: ...` when the call only mentioned the words, then reword (`shared/agent-rules.md` section 9).
+
+The guardrail hook refused the call because the role wrote outside its folder (manager: the state folder, but not `.agentic-team/memory.json`, `shared/`, `bin/` or `tmp/`; marketing specialist: `drafts/`; QA: the temp folder or `tmp/`, `build/`, `dist/`, `out/`, `coverage/`, `.agentic-team/tmp/`) or a builder ran `git push`, `npm publish` or a download piped into a shell. Do that step yourself, or move the file to the allowed folder. To remove the hook from a project, delete its entry from `.claude/settings.json`, or re-install with `--no-hooks` in a fresh project.
 
 ### Known false blocks and gaps
 
 - The builders' rule matches command text, so a command that only mentions a push is blocked too: `echo git push`, `git log --grep="git push"`, and also `git push --dry-run`. Rephrase, or run it yourself.
-- Known bypasses of the builders' rule: `curl x | tee f | sh`, `curl x | xargs sh`, a backtick form of `sh -c`, and downloading a script and running it in a second command (`curl -o i.sh ...` then `bash i.sh`). The rule stops honest mistakes, not someone trying.
+- Known bypasses of the builders' rule: `curl x | tee f | sh`, `curl x | xargs sh`, a backtick form of `sh -c`, downloading a script and running it in a second command (`curl -o i.sh ...` then `bash i.sh`), and more than 32 global options before `git push` or 32 words before `npm publish` (the rules look that far to stay fast). The rule stops honest mistakes, not someone trying.
 - Windows paths in the `\\?\C:\...` long-path form are not normalised by the guard; such a path may be refused or let through. Not tested.
 - Links: the guard follows links in the part of the path that exists. A link created after the check, between the check and the write, is not caught.
-- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout allows every call.
+- The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout (10 s) allows every call.
 
 ### Codex (`--tools codex`)
 

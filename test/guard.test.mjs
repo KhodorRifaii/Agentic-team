@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { decide, QA_WRITE_DIRS, WRITE_LIMITED_ROLES } from '../scripts/hooks/guard.mjs';
+import { decide, QA_WRITE_DIRS, WRITE_LIMITED_ROLES, refusalMessage } from '../scripts/hooks/guard.mjs';
 import { ROOT, tmpDir } from './helpers.mjs';
 
 const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
@@ -97,6 +97,7 @@ test('the script: exit 2 with the reason on deny, exit 0 on allow and on bad JSO
   let r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'README.md'))));
   assert.equal(r.status, 2);
   assert.match(r.stderr, /Agentic-team guardrail: marketing-specialist may write only under/);
+  assert.match(r.stderr, /BLOCKED: Write by marketing-specialist[\s\S]*Guard false block/);
   r = run(JSON.stringify(write('marketing-specialist', path.join(proj, 'drafts', 'a.md'))));
   assert.equal(r.status, 0, r.stderr);
   r = run('{not json');
@@ -281,4 +282,124 @@ test('WRITE_LIMITED_ROLES matches decide(): listed roles are refused a project f
     const d = decide(write(r, '/p/src/app.js'), P());
     assert.equal(d.allow, !WRITE_LIMITED_ROLES.has(r), `${r}: ${d.reason || 'allowed'}`);
   }
+});
+
+test('manager may not write memory.json or the shared rules (it would widen its own write area)', () => {
+  no(decide(write('manager', '/p/.agentic-team/memory.json'), P()), /memory\.json/);
+  no(decide(write('manager', '.agentic-team/memory.json', 'Edit'), P()), /memory\.json/);
+  no(decide(write('manager', '/p/.agentic-team/shared/rules.md'), P()), /shared/);
+  ok(decide(write('manager', '/p/.agentic-team/board.md'), P()));
+  ok(decide(write('manager', '/p/.agentic-team/lessons/manager.md'), P()));
+});
+
+test('the git push rule stays fast on long paths and repeated options (no catastrophic backtracking)', () => {
+  const slow = [`git -C C:${'\\seg'.repeat(26)} status`, `git -C ${'\\'.repeat(40)}x log`, `git -C C:${'\\seg'.repeat(26)} push`,
+    `git ${'-C a '.repeat(40)}status`, `git ${'-c -x '.repeat(40)}status`, `git ${'--a=x" '.repeat(30)}status`, `git ${'"-C" "a b" '.repeat(40)}status`];
+  for (const cmd of slow) {
+    const t0 = process.hrtime.bigint();
+    decide(bash('ai-engineer', cmd), P());
+    const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+    assert.ok(ms < 100, `${ms.toFixed(1)} ms for ${cmd.slice(0, 40)}...`);
+  }
+  no(decide(bash('ai-engineer', `git -C C:${'\\seg'.repeat(26)} push`), P()), /git push/);
+  ok(decide(bash('ai-engineer', `git -C C:${'\\seg'.repeat(26)} status`), P()));
+  no(decide(bash('ai-engineer', 'git -C "a b" -c user.name=x --no-pager push'), P()), /git push/);
+});
+
+test('the Claude hook entry has a 10 s timeout (the command default is 600 s), and an older install gets it', async () => {
+  assert.equal(guardEntry().hooks[0].timeout, 10);
+  const { readFileSync } = await import('node:fs');
+  const plugin = JSON.parse(readFileSync(new URL('../hooks/hooks.json', import.meta.url), 'utf8'));
+  assert.deepEqual(plugin.hooks.PreToolUse[0].hooks[0], { type: 'command', command: 'node', args: ['${CLAUDE_PLUGIN_ROOT}/scripts/hooks/guard.mjs'], timeout: 10 });
+  const old = JSON.stringify({ hooks: { PreToolUse: [{ matcher: guardEntry().matcher, hooks: [{ type: 'command', command: 'node', args: [PROJECT_GUARD_ARG] }] }] } });
+  const r = mergeGuardHook(old);
+  assert.equal(r.changed, true);
+  assert.equal(JSON.parse(r.text).hooks.PreToolUse[0].hooks[0].timeout, 10);
+  assert.equal(mergeGuardHook(r.text).changed, false);
+  const own = JSON.stringify({ hooks: { PreToolUse: [{ ...guardEntry(), hooks: [{ ...guardEntry().hooks[0], timeout: 30 }] }] } });
+  assert.equal(mergeGuardHook(own).changed, false, 'a timeout the user set is kept');
+});
+
+test('every refusal says what was blocked, why, that routing around it costs, and how to report a false block (review B3)', () => {
+  const cases = [
+    [write('manager', '/p/src/a.js'), /coordinates/],
+    [write('manager', '/p/.agentic-team/memory.json'), /own rules or write area/],
+    [write('marketing-specialist', '/p/README.md'), /draft/],
+    [write('qa-engineer', '/p/src/a.js'), /review/],
+    [bash('ai-engineer', 'git push'), /human's yes/],
+  ];
+  for (const [input, why] of cases) {
+    const d = decide(input, P());
+    assert.equal(d.allow, false);
+    assert.match(d.reason, why, d.reason);
+    const m = refusalMessage(input, d.reason);
+    assert.match(m, /^Agentic-team guardrail: /);
+    assert.match(m, new RegExp(`BLOCKED: ${input.tool_name} by ${input.agent_type}`));
+    assert.match(m, /Do not route around it/);
+    assert.match(m, /routing around a refusal counts against your work in review/);
+    assert.doesNotMatch(m, /This is a rule break and it counts/, 'a false block is not a rule break');
+    assert.match(m, /"Rule break: <what was blocked>"/);
+    assert.match(m, /"Guard false block: <command>"/);
+    assert.match(m, /reword/);
+    assert.match(m, /agent-rules\.md section 9/);
+  }
+});
+
+test('git push rule: a table of global-option forms, blocked or allowed as main did, plus forms main missed (review B1)', () => {
+  const cases = [
+    ['git push', 1], ['git push origin main', 1], ['git -C dir push', 1], ['git -C "a b" push', 1], ["git -C 'a b' push", 1],
+    ['git -C a\\ b push', 1], ['git -c x=y push', 1], ['git -c "x=y z" push', 1], ['git --git-dir=.git push', 1],
+    ['git --git-dir=".git" push', 1], ["git --git-dir='/x y' push", 1], ['git --work-tree=/w --git-dir=/g push', 1],
+    ['git "-C" dir push', 1], ['GIT push', 1], ['git -C C:\\a\\b push', 1], ['git --no-pager push', 1], ['git -P push', 1],
+    ['git -c core.sshCommand="ssh -i k" push', 1], ['git --exec-path=/x push', 1], ['git -C dir -c a=b --no-pager push', 1],
+    ['git --namespace="a b" push', 1], ['git -C "$D" push', 1], ['git -C $(pwd) push', 1], ['git -C=dir push', 1],
+    ['git status', 0], ['git log --grep push', 0], ['git pushd', 0], ['echo git', 0],
+  ];
+  for (const [cmd, blocked] of cases) {
+    const d = decide(bash('ai-engineer', cmd), P());
+    assert.equal(d.allow, !blocked, `${blocked ? 'should block' : 'should allow'}: ${cmd}`);
+  }
+});
+
+test('builder rules stay near-linear on large padded commands, well inside the 10 s hook timeout (review B2)', () => {
+  const shapes = {
+    'git -x=git': (n) => 'git' + ' -x=git'.repeat(n),
+    'git -C a': (n) => 'git' + ' -C a'.repeat(n),
+    'git --a="x': (n) => 'git' + ' --a="x'.repeat(n),
+    'curl curl': (n) => 'curl '.repeat(n),
+    'npm npm': (n) => 'npm '.repeat(n),
+    'iwr iwr': (n) => 'iwr '.repeat(n),
+    'padding + git push': (n) => 'x '.repeat(n) + 'git push',
+  };
+  for (const [name, make] of Object.entries(shapes)) {
+    const times = [];
+    for (const n of [5000, 10000, 20000, 40000]) {
+      const cmd = make(n);
+      const t0 = process.hrtime.bigint();
+      decide(bash('ai-engineer', cmd), P());
+      times.push(Number(process.hrtime.bigint() - t0) / 1e6);
+    }
+    assert.ok(times[3] < 1000, `${name}: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+    assert.ok(times[3] < 16 * times[0] + 100, `${name} grows faster than linear: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+  }
+  no(decide(bash('ai-engineer', 'x '.repeat(40000) + 'git push'), P()), /git push/);
+});
+
+test('agent-rules section 9 matches the refusal text: report, never route around, false blocks reported as such (review B3)', () => {
+  const rules = fs.readFileSync(path.join(ROOT, 'shared', 'agent-rules.md'), 'utf8');
+  const sec = rules.slice(rules.indexOf('## 9. Guardrail refusals'));
+  assert.match(sec, /Rule break: <what was blocked>/);
+  assert.match(sec, /Guard false block: <command>/);
+  assert.match(sec, /routed around/);
+  assert.doesNotMatch(sec, /is a rule break, even when it was a mistake/);
+});
+
+test('the manager refusal names each locked folder once, relative to the project (review B4)', () => {
+  const d = decide(write('manager', '/p/.agentic-team/bin/x.mjs'), P());
+  no(d);
+  assert.equal((d.reason.match(/\.agentic-team\/bin(?![\w/])/g) || []).length, 1, d.reason);
+  assert.doesNotMatch(d.reason.split('; refused:')[0], /\/p\//, d.reason);
+  const vault = P({ stateDir: () => '/v/team' });
+  const r = decide(write('manager', '/v/team/bin/x'), vault).reason;
+  assert.match(r, /\/v\/team\/bin/, 'a state folder outside the project stays absolute');
 });
