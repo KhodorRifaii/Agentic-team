@@ -214,7 +214,7 @@ test('apply_patch sent through the shell (Bash) is also checked per path, string
   assert.deepEqual(ins.map((i) => i.tool_name), ['Bash', 'Write']);
   assert.equal(ins[1].tool_input.file_path, '/p/src/src/app.js', 'relative to the Codex cwd');
   no(decideCodex(bash('qa-engineer', 'apply_patch <<EOF\n*** Begin Patch\ngarbage\n*** End Patch\nEOF'), P()), /cannot be read/);
-  no(decideCodex(bash('qa-engineer', ['sh', '-c', '*** Begin Patch\ngarbage']), P()), /cannot be read/);
+  no(decideCodex(bash('qa-engineer', ['apply_patch', '*** Begin Patch\ngarbage']), P()), /cannot be read/);
   ok(decideCodex(bash('ai-engineer', 'apply_patch <<EOF\n*** Begin Patch\ngarbage\n*** End Patch\nEOF'), P()));
   ok(decideCodex(bash('qa-engineer', 'node --test'), P()), 'plain commands are unchanged');
 });
@@ -280,4 +280,11 @@ test('process: a manager cannot pick its own state by planting an install with m
   const r = spawnSync(process.execPath, [shim], { input: JSON.stringify(patch('manager', `*** Add File: ${path.join(proj, 'src', 'app.js')}\n+x`, fake)), cwd: fake, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: '' } });
   assert.equal(r.status, 2, r.stderr);
   assert.match(r.stderr, /state folder/);
+});
+
+test('the shell-patch check needs apply_patch or applypatch in the command, so a grep for the marker passes (re-check R3)', () => {
+  ok(decideCodex(bash('qa-engineer', "grep -rn '*** Begin Patch' docs"), P()));
+  ok(decideCodex(bash('marketing-specialist', ['rg', '*** Begin Patch']), P()));
+  no(decideCodex(bash('qa-engineer', "applypatch <<'EOF'\n*** Begin Patch\n*** Update File: src/a.js\n*** End Patch\nEOF"), P()), /never edits/);
+  assert.deepEqual(toGuardInputs(bash('qa-engineer', "grep '*** Begin Patch' f"), path.posix).map((i) => i.tool_name), ['Bash']);
 });

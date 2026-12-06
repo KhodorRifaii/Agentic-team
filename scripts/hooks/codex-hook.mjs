@@ -46,6 +46,8 @@ function bashCommand(ti) {
 // A patch inside a shell command: Codex 0.171.0 applies `apply_patch` run through the shell
 // and sends only the Bash hook for it (read in its source, not in the docs).
 const PATCH_IN_SHELL = /\*\*\* Begin Patch/;
+// ...and only when the command also names the tool, so a grep for the marker is not a patch.
+const APPLY_PATCH_WORD = /\b(?:apply_patch|applypatch)\b/;
 // `cd <dir> && apply_patch <<EOF`: Codex 0.171.0 (apply-patch/src/invocation.rs) applies the
 // patch's relative paths from <dir> (a word, "string" or 'raw string'). Not anchored, so it
 // also covers a shell that runs a real apply_patch after the cd.
@@ -71,7 +73,7 @@ function patchBase(input, ti, p) {
 // The patch text a call carries: apply_patch's input, or a Bash command holding a patch; else null.
 function patchText(input, ti) {
   if (input.tool_name === 'apply_patch') return typeof ti.command === 'string' ? ti.command : '';
-  if (input.tool_name === 'Bash') { const c = bashCommand(ti); return PATCH_IN_SHELL.test(c) ? c : null; }
+  if (input.tool_name === 'Bash') { const c = bashCommand(ti); return PATCH_IN_SHELL.test(c) && APPLY_PATCH_WORD.test(c) ? c : null; }
   return null;
 }
 

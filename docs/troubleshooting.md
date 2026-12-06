@@ -62,7 +62,7 @@ The guardrail hook refused the call because the role wrote outside its folder (m
 - Every call allowed with `guard: role unknown`: Codex did not send the agent's name in the hook input. By the 0.171.0 source it sends one only inside a subagent it spawned, never for the main session; live behaviour is UNVERIFIED ([tool-facts.md](tool-facts.md#hooks-in-other-tools)).
 - Codex rejects the whole `.codex/hooks.json` when it has an unknown top-level key (seen with Codex 0.171.0 in a local test: `unknown field 'extra'`), so a typo there turns off every hook in the file, not only ours.
 - To check offline (no model call) that Codex finds the hook and whether it is trusted, ask `codex app-server` for `hooks/list` over its JSON-RPC interface; in a local test with Codex 0.171.0 our entry showed matcher `Bash|apply_patch` and trust status `untrusted` until reviewed.
-- A command that only mentions `*** Begin Patch` (for example a `grep` for it) is read as a patch: the manager, marketing specialist and QA are refused when it names no readable path or a path outside their folders. Rephrase, or run it yourself.
+- A command that holds `*** Begin Patch` and also names `apply_patch` or `applypatch` is read as a patch: the manager, marketing specialist and QA are refused when it names no readable path, a path outside their folders, or a `cd` target the shim cannot read. A `grep` for the marker alone is not a patch. Rephrase, or run it yourself.
 - To remove it, delete the entry from `.codex/hooks.json`.
 
 ## Claude cannot reach the memory folder
