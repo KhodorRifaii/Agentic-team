@@ -2,7 +2,7 @@
 
 What each coding tool reads, and what this repo generates for it. Same idea as [claude-code-facts.md](claude-code-facts.md): if a tool's docs change, this file and the generators must change with them.
 
-Outside Claude Code, one role has run once: `qa-engineer` in Antigravity CLI, a role-identity check only (see [Antigravity: one live run](#antigravity-one-live-run)). Nothing else for a tool other than Claude Code has been live-tested: the files for Codex and Antigravity are generated from the Claude agent files and checked by unit tests.
+Outside Claude Code, one role has run once: `qa-engineer` in Antigravity CLI, a role-identity check only (see [Antigravity: one live run](#antigravity-one-live-run)). Nothing else for a tool other than Claude Code has been live-tested: the files for Codex and Antigravity, and the Codex hook, are generated from the Claude files and checked by unit tests.
 
 Status words:
 
@@ -43,9 +43,21 @@ Each generated file carries a `LIMITS` line that lists what its tool cannot expr
 | `effort` | Kept as `model_reasoning_effort` (the same five words exist in Codex; which levels work depends on the selected model) | Dropped: no such field |
 | `maxTurns` | Dropped | Dropped |
 | `Agent(...)` allow-list, `SendMessage` (manager) | Dropped; the manager is told to start roles by name with the tool's own subagent feature | `invoke_subagent` and `send_message`; the list of role names is not expressed, and the manager gets `subagent: false` |
-| The guardrail hook | Not installed | Not installed |
+| The guardrail hook | `.agentic-team/bin/hooks/codex-hook.mjs` and one entry in `.codex/hooks.json` (not with `--no-hooks`); enforces only if Codex sends the role, UNVERIFIED (see below) | Not installed: its hook input names no agent (see below) |
 
-So in Codex and Antigravity the draft-only rule and "QA never edits" are instructions only. Codex cannot restrict a subagent's tools, sandbox or approval policy from the agent file ("`sandbox_mode`, `approval_policy`, `model_provider`, and `mcp_servers` don't override the parent configuration when placed in a custom agent file").
+So in Antigravity, and in Codex unless its hook input carries the role, the draft-only rule and "QA never edits" are instructions only. Codex cannot restrict a subagent's tools, sandbox or approval policy from the agent file ("`sandbox_mode`, `approval_policy`, `model_provider`, and `mcp_servers` don't override the parent configuration when placed in a custom agent file").
+
+## Hooks in other tools
+
+The guardrail (`scripts/hooks/guard.mjs`) decides by role. A tool's hook can only use it if the hook input names the agent that made the call.
+
+| Tool | Hook file | Input the shim reads | How it blocks | Names the agent? | This repo | Status |
+|---|---|---|---|---|---|---|
+| Codex CLI | `.codex/hooks.json` (trusted projects only; each hook must be reviewed and trusted, and a changed hook is skipped until trusted again) | `tool_name`: `Bash` for shell commands and unified exec, `apply_patch` for file edits; both use `tool_input.command`; `cwd` | Exit code 2 with the reason on stderr (the docs also list a JSON `permissionDecision: "deny"`). An error, timeout or bad output lets the tool run | The docs list `agent_type` only for SubagentStart and SubagentStop. The PreToolUse input schema on Codex's `main` branch has an optional `agent_type` (commit 4a7cc49 of `codex-rs/hooks/schema/generated/pre-tool-use.command.input.schema.json`), and the docs say `main` may hold fields a release does not. UNVERIFIED: whether a release sends it in PreToolUse, and whether its value is the `name` from the agent file | `--tools codex` installs the shim; without `agent_type` every call is allowed with a note, as in a plain Claude session | Read in docs 2026-12-06 ([Hooks](https://developers.openai.com/codex/hooks)); not live-tested |
+| Antigravity CLI | `.agents/hooks.json` | `toolCall.name` (`write_file`, `edit_file` with `Path`; `run_command` with `CommandLine`) | JSON on stdout with `decision: "deny"` (exit-code and failure behaviour are not documented) | No: the input holds the conversation, workspace and model, not the agent | Nothing: the guard would allow every call | Read in docs 2026-12-06 ([Hooks](https://antigravity.google/docs/hooks)) |
+| Gemini CLI | `settings.json`, `BeforeTool` | `tool_name`, `tool_input` | Exit code 2, or `decision: "deny"` | No | Nothing (no Gemini agent files either) | Read in docs 2026-12-06 ([Hooks reference](https://geminicli.com/docs/hooks/reference.md)) |
+
+How the Codex shim maps calls: a `Bash` command (a string, or a list of strings joined with spaces; `tool_input.cmd` is also read, UNVERIFIED for unified exec) goes to the guard's Bash rules. An `apply_patch` becomes one Write per path in its `*** Add File:`, `*** Update File:`, `*** Delete File:` and `*** Move to:` lines, with relative paths resolved against the Codex `cwd`; one refused path refuses the patch. A patch with no readable path is refused for the manager, marketing specialist and QA, and allowed for the builders. The project is the folder that holds `.agentic-team/bin/hooks/`, not the Codex `cwd`. The hook command holds the shim's absolute path in double quotes, because Codex gives non-plugin hooks no project-folder variable and runs them from the session folder: move the project and run the installer again. Not covered: MCP tools and any Codex tool other than `Bash` and `apply_patch` (the docs list no other file-writing tool).
 
 ## Codex: one offline check
 

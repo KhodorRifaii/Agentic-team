@@ -54,6 +54,14 @@ The guardrail hook refused the call because the role wrote outside its folder (m
 - Links: the guard follows links in the part of the path that exists. A link created after the check, between the check and the write, is not caught.
 - The hook fails open: a missing `node`, a deleted guard script, a crash or a timeout allows every call.
 
+### Codex (`--tools codex`)
+
+- Codex skips a project hook until you review and trust it (and again after the installer changes it). Codex lists hooks that need review; see its [hooks docs](https://developers.openai.com/codex/hooks).
+- The entry in `.codex/hooks.json` holds the shim's absolute path. After moving the project, run the installer again: it updates its own entry and keeps your other hooks.
+- `skipped .codex/hooks.json (the project path has a character ...)`: the project path has `"`, `%`, `$`, a backtick, `!` or a line break, which a hook command string cannot hold safely. Move the project to a plain path, or go without the Codex hook.
+- Every call allowed with `guard: role unknown`: Codex did not send the agent's name in the hook input. Whether it does is UNVERIFIED ([tool-facts.md](tool-facts.md#hooks-in-other-tools)).
+- To remove it, delete the entry from `.codex/hooks.json`.
+
 ## Claude cannot reach the memory folder
 
 The memory folder is usually outside the project. In a headless test (`claude -p`, 2026-12-02) Claude Code refused to read or write it until it was started with `--add-dir`; the manager then stopped and asked instead of writing to `.agentic-team/`. Start with `--add-dir <memory folder>`, for example `claude --agent manager --add-dir <vault>/Agentic-team`. An interactive session may ask for permission instead; that was not tested.
