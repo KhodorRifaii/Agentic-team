@@ -552,7 +552,10 @@ export function decide(input, env) {
   }
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
-    const hit = BUILDER_DENY.find(([re]) => re.test(cmd));
+    let hit = BUILDER_DENY.find(([re]) => re.test(cmd));
+    // The push regex looks at most 32 options ahead (to stay fast); the linear parser has no
+    // bound. It can only add a block, never lift one the regex made.
+    if (!hit && /\bgit\b/i.test(cmd) && qaShellWrites(cmd, { base: project, path: env.path, mode: tool === 'PowerShell' ? 'ps' : env.platform === 'win32' ? 'win' : 'sh' }).git.includes('push')) hit = [null, 'git push'];
     if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}, because it needs the human's yes; ask the human to do it (approvals.md)` };
   }
   return { allow: true };

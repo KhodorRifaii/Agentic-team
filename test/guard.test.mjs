@@ -403,3 +403,11 @@ test('the manager refusal names each locked folder once, relative to the project
   const r = decide(write('manager', '/v/team/bin/x'), vault).reason;
   assert.match(r, /\/v\/team\/bin/, 'a state folder outside the project stays absolute');
 });
+
+test('builders: git push behind more than 32 global options is found by the parser too (the regex bound stays for speed)', () => {
+  for (const cmd of ['git' + ' --no-pager'.repeat(33) + ' push', 'git' + ' -c a=b'.repeat(40) + ' push origin main', 'git' + ' -C a'.repeat(100) + ' push']) {
+    no(decide(bash('ai-engineer', cmd), P()), /git push/);
+  }
+  ok(decide(bash('ai-engineer', 'git' + ' --no-pager'.repeat(33) + ' status'), P()));
+  ok(decide(bash('ai-engineer', 'git log --grep push'), P()));
+});

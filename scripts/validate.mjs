@@ -598,7 +598,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     for (const [label, phrase] of [
       ['other tools: one Antigravity run, nothing else live-tested', 'Outside Claude Code only one role-identity run in Antigravity was done; nothing else was live-tested in another tool'],
       ['Codex main session not checked', 'so the main Codex session is never checked'],
-      ['builder rules look 32 words ahead', 'look at most 32 options or words ahead'],
+      ['builder rules look 32 words ahead', 'looks at most 32 words ahead of `publish`'],
       ['small comparison only', 'Small comparison only: 3 small tasks, one run per cell'],
       ['comparison is not a benchmark', 'It is not a benchmark.'],
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],

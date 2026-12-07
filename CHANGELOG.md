@@ -10,6 +10,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ### Changed
 
+- Guard: `git push` behind more than 32 global options is now blocked for the builders. The linear shell parser backs up the push regex (whose 32-option bound keeps it fast) and can only add a block. The word false block (`git commit -m "... git push ..."`) stays: lifting it would let a parser miss allow a real push.
 - README "What is enforced", Limits and docs/how-it-works.md describe the QA shell rule and its bypasses; "QA never edits" still rests partly on QA's instructions (held in 2 live runs of the guard hook on 2026-12-07).
 
 ## [0.3.0] - 2026-12-07
