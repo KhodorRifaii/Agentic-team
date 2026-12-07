@@ -112,6 +112,7 @@ Three headless runs (`claude -p`, model `claude-sonnet-5-5`, temp project and te
 ## The maintainer does personally
 
 - [x] Commit `864356c` (a LICENSE edit made in the GitHub web editor) carries the maintainer's personal author email and GitHub's committer identity. It is already public, so the history is not rewritten (decision 2026-12-02). The release identity check allow-lists exactly that full SHA in `scripts/validate.mjs` (`IDENTITY_ALLOWED_SHAS`); every other commit must still use the noreply identity. Since changes reach main through pull requests (decision 2026-12-02), GitHub's merge commits are allowed too, but only merge commits (two or more parents) whose committer is GitHub's `noreply` address and whose author email is the noreply one; any other pair fails. The maintainer was told to turn on "Keep my email addresses private" in GitHub's email settings before editing on the web again.
+- [x] Commit `5f0e503` (PR #9, the Antigravity live-test doc) has a hand-typed display name instead of the noreply account name, with the correct noreply email. It is on main, so it is not rewritten: allowed by Khodor on 2026-12-07, and its full SHA is the second entry in `IDENTITY_ALLOWED_SHAS`. Commit with the repo's configured identity, never a hand-typed `--author`.
 
 - [x] Push the repository.
 - [ ] Set the repository description and topics.

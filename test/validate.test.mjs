@@ -39,8 +39,10 @@ test('release mode adds the git identity and .git/config checks', { skip: !fs.ex
 
 test('identity check: the allow-listed commit and GitHub PR merge commits by the noreply author pass; any other pair fails', async () => {
   const { identityProblems, IDENTITY_ALLOWED_SHAS, NOREPLY_NAME, NOREPLY_EMAIL } = await import('../scripts/validate.mjs');
-  assert.equal(IDENTITY_ALLOWED_SHAS.size, 1);
-  const [allowed] = [...IDENTITY_ALLOWED_SHAS];
+  // Exactly these two, each a maintainer decision (2026-12-02 LICENSE web edit; 2026-12-07 PR #9 name typo).
+  const typo = '5f0e5036d8dfed61758ce041109b7d112a976331';
+  assert.deepEqual([...IDENTITY_ALLOWED_SHAS].sort(), ['864356c040b0cd477ffafba66dbc7e5ae03ba6cd', typo].sort());
+  const allowed = '864356c040b0cd477ffafba66dbc7e5ae03ba6cd';
   const otherEmail = ['someone', 'example.org'].join('@');
   const ghEmail = ['noreply', 'github.com'].join('@');
   const sha = (c) => c.repeat(40);
@@ -49,6 +51,9 @@ test('identity check: the allow-listed commit and GitHub PR merge commits by the
   const two = `${sha('1')} ${sha('2')}`;
   assert.deepEqual(identityProblems([mine(sha('a')), mine(sha('b'))].join('\n')), []);
   assert.deepEqual(identityProblems(row(allowed, sha('0'), 'Someone', otherEmail, 'GitHub', ghEmail)), []);
+  assert.deepEqual(identityProblems(row(typo, sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, 'Khodor Rifai', NOREPLY_EMAIL)), [], 'the allowed name-typo commit');
+  assert.deepEqual(identityProblems(row(sha('9'), sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, 'Khodor Rifai', NOREPLY_EMAIL)), ['Khodor Rifai ' + NOREPLY_EMAIL], 'the same typo on any other commit still fails');
+  assert.deepEqual(identityProblems(row(typo.slice(0, 7), sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, NOREPLY_NAME, NOREPLY_EMAIL)), ['Khodor Rifai ' + NOREPLY_EMAIL], 'only the full SHA is allowed');
   assert.deepEqual(identityProblems(row(sha('c'), two, 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), [], 'a PR merge commit');
   assert.deepEqual(identityProblems(row(sha('d'), sha('0'), 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), ['Any Name ' + NOREPLY_EMAIL, `GitHub ${ghEmail}`], 'not a merge: fails');
   assert.deepEqual(identityProblems(row(sha('e'), two, 'Someone', otherEmail, 'GitHub', ghEmail)), [`GitHub ${ghEmail}`, `Someone ${otherEmail}`], 'merge by another author: fails');

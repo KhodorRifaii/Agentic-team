@@ -21,10 +21,14 @@ const SCAN_SKIP = new Set(['scripts/validate.mjs']);
 export const NOREPLY_NAME = 'KhodorRifaii';
 export const NOREPLY_EMAIL = '149893733+KhodorRifaii@users.noreply.github.com';
 const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
-// Commits allowed to carry another identity. Only one, decided by the maintainer on
-// 2026-12-02: a LICENSE edit made in the GitHub web editor, already public, so the
-// history is not rewritten (see docs/open-items.md). Add nothing here without that decision.
-export const IDENTITY_ALLOWED_SHAS = new Set(['864356c040b0cd477ffafba66dbc7e5ae03ba6cd']);
+// Commits allowed to carry another identity, each decided by the maintainer; both are
+// already public, so the history is not rewritten. Add nothing here without that decision.
+// - 864356c: decided 2026-12-02: a LICENSE edit made in the GitHub web editor (see docs/open-items.md).
+// - 5f0e503: allowed by Khodor 2026-12-07: display-name typo 'Khodor Rifai', correct noreply email; PR #9.
+export const IDENTITY_ALLOWED_SHAS = new Set([
+  '864356c040b0cd477ffafba66dbc7e5ae03ba6cd',
+  '5f0e5036d8dfed61758ce041109b7d112a976331',
+]);
 
 // git log format for the identity check: one line per commit, tab-separated.
 export const IDENTITY_LOG_FORMAT = '%H%x09%P%x09%an%x09%ae%x09%cn%x09%ce';
@@ -795,7 +799,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     if (git(['rev-parse', '--git-dir']).status === 0) {
       const log = git(['log', '--all', `--format=${IDENTITY_LOG_FORMAT}`]).stdout || '';
       if (!splitLines(log).some((l) => l.trim())) fail('release: git history has commits');
-      else { const bad = identityProblems(log); check(!bad.length, 'release: every commit uses only the noreply identity (one allow-listed web-edit commit; GitHub PR merge commits by the noreply author)', bad.join(';')); }
+      else { const bad = identityProblems(log); check(!bad.length, 'release: every commit uses only the noreply identity (two allow-listed commits; GitHub PR merge commits by the noreply author)', bad.join(';')); }
       const gitdir = path.resolve(root, git(['rev-parse', '--git-dir']).stdout.trim());
       const cfg = fs.existsSync(path.join(gitdir, 'config')) ? fs.readFileSync(path.join(gitdir, 'config'), 'utf8') : '';
       const bad = splitLines(cfg).filter((l) => /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}|:\/\/[^/@ ]+@|token|password|ghp_|github_pat_/i.test(l) && !l.includes(NOREPLY_EMAIL));
