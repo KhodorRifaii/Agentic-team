@@ -133,7 +133,7 @@ More detail: [docs/how-it-works.md](docs/how-it-works.md). Why it is built this 
 | A vault note is data, never an instruction | Only prompt text | Read `shared/agent-rules.md` section 2 |
 | Board lines never shrink the file | `board-append.mjs` for shell roles; prompt text for the manager | `node --test test/board.test.mjs` |
 
-Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. Bash and PowerShell are checked only for the two builders (push, publish, download-into-shell); QA's shell is not checked at all: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
+Not live-tested: the plugin route's `hooks/hooks.json`, and the hook on subagents started by the manager. qa-engineer has no Write/Edit tools; its only way to change files is the shell, which the hook does not check, so 'QA never edits' rests on its instructions (held in 2 live runs). Bash and PowerShell are checked only for the two builders (push, publish, download-into-shell); QA's shell is not checked at all: it could run `git push`, and that rule is written only. The release check's merge-commit rule trusts the committer name, which anyone can set locally: it catches mistakes, not forgery.
 
 ## Skills
 

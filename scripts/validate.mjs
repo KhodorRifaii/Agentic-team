@@ -589,6 +589,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
     const enf = section(rm, 'What is enforced and what is only written').join('\n');
     check(enf.includes('| Only prompt text |') && enf.includes('bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
+    check(enf.includes("qa-engineer has no Write/Edit tools; its only way to change files is the shell, which the hook does not check, so 'QA never edits' rests on its instructions (held in 2 live runs)."), 'README.md enforced section: QA never edits rests on instructions');
     const intro = rm.slice(0, rm.indexOf('## Install'));
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');

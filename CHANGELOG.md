@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Changed
+
+- README "What is enforced": qa-engineer has no Write/Edit tools, so the hook's QA write rule never fires; its only way to change files is the shell, which the hook does not check. "QA never edits" rests on its instructions (held in 2 live runs of the guard hook on 2026-12-07).
+
 ## [0.3.0] - 2026-12-07
 
 Third release. Other coding tools (the `AGENTS.md` charter, generated agent files for Codex and Antigravity, a guardrail hook shim for Codex), a harder guard, and refusals that say what was blocked, why, and what to report. Outside Claude Code only one role-identity run in Antigravity was done; nothing else in this release was live-tested in another tool.
