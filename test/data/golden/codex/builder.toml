@@ -7,7 +7,7 @@ developer_instructions = '''
 These instructions were written for Claude Code and converted by the Agentic-team installer.
 Where they name a Claude Code tool (Read, Write, Edit, Bash, PowerShell, Agent, SendMessage, Skill), use your closest tool; if you have none, say so instead of pretending.
 To hand work to another role, use your tool's own subagent feature with that role's name; the shared team rules are in AGENTS.md.
-Here the draft-only rule and "QA never edits" are instructions, not guarantees: a shell can still change files, and the Agentic-team guardrail hook does not run in this tool.
+Here the draft-only rule and "QA never edits" are instructions, not guarantees: a shell can still change files, and the Agentic-team guardrail hook may run here only if the project was installed with --tools codex and you trusted the hook in Codex; it then checks file writes and a few commands, and only for subagents Codex spawns (UNVERIFIED, not live-tested).
 
 Build what the brief asks.
 

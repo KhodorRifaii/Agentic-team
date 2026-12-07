@@ -30,7 +30,8 @@ test('charter: keeps the core rules and names all three board modes', () => {
     'The manager runs as the main session and writes the board itself',
     'a role with a shell appends its row with `node .agentic-team/bin/board-append.mjs`',
     'a role without a shell prints the row and asks the human to pass it on',
-    'generated, not live-tested',
+    'only one role-identity run in Antigravity',
+    'The guardrail hook does not run there, except in Codex with `--tools codex`, where it is installed but UNVERIFIED',
     'State folder: if `.agentic-team/memory.json` exists',
   ]) assert.ok(charter.includes(s), s);
 });

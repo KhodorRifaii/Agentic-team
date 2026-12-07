@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseAgent } from '../scripts/lib/frontmatter.mjs';
-import { generate, codex, antigravity, tomlBasic, tomlMultiline, yamlString, ANTIGRAVITY_TOOLS, PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
+import { generate, codex, antigravity, tomlBasic, tomlMultiline, yamlString, ANTIGRAVITY_TOOLS, PREAMBLE, CODEX_PREAMBLE, AdapterError } from '../scripts/lib/adapters.mjs';
 import { cli } from '../scripts/adapters.mjs';
 import { ROOT } from './helpers.mjs';
 
@@ -57,7 +57,7 @@ test('adapters: codex output reads back with the same name, description, effort 
     assert.equal(t.description, r.data.description);
     assert.equal(t.model_reasoning_effort, r.data.effort, r.data.name);
     assert.ok(!('model' in t), 'no model: Claude aliases do not map');
-    assert.ok(t.developer_instructions.startsWith(PREAMBLE), r.data.name);
+    assert.ok(t.developer_instructions.startsWith(CODEX_PREAMBLE), r.data.name);
     assert.ok(t.developer_instructions.endsWith(r.body.replace(/^\n+/, '')), r.data.name);
     const shell = r.data.tools.some((x) => x === 'Bash' || x === 'PowerShell');
     assert.deepEqual(t.features, shell ? undefined : { shell_tool: false }, r.data.name);
@@ -79,7 +79,7 @@ test('adapters: TOML strings survive quotes, backslashes, control characters and
   assert.equal(readToml(`k = ${tomlMultiline('crlf\r\nbody\r\n')}`).k, 'crlf\nbody\n');
   const a = fixture('builder');
   a.body = "Body with ''' inside\n";
-  assert.equal(readToml(codex(a).text).developer_instructions, `${PREAMBLE}\n\n${a.body}`);
+  assert.equal(readToml(codex(a).text).developer_instructions, `${CODEX_PREAMBLE}\n\n${a.body}`);
 });
 
 test('adapters: antigravity uses only documented tool names; opus becomes pro; the manager is main-agent only', () => {
@@ -170,4 +170,11 @@ test('adapters: other frontmatter keys are named in LIMITS; disallowedTools is a
   const none = parseAgent('---\nname: x-role\ndescription: Use when testing.\nmodel: inherit\n---\nBody\n');
   assert.throws(() => codex(none), AdapterError);
   assert.throws(() => antigravity(none), AdapterError);
+});
+
+test('adapters: the hook line is true per tool (Codex can have the shim, Antigravity has no hook)', () => {
+  assert.match(PREAMBLE, /guardrail hook does not run in this tool/);
+  assert.doesNotMatch(CODEX_PREAMBLE, /does not run/);
+  assert.match(CODEX_PREAMBLE, /guardrail hook may run here.*UNVERIFIED/);
+  assert.match(antigravity(fixture('builder')).text, /guardrail hook does not run in this tool/);
 });

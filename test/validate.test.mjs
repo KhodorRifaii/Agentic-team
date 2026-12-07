@@ -39,8 +39,10 @@ test('release mode adds the git identity and .git/config checks', { skip: !fs.ex
 
 test('identity check: the allow-listed commit and GitHub PR merge commits by the noreply author pass; any other pair fails', async () => {
   const { identityProblems, IDENTITY_ALLOWED_SHAS, NOREPLY_NAME, NOREPLY_EMAIL } = await import('../scripts/validate.mjs');
-  assert.equal(IDENTITY_ALLOWED_SHAS.size, 1);
-  const [allowed] = [...IDENTITY_ALLOWED_SHAS];
+  // Exactly these two, each a maintainer decision (2026-12-02 LICENSE web edit; 2026-12-07 PR #9 name typo).
+  const typo = '5f0e5036d8dfed61758ce041109b7d112a976331';
+  assert.deepEqual([...IDENTITY_ALLOWED_SHAS].sort(), ['864356c040b0cd477ffafba66dbc7e5ae03ba6cd', typo].sort());
+  const allowed = '864356c040b0cd477ffafba66dbc7e5ae03ba6cd';
   const otherEmail = ['someone', 'example.org'].join('@');
   const ghEmail = ['noreply', 'github.com'].join('@');
   const sha = (c) => c.repeat(40);
@@ -49,6 +51,9 @@ test('identity check: the allow-listed commit and GitHub PR merge commits by the
   const two = `${sha('1')} ${sha('2')}`;
   assert.deepEqual(identityProblems([mine(sha('a')), mine(sha('b'))].join('\n')), []);
   assert.deepEqual(identityProblems(row(allowed, sha('0'), 'Someone', otherEmail, 'GitHub', ghEmail)), []);
+  assert.deepEqual(identityProblems(row(typo, sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, 'Khodor Rifai', NOREPLY_EMAIL)), [], 'the allowed name-typo commit');
+  assert.deepEqual(identityProblems(row(sha('9'), sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, 'Khodor Rifai', NOREPLY_EMAIL)), ['Khodor Rifai ' + NOREPLY_EMAIL], 'the same typo on any other commit still fails');
+  assert.deepEqual(identityProblems(row(typo.slice(0, 7), sha('0'), 'Khodor Rifai', NOREPLY_EMAIL, NOREPLY_NAME, NOREPLY_EMAIL)), ['Khodor Rifai ' + NOREPLY_EMAIL], 'only the full SHA is allowed');
   assert.deepEqual(identityProblems(row(sha('c'), two, 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), [], 'a PR merge commit');
   assert.deepEqual(identityProblems(row(sha('d'), sha('0'), 'Any Name', NOREPLY_EMAIL, 'GitHub', ghEmail)), ['Any Name ' + NOREPLY_EMAIL, `GitHub ${ghEmail}`], 'not a merge: fails');
   assert.deepEqual(identityProblems(row(sha('e'), two, 'Someone', otherEmail, 'GitHub', ghEmail)), [`GitHub ${ghEmail}`, `Someone ${otherEmail}`], 'merge by another author: fails');
@@ -200,8 +205,14 @@ const readmeMutations = [
   ['the two-demo-runs limit is removed', (t) => t.replace('Two recorded demo runs, one task each', 'Demo runs'), 'two recorded demo runs only'],
   ['the comparison caveat is removed', (t) => t.replace(' It is not a benchmark.', ''), 'comparison is not a benchmark'],
   ['the NEEDS FIXES limit is removed', (t) => t.replace('Neither shows the manager sending work back after a NEEDS FIXES verdict.', ''), 'no manager NEEDS FIXES loop shown'],
-  ['the other-tools limit is removed', (t) => t.replace('Those files are generated only, not live-tested in any other tool; ', ''), 'other tools: generated only, not live-tested'],
-  ['the other-tools limit claims a live test', (t) => t.replace('generated only, not live-tested in any other tool', 'tested in every tool'), 'other tools: generated only, not live-tested'],
+  ['the other-tools limit is removed', (t) => t.replace('Outside Claude Code only one role-identity run in Antigravity was done; nothing else was live-tested in another tool. ', ''), 'other tools: one Antigravity run, nothing else live-tested'],
+  ['the other-tools limit claims a live test', (t) => t.replace('nothing else was live-tested in another tool', 'everything was tested in every tool'), 'other tools: one Antigravity run, nothing else live-tested'],
+  ['the Codex main-session limit is removed', (t) => t.replace('so the main Codex session is never checked', 'so every session is checked'), 'Codex main session not checked'],
+  ['the 32-word bound is removed', (t) => t.replace('look at most 32 options or words ahead', 'look at the whole command'), 'builder rules look 32 words ahead'],
+  ['the Codex row claims a live test', (t) => t.replace('one offline prompt render only; not live-tested', 'live-tested'), 'tools table: Codex not live-tested'],
+  ['the Antigravity row claims more', (t) => t.replace('One headless role-identity run of `qa-engineer`; nothing else', 'Live-tested'), 'tools table: Antigravity one run'],
+  ['the Claude Code row claims an import line always', (t) => t.replace('(and an import line in a `CLAUDE.md` that already exists)', 'and an `AGENTS.md` import line'), 'tools table: CLAUDE.md import only if one exists'],
+  ['the Gemini move to Antigravity CLI is dropped', (t) => t.replace('Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18', ''), 'tools table: Gemini consumer access moved'],
   ['the intro drops the cost caveat', (t) => t.replace('the team cost more each time', 'the team did well'), 'team cost more each time'],
   ['the intro drops the enforcement caveat', (t) => t.replace('written instructions, not enforcement', 'enforced rules'), 'written instructions not enforcement'],
   ['the refused-commands limit is removed', (t) => t.replace('Claude Code refused many compound shell commands', 'some commands were slow'), 'refused compound shell commands'],
