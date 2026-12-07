@@ -588,8 +588,10 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
     const enf = section(rm, 'What is enforced and what is only written').join('\n');
-    check(enf.includes('| Only prompt text |') && enf.includes('bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
-    check(enf.includes("qa-engineer has no Write/Edit tools; its only way to change files is the shell, which the hook does not check, so 'QA never edits' rests on its instructions (held in 2 live runs)."), 'README.md enforced section: QA never edits rests on instructions');
+    check(enf.includes('| Only prompt text |') && enf.includes('Hook, by matching the command text: bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
+    check(enf.includes("so 'QA never edits' still rests partly on its instructions (held in 2 live runs)"), 'README.md enforced section: QA never edits rests partly on instructions');
+    check(enf.includes('a path in a variable or `$(...)`, a script, `node -e`, `python -c`, `xargs` or `find -exec` gets past it'), 'README.md enforced section: QA shell rule names its bypasses');
+    check(enf.includes('for QA also Bash and PowerShell, by reading the command text'), 'README.md enforced table: QA shell rule reads command text');
     const intro = rm.slice(0, rm.indexOf('## Install'));
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
@@ -607,7 +609,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['hook is a guardrail, not a sandbox', 'The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
-      ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],
+      ['QA can still change files (written rules)', 'a variable, a script or another language can still change files'],
       ['allow-list only in main-session mode', 'only works when the manager runs as the main session'],
       ['sync only through board.md', 'They sync only through `board.md`'],
     ]) check(limits.includes(phrase), `README.md Limits keeps: ${label}`, `missing: ${phrase}`);

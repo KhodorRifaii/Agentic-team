@@ -4,9 +4,13 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Added
+
+- Guard: a QA shell rule. qa-engineer has no Write or Edit tool, so its Bash and PowerShell were its only way to change files, and the hook did not check them. The hook now reads QA's command text in one linear pass (quotes, heredocs, PowerShell here-strings, `cd`, `( )`, `sh -c`, `eval`, `pwsh -Command`, `$(...)` and backticks two levels deep) and refuses redirects and `sed -i`, `perl -i`, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `truncate`, `ln`, `chmod`, `dd of=`, `curl -o`, `wget -O`, `Invoke-WebRequest -OutFile`, `find -delete` and the PowerShell file cmdlets that write outside its folders, plus `git` commands that change the work tree, index, commits, branches, tags, remote or config (`git fetch` passes). Same BLOCKED text and section 9 report as the other rules. A guardrail, not a sandbox: variables, scripts, other languages, `xargs` and `find -exec` get past it (docs/troubleshooting.md). 400 KB of padding is decided in under 100 ms.
+
 ### Changed
 
-- README "What is enforced": qa-engineer has no Write/Edit tools, so the hook's QA write rule never fires; its only way to change files is the shell, which the hook does not check. "QA never edits" rests on its instructions (held in 2 live runs of the guard hook on 2026-12-07).
+- README "What is enforced", Limits and docs/how-it-works.md describe the QA shell rule and its bypasses; "QA never edits" still rests partly on QA's instructions (held in 2 live runs of the guard hook on 2026-12-07).
 
 ## [0.3.0] - 2026-12-07
 
