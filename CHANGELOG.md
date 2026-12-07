@@ -4,7 +4,7 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
-## [0.3.0] - 2026-12-06
+## [0.3.0] - 2026-12-07
 
 Third release. Other coding tools (the `AGENTS.md` charter, generated agent files for Codex and Antigravity, a guardrail hook shim for Codex), a harder guard, and refusals that say what was blocked, why, and what to report. Outside Claude Code only one role-identity run in Antigravity was done; nothing else in this release was live-tested in another tool.
 
@@ -30,6 +30,7 @@ Third release. Other coding tools (the `AGENTS.md` charter, generated agent file
 
 - Guardrail refusals, from the Claude hook and the Codex shim alike, now say what was blocked (`BLOCKED: <tool> by <role>`), why the rule exists, and that routing around a refusal counts against the agent's work in review. `shared/agent-rules.md` gains section 9: stop, never route around a refusal, report it as `Rule break: ...` (or `Guard false block: ...` when the call only mentioned the words, then reword); the manager records rule breaks in the role's lessons and QA fails a refusal that was routed around.
 - The installer help, the generated files and the `AGENTS.md` charter now state the same status: one Antigravity role-identity run, nothing else live-tested outside Claude Code. Generated Codex files say the guardrail hook may run there (UNVERIFIED, only for subagents Codex spawns); Antigravity files say it does not run.
+- The release identity check (`validate.mjs --release`) allow-lists a second commit, 5f0e503 (PR #9: a hand-typed display name with the correct noreply email), by the maintainer's decision of 2026-12-07; history is not rewritten.
 
 ### Known limits
 
