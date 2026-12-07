@@ -1,0 +1,239 @@
+// QA shell rule: qa-engineer's Bash and PowerShell commands may not write outside its
+// folders or change the repo with git. A guardrail over command text, not a sandbox.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { decide, refusalMessage, qaShellWrites } from '../scripts/hooks/guard.mjs';
+import { decideCodex } from '../scripts/hooks/codex-hook.mjs';
+
+const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
+const W = (over = {}) => ({ path: path.win32, platform: 'win32', projectDir: 'C:\\Work\\My Proj', tmpdir: 'C:\\Temp', stateDir: () => 'C:\\Work\\My Proj\\.agentic-team', ...over });
+const sh = (command, extra = {}) => ({ hook_event_name: 'PreToolUse', tool_name: 'Bash', agent_type: 'qa-engineer', tool_input: { command }, ...extra });
+const ps = (command) => ({ hook_event_name: 'PreToolUse', tool_name: 'PowerShell', agent_type: 'qa-engineer', tool_input: { command } });
+const ok = (d, why) => assert.equal(d.allow, true, `${why || ''} ${d.reason || ''}`);
+const no = (d, re, why) => { assert.equal(d.allow, false, why); if (re) assert.match(d.reason, re, why); };
+
+const BLOCKED = [
+  ['echo x > src/app.js', /src\/app\.js/],
+  ['echo x >> README.md', /README\.md/],
+  ['printf x >src/a', /src\/a/],
+  ['node t.js 2> src/err.log', /err\.log/],
+  ['node t.js &> src/out.log', /out\.log/],
+  ['node t.js >| src/a', /src\/a/],
+  ['echo x 1>>src/a', /src\/a/],
+  ['cat <> src/app.js', /app\.js/],
+  ['curl -fsSL https://x.example/a.js -o src/app.js', /app\.js/],
+  ['curl --output=src/a https://x.example/a', /src\/a/],
+  ['wget -O src/app.js https://x.example/a.js', /app\.js/],
+  ['echo x >&src/app.js', /app\.js/],
+  ['echo x >& src/b', /src\/b/],
+  ["sed -i 's/a/b/' src/app.js", /app\.js/],
+  ['sed -i.bak -e s/a/b/ src/app.js', /app\.js/],
+  ['sed --in-place=.orig s/a/b/ src/app.js', /app\.js/],
+  ['sed -Ei s/a/b/ src/app.js', /app\.js/],
+  ['echo x | tee src/a', /src\/a/],
+  ['echo x | tee -a build/log src/b', /src\/b/],
+  ['cp tmp/a src/a', /src\/a/],
+  ['cp -r tmp/x -t src', /src/],
+  ['mv src/a tmp/a', /src\/a/],
+  ['rm src/a', /src\/a/],
+  ['rm -rf src', /src/],
+  ['touch src/new', /src\/new/],
+  ['mkdir -p src/d', /src\/d/],
+  ['truncate -s 0 src/a', /src\/a/],
+  ['dd if=/dev/zero of=src/a bs=1 count=1', /src\/a/],
+  ['chmod +x src/run.sh', /run\.sh/],
+  ['ln -s /etc/passwd src/x', /src\/x/],
+  ['cd src && echo x > a', /src\/a/],
+  ['(cd tmp && echo ok > a); echo x > b', /\/p\/b/],
+  ['bash -c "echo x > src/a"', /src\/a/],
+  ["sh -c 'sed -i s/a/b/ src/a'", /src\/a/],
+  ['sudo tee /etc/hosts < x', /\/etc\/hosts/],
+  ['X=1 touch src/a', /src\/a/],
+  ['echo x > /etc/x', /\/etc\/x/],
+  ['echo x > tmp/../src/a', /src\/a/],
+  ['echo x > "src/my file.js"', /my file\.js/],
+  ["echo x > 'src/a'", /src\/a/],
+  ['echo x >\\\nsrc/a', /src\/a/],
+  ['git checkout -- src/a', /git checkout/],
+  ['git restore .', /git restore/],
+  ['git apply p.diff', /git apply/],
+  ['git commit -m x', /git commit/],
+  ['git push', /git push/],
+  ['git -C . stash', /git stash/],
+  ['git -c core.x=y reset --hard', /git reset/],
+  ['git clean -fd', /git clean/],
+  ['git branch -D old', /git branch/],
+  ['git tag v9', /git tag/],
+  ['git merge main', /git merge/],
+  ['npm test; git add -A', /git add/],
+  ['git branch feature', /git branch/],
+  ['echo "$(rm src/a)"', /src\/a/],
+  ['echo `rm src/a`', /src\/a/],
+  ['echo "`touch src/b`"', /src\/b/],
+  ['perl -pi -e s/a/b/ src/a', /src\/a/],
+  ['perl -i.bak -pe s/a/b/ src/a', /src\/a/],
+  ['git remote add up https://x.example/r.git', /git remote/],
+  ['git config remote.origin.url https://x.example/r.git', /git config/],
+  ['git config --unset remote.origin.url', /git config/],
+  ['git remote set-url origin https://x.example/r.git', /git remote/],
+];
+
+const ALLOWED = [
+  'npm test',
+  'node --test',
+  'echo x > tmp/out.txt',
+  'tee build/log < src/input',
+  'curl -s http://localhost:3000/health -o tmp/health.json',
+  'curl -s http://localhost:3000/health',
+  'node t.js 0<src/in 2>&1 | tee -a tmp/log',
+  'echo x > /tmp/out.txt',
+  'echo x > coverage/a; echo y >> build/b; echo z > dist/c; echo w > out/d; echo v > .agentic-team/tmp/e',
+  'echo x > $TMPDIR/out',
+  'echo x > "$OUT"',
+  'node t.js > /dev/null 2>&1',
+  'node t.js 2>&1 | tee build/log.txt',
+  'node t.js >&2',
+  'sed -n 1,5p src/a',
+  "sed 's/a/b/' src/a > tmp/b",
+  'grep -rn "a > b" src',
+  'echo "x > src/a"',
+  "echo 'rm src/a'",
+  "cat > tmp/x <<'EOF'\n> not a redirect src/a\nrm src/a\nEOF\necho done",
+  'cat <<EOF > tmp/y\necho x > src/a\nEOF',
+  'cp src/a tmp/a',
+  'cp -r src build/src-copy',
+  'mkdir -p coverage/x',
+  'cd tmp && echo x > a',
+  'git status',
+  'git diff HEAD~1',
+  'git log --oneline -5',
+  'git branch',
+  'git branch --show-current',
+  'git -C sub show HEAD:src/a',
+  'git stash list',
+  'git remote -v',
+  'git remote',
+  'git remote get-url origin',
+  'git fetch origin',
+  'git config --get remote.origin.url',
+  'git config user.name',
+  'git config --list',
+  "node .agentic-team/bin/board-append.mjs board T7 qa-engineer needs-fixes 2026-12-07 <<'EOF'\nit's fine > not a file; rm src/a\nEOF",
+  "node .agentic-team/bin/board-append.mjs lesson qa-engineer 2026-12-07 <<'EOF'\nrun > twice (why: it's flaky)\nEOF",
+  'echo git push',
+  'ls -la src | head',
+  'find src -name "*.js" | wc -l',
+  'test 2 -gt 1 && echo yes',
+  'node -e "console.log(1 > 0)"',
+  'echo $((3 > 2))',
+  '[[ a > b ]] && echo y',
+  'echo "$(git log -1)" > tmp/last',
+  'perl -ne "print if /x/" src/a',
+];
+
+test('QA shell: obvious writes outside its folders and repo-changing git commands are blocked', () => {
+  for (const [cmd, re] of BLOCKED) no(decide(sh(cmd), P()), re, cmd);
+});
+
+test('QA shell: reads, temp/build writes, quoted text, heredoc bodies and read-only git are allowed', () => {
+  for (const cmd of ALLOWED) ok(decide(sh(cmd), P()), cmd);
+});
+
+test('QA shell: the base folder is the hook cwd, then the project; an unknown cd skips relative targets', () => {
+  no(decide(sh('echo x > a', { cwd: '/p/src' }), P()), /\/p\/src\/a/);
+  ok(decide(sh('echo x > a', { cwd: '/p/tmp' }), P()));
+  ok(decide(sh('echo x > a', { cwd: '/tmp/qa' }), P()));
+  ok(decide(sh('cd "$WORK" && echo x > a'), P()), 'base unknown after cd $VAR: documented bypass');
+  no(decide(sh('cd "$WORK" && echo x > /p/src/a'), P()), /src\/a/, 'absolute targets are still checked');
+  no(decide(sh('cd tmp; cd ..; echo x > a'), P()), /\/p\/a/);
+});
+
+test('QA shell: PowerShell cmdlets and aliases that write are checked like Bash', () => {
+  no(decide(ps('Set-Content -Path src/a -Value x'), P()), /src\/a/);
+  no(decide(ps('"x" | Out-File src/a'), P()), /src\/a/);
+  no(decide(ps('Add-Content src/a "x"'), P()), /src\/a/);
+  no(decide(ps('Remove-Item -Recurse src'), P()), /src/);
+  no(decide(ps('Copy-Item tmp/a src/a'), P()), /src\/a/);
+  no(decide(ps('Move-Item -Path src/a -Destination tmp/a'), P()), /src\/a/);
+  no(decide(ps('ni src/x'), P()), /src\/x/);
+  no(decide(ps('"x" > src/a'), P()), /src\/a/);
+  no(decide(ps('set-content src/a x'), P()), /src\/a/, 'case-insensitive');
+  no(decide(ps('git checkout .'), P()), /git checkout/);
+  no(decide(ps('Invoke-WebRequest https://x.example/a -OutFile src/a'), P()), /src\/a/);
+  ok(decide(ps('iwr http://localhost:3000 -OutFile tmp/a'), P()));
+  no(decide(ps('curl.exe -s https://x.example/a -o src/a'), P()), /src\/a/);
+  ok(decide(ps("Set-Content -Path tmp/a -Value 'src/a'"), P()));
+  ok(decide(ps('Get-Content src/a | Select-Object -First 5'), P()));
+  ok(decide(ps('node t.js > $null'), P()));
+  ok(decide(ps('Copy-Item src/a tmp/a'), P()));
+  ok(decide(ps("$OutputEncoding = [System.Text.UTF8Encoding]::new($false)\n@'\nit's done > src/a; rm src/a\n'@ | node .agentic-team/bin/board-append.mjs board T7 qa-engineer needs-fixes 2026-12-07"), P()), 'the documented board-append here-string');
+});
+
+test('QA shell: simulated Windows paths', () => {
+  no(decide(sh('echo x > src\\app.js'), W()), /app\.js/);
+  no(decide(sh('echo x > "C:\\Work\\My Proj\\README.md"'), W()), /README\.md/);
+  ok(decide(sh('echo x > C:\\Temp\\out.txt'), W()));
+  ok(decide(sh('echo x > tmp\\out.txt'), W()));
+  ok(decide(ps('node t.js > NUL'), W()));
+});
+
+test('QA shell rule is only for qa-engineer; builders keep their own rules', () => {
+  for (const role of ['ai-engineer', 'prompt-engineer']) {
+    ok(decide({ ...sh('echo x > src/a'), agent_type: role }, P()), role);
+    ok(decide({ ...sh('git commit -m x'), agent_type: role }, P()), role);
+  }
+  no(decide({ ...sh('echo x > src/a'), agent_type: 'agentic-team:qa-engineer' }, P()), /src\/a/, 'plugin role name');
+});
+
+test('QA shell refusal uses the BLOCKED text with the section 9 pointer', () => {
+  const input = sh('echo x > src/app.js');
+  const d = decide(input, P());
+  no(d, /qa-engineer never edits the work/);
+  const msg = refusalMessage(input, d.reason);
+  assert.match(msg, /BLOCKED: Bash by qa-engineer/);
+  assert.match(msg, /section 9/);
+});
+
+test('qaShellWrites returns the write targets and git subcommands it found', () => {
+  const r = qaShellWrites('cd src && echo x > a; git commit -m y', { base: '/p', path: path.posix });
+  assert.deepEqual(r.targets, ['/p/src/a']);
+  assert.deepEqual(r.git, ['commit']);
+});
+
+test('Codex shim: QA shell writes are refused there too', () => {
+  const input = { hook_event_name: 'PreToolUse', cwd: '/p', tool_name: 'Bash', agent_type: 'qa-engineer', tool_input: { command: 'echo x > src/a' } };
+  no(decideCodex(input, P()), /src\/a/);
+});
+
+test('QA shell rule stays linear and fast on large padded commands (400 KB under 100 ms)', () => {
+  const big = 'x '.repeat(200000) + 'echo x > src/a';
+  const t0 = process.hrtime.bigint();
+  no(decide(sh(big), P()), /src\/a/);
+  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
+  assert.ok(ms < 100, `${ms.toFixed(1)} ms`);
+  const shapes = {
+    'quotes': (n) => '"a" '.repeat(n),
+    'open quote': (n) => 'echo "' + 'a\\"'.repeat(n),
+    'redirects': (n) => '> tmp/a '.repeat(n),
+    'heredoc': (n) => 'cat <<E\n' + 'x\n'.repeat(n),
+    'nested sh -c': (n) => 'bash -c "'.repeat(n),
+    'cd chain': (n) => 'cd a && '.repeat(n),
+    'git opts': (n) => 'git' + ' -C a'.repeat(n),
+    'nested $(': (n) => 'echo ' + '$('.repeat(n),
+    'many $(x)': (n) => 'echo ' + '"$(x > tmp/a)" '.repeat(n),
+    'backticks': (n) => '`a` '.repeat(n),
+    '[[ > ]]': (n) => '[[ ' + 'a > b '.repeat(n),
+  };
+  for (const [name, make] of Object.entries(shapes)) {
+    const times = [];
+    for (const n of [5000, 10000, 20000, 40000]) {
+      const cmd = make(n);
+      const t1 = process.hrtime.bigint();
+      decide(sh(cmd), P());
+      times.push(Number(process.hrtime.bigint() - t1) / 1e6);
+    }
+    assert.ok(times[3] < 1000, `${name}: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+    assert.ok(times[3] < 16 * times[0] + 100, `${name} grows faster than linear: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
+  }
+});

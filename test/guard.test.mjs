@@ -56,7 +56,7 @@ test('builders may not git push, npm publish or pipe a download into a shell; ot
     ok(decide(bash(role, 'git status && git diff'), P()));
     ok(decide(bash(role, 'curl -s http://localhost:3000/health'), P()));
   }
-  ok(decide(bash('qa-engineer', 'git push'), P()), 'the push rule is for builders; QA is limited by its own rules');
+  no(decide(bash('qa-engineer', 'git push'), P()), /git push/, 'QA has its own shell rule: no git command that changes the repo');
   ok(decide(write('ai-engineer', '/p/src/app.js'), P()), 'builders write the code');
 });
 

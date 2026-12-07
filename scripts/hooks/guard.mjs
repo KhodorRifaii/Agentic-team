@@ -68,6 +68,439 @@ function inside(root0, p0, env) {
   return k.startsWith(r.endsWith(sep) ? r : r + sep);
 }
 
+// ---- QA shell rule ----
+// qa-engineer has a shell (Bash, PowerShell) but no Write or Edit tool, so its shell is the
+// only way it could change the work. qaShellWrites() reads a command the way a shell would,
+// in one linear pass (quotes, escapes, heredoc bodies, comments, `;` `&&` `||` `|` `&`, `( )`),
+// and returns the files it obviously writes (redirects, sed -i, tee, cp, mv, rm, touch,
+// mkdir, truncate, ln, chmod, dd of=, curl -o, wget -O, find -delete, perl -i, the PowerShell file
+// cmdlets and Invoke-WebRequest -OutFile) and the git
+// subcommands that change the work tree, index, history or remote. It follows `cd` and reads
+// the string of `sh -c`, `eval`, `pwsh -Command`, `$(...)` and backticks (two levels deep).
+// Still a guardrail: a target in a variable or `$(...)`, a script, another language
+// (`node -e`, `python -c`), `xargs` or `find -exec`, or a command it does not know gets past it.
+const REDIR_OUT = new Set(['>', '>>', '>|', '&>', '&>>', '>&', '<>']);
+const MAX_BASE = 4096; // a longer cd path is treated as unknown (keeps a cd chain linear)
+
+function skipHeredocs(s, i, pending) {
+  let pos = i;
+  while (pending.length) {
+    const tag = pending.shift().trim();
+    for (;;) {
+      if (pos >= s.length) { pending.length = 0; return s.length; }
+      const nl = s.indexOf('\n', pos);
+      const end = nl === -1 ? s.length : nl;
+      const line = s.slice(pos, end).trim();
+      pos = end + 1;
+      if (line === tag) break;
+    }
+  }
+  return Math.min(pos, s.length);
+}
+
+// A command substitution at s[i] (`$(...)` or a backtick pair): its text goes to subs, so the
+// caller checks it as a command too; `$((...))` is arithmetic and is skipped. Returns the
+// index after it. One forward pass: the closing `)` is found by counting parentheses.
+function takeSub(s, i, subs) {
+  if (s[i] === '`') {
+    const j = s.indexOf('`', i + 1);
+    const end = j === -1 ? s.length : j;
+    subs.push(s.slice(i + 1, end));
+    return end + 1;
+  }
+  const arith = s[i + 2] === '(';
+  let depth = 0;
+  let j = i + 1;
+  for (; j < s.length; j++) {
+    if (s[j] === '(') depth++;
+    else if (s[j] === ')' && --depth === 0) break;
+  }
+  if (!arith) subs.push(s.slice(i + 2, j));
+  return j + 1;
+}
+
+// mode: 'sh' (POSIX shell), 'win' (Git Bash on Windows: an unquoted backslash is a path
+// separator, not an escape) or 'ps' (PowerShell: backtick escapes, backslash is literal).
+// Words: { v, dyn (has $ or a backtick substitution), q (had quotes) }; operators: { op }.
+function lexShell(s, mode, subs = []) {
+  const out = [];
+  const n = s.length;
+  const pending = [];
+  let wantTag = false;
+  let w = null;
+  let i = 0;
+  const word = () => (w || (w = { v: '', dyn: false, q: false }));
+  const flush = () => {
+    if (!w) return;
+    if (wantTag) { pending.push(w.v); wantTag = false; } else out.push(w);
+    w = null;
+  };
+  const escOut = mode === 'sh' ? '\\' : mode === 'ps' ? '`' : null;
+  const escIn = mode === 'ps' ? '`' : '\\';
+  while (i < n) {
+    const c = s[i];
+    if ((c === '\\' && mode !== 'ps') || (c === '`' && mode === 'ps')) {
+      if (s[i + 1] === '\n') { i += 2; continue; } // line continuation
+    }
+    if (c === escOut) { if (i + 1 < n) word().v += s[i + 1]; i += 2; continue; }
+    if (mode === 'ps' && c === '@' && !w && (s[i + 1] === "'" || s[i + 1] === '"') && (s[i + 2] === '\n' || s[i + 2] === '\r')) {
+      const close = s.indexOf(`\n${s[i + 1]}@`, i + 2); // here-string: the closing '@ or "@ starts a line
+      const end = close === -1 ? n : close;
+      out.push({ v: s.slice(i + 3, end), dyn: s[i + 1] === '"', q: true });
+      i = close === -1 ? n : close + 3;
+      continue;
+    }
+    if (c === "'") {
+      const j = s.indexOf("'", i + 1);
+      const end = j === -1 ? n : j;
+      word().v += s.slice(i + 1, end);
+      w.q = true;
+      i = end + 1;
+      continue;
+    }
+    if (c === '"') {
+      word().q = true;
+      i++;
+      while (i < n && s[i] !== '"') {
+        const d = s[i];
+        if (d === escIn && i + 1 < n && (mode === 'ps' || '$`"\\\n'.includes(s[i + 1]))) { w.v += s[i + 1]; i += 2; continue; }
+        if (mode !== 'ps' && (d === '`' || (d === '$' && s[i + 1] === '('))) { i = takeSub(s, i, subs); w.dyn = true; continue; }
+        if (d === '$') w.dyn = true;
+        w.v += d;
+        i++;
+      }
+      i++;
+      continue;
+    }
+    if (mode !== 'ps' && (c === '`' || (c === '$' && s[i + 1] === '('))) { word().dyn = true; i = takeSub(s, i, subs); continue; }
+    if (c === '$' || c === '`') { word().dyn = true; w.v += c; i++; continue; }
+    if (c === ' ' || c === '\t' || c === '\r') { flush(); i++; continue; }
+    if (c === '#' && !w) { const j = s.indexOf('\n', i); i = j === -1 ? n : j; continue; }
+    if (c === '\n') {
+      flush();
+      out.push({ op: '\n' });
+      i++;
+      if (pending.length) i = skipHeredocs(s, i, pending);
+      continue;
+    }
+    if (c === '>' || c === '<' || c === '&' || c === '|' || c === ';' || c === '(' || c === ')') {
+      if (c === '>' && w && !w.q && (w.v === '*' || /^\d+$/.test(w.v))) w = null; // a file descriptor: 2>, *>
+      flush();
+      const r = s.slice(i, i + 3);
+      let op = c;
+      if (c === '>') op = r.startsWith('>>') ? '>>' : r.startsWith('>|') ? '>|' : r.startsWith('>&') ? '>&' : '>';
+      else if (c === '<') op = r === '<<<' ? '<<<' : r.startsWith('<<') ? '<<' : r.startsWith('<&') ? '<&' : r.startsWith('<>') ? '<>' : '<';
+      else if (c === '&') op = r === '&>>' ? '&>>' : r.startsWith('&>') ? '&>' : r.startsWith('&&') ? '&&' : '&';
+      else if (c === '|') op = r.startsWith('||') ? '||' : '|';
+      i += op.length;
+      if (c === '|' && s[i] === '&') i++;
+      if (c === ';' && (s[i] === ';' || s[i] === '&')) i++;
+      if (op === '<<') { if (s[i] === '-') i++; wantTag = true; continue; }
+      out.push({ op });
+      continue;
+    }
+    word().v += c;
+    i++;
+  }
+  flush();
+  return out;
+}
+
+const DEVICES = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty', 'nul', 'con', '-']);
+function addTarget(wd, base, p, res) {
+  if (!wd || wd.dyn || !wd.v || wd.v.startsWith('~')) return;
+  const lower = wd.v.toLowerCase();
+  if (DEVICES.has(lower) || lower.startsWith('/dev/fd/')) return;
+  if (!p.isAbsolute(wd.v) && base == null) return;
+  res.targets.add(p.resolve(base == null ? '' : base, wd.v));
+}
+
+// Operands and option values (GNU style); withArg: the options that take the next word.
+function opsOf(args, withArg = new Set()) {
+  const ops = [];
+  const vals = {};
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j];
+    const v = w.v;
+    if (v === '--') { ops.push(...args.slice(j + 1)); break; }
+    if (v.length > 1 && v[0] === '-') {
+      const eq = v.indexOf('=');
+      if (v.startsWith('--') && eq > 0) vals[v.slice(0, eq)] = { ...w, v: v.slice(eq + 1) };
+      else if (withArg.has(v)) { vals[v] = args[j + 1]; j++; }
+      else if (!v.startsWith('--') && v.length > 2 && withArg.has(v.slice(0, 2))) vals[v.slice(0, 2)] = { ...w, v: v.slice(2) };
+      continue;
+    }
+    ops.push(w);
+  }
+  return { ops, vals };
+}
+
+// sed -i / perl -i: the files edited in place (the first operand is the script unless -e gave it).
+function inPlaceTargets(args, perl = false) {
+  let inplace = false;
+  let hasScript = false;
+  const ops = [];
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j];
+    const v = w.v;
+    if (v === '--') { ops.push(...args.slice(j + 1)); break; }
+    if (v.startsWith('--')) {
+      if (v === '--in-place' || v.startsWith('--in-place=')) inplace = true;
+      else if (v === '--expression' || v === '--file' || v === '--line-length') { hasScript = hasScript || v !== '--line-length'; j++; }
+      else if (v.startsWith('--expression=') || v.startsWith('--file=')) hasScript = true;
+      continue;
+    }
+    if (v.length > 1 && v[0] === '-') {
+      for (let c = 1; c < v.length; c++) {
+        const ch = v[c];
+        if (ch === 'i') { inplace = true; if (c === v.length - 1 && args[j + 1] && args[j + 1].v === '') j++; break; } // BSD: -i ''
+        if (perl ? (ch === 'e' || ch === 'E') : (ch === 'e' || ch === 'f' || ch === 'l')) { hasScript = hasScript || ch !== 'l'; if (c === v.length - 1) j++; break; }
+      }
+      continue;
+    }
+    ops.push(w);
+  }
+  if (!inplace) return [];
+  return hasScript ? ops : ops.slice(1);
+}
+
+const GIT_WRITE = new Set(['add', 'am', 'apply', 'bisect', 'checkout', 'checkout-index', 'cherry-pick', 'clean', 'clone', 'commit', 'filter-branch', 'init', 'merge', 'mv', 'pull', 'push', 'read-tree', 'rebase', 'replace', 'reset', 'restore', 'revert', 'rm', 'switch', 'update-index', 'update-ref']);
+const GIT_GLOBAL_WITH_ARG = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--super-prefix']);
+const BRANCH_WRITE = new Set(['-d', '-D', '-m', '-M', '-c', '-C', '-f', '-u', '--delete', '--move', '--copy', '--force', '--unset-upstream', '--edit-description', '--set-upstream-to']);
+const BRANCH_LIST = new Set(['-l', '--list', '-a', '--all', '-r', '--remotes', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-v', '-vv', '--verbose']);
+const TAG_LIST = new Set(['-l', '--list', '-v', '--verify', '-n', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at']);
+function gitCheck(args, res) {
+  let k = 0;
+  while (k < args.length) {
+    const v = args[k].v;
+    if (GIT_GLOBAL_WITH_ARG.has(v)) { k += 2; continue; }
+    if (v.startsWith('-')) { k++; continue; }
+    break;
+  }
+  const sw = args[k];
+  if (!sw || sw.dyn) return;
+  const sub = sw.v;
+  const rest = args.slice(k + 1).map((w) => w.v);
+  const operands = rest.filter((r) => !r.startsWith('-'));
+  const opt = (r) => r.split('=')[0];
+  let write = GIT_WRITE.has(sub);
+  if (sub === 'stash') write = !(rest[0] === 'list' || rest[0] === 'show');
+  else if (sub === 'tag') write = operands.length > 0 && !rest.some((r) => TAG_LIST.has(opt(r)));
+  else if (sub === 'branch') write = rest.some((r) => BRANCH_WRITE.has(opt(r))) || (operands.length > 0 && !rest.some((r) => BRANCH_LIST.has(opt(r)) || r.startsWith('--format') || r.startsWith('--sort')));
+  else if (sub === 'worktree' || sub === 'sparse-checkout') write = rest[0] !== 'list';
+  else if (sub === 'config') write = operands.length >= 2 || rest.some((r) => ['--unset', '--unset-all', '--replace-all', '--add', '--rename-section', '--remove-section', '-e', '--edit', 'set', 'unset'].includes(r));
+  else if (sub === 'remote') write = rest.length > 0 && !['-v', '--verbose', 'show', 'get-url'].includes(rest[0]);
+  else if (sub === 'submodule') write = rest.length > 0 && !['status', 'summary'].includes(rest[0]);
+  if (write) res.git.add(sub);
+}
+
+const PS_TARGETS = {
+  'set-content': 'first', sc: 'first', 'add-content': 'first', ac: 'first', 'clear-content': 'first', clc: 'first',
+  'out-file': 'first', 'tee-object': 'first', tee: 'first', 'new-item': 'first', ni: 'first', mkdir: 'first', md: 'first',
+  'rename-item': 'first', rni: 'first', ren: 'first',
+  'remove-item': 'all', ri: 'all', rm: 'all', del: 'all', erase: 'all', rd: 'all', rmdir: 'all',
+  'copy-item': 'dest', cpi: 'dest', cp: 'dest', copy: 'dest',
+  'move-item': 'both', mi: 'both', mv: 'both', move: 'both',
+};
+const PS_CD = new Set(['cd', 'chdir', 'sl', 'set-location', 'pushd', 'push-location']);
+const PS_VALUED = new Set(['value', 'encoding', 'itemtype', 'type', 'name', 'newname', 'filter', 'include', 'exclude', 'credential', 'delimiter', 'stream', 'inputobject', 'width']);
+function psArgs(args) {
+  const paths = [];
+  const dests = [];
+  const pos = [];
+  const split = (w) => (w ? w.v.split(',').map((v) => ({ ...w, v })) : []);
+  for (let j = 0; j < args.length; j++) {
+    const w = args[j];
+    if (w.v.length > 1 && w.v[0] === '-' && !w.q) {
+      let name = w.v.slice(1).toLowerCase();
+      let val;
+      const colon = name.indexOf(':');
+      if (colon > 0) { val = { ...w, v: w.v.slice(colon + 2) }; name = name.slice(0, colon); }
+      const isPath = name.length >= 2 && ['path', 'literalpath', 'filepath', 'pspath'].some((f) => f.startsWith(name));
+      const isDest = name.length >= 2 && 'destination'.startsWith(name);
+      if (isPath || isDest || PS_VALUED.has(name)) {
+        if (!val) { val = args[j + 1]; j++; }
+        if (isPath) paths.push(...split(val));
+        if (isDest) dests.push(...split(val));
+      }
+      continue;
+    }
+    pos.push(...split(w));
+  }
+  return { paths, dests, pos };
+}
+
+function shellString(args, from) {
+  for (let j = from; j < args.length; j++) if (!args[j].v.startsWith('-')) return args[j];
+  return undefined;
+}
+
+// One simple command: returns the base folder after it (cd), null when unknown.
+function segment(words, base, p, mode, depth, res) {
+  let k = 0;
+  for (;;) {
+    const w = words[k];
+    if (!w) return base;
+    if (mode !== 'ps' && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w.v)) { k++; continue; }
+    const pre = mode === 'ps' ? '' : w.v;
+    if (['then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', 'time', 'command', 'builtin', 'exec', 'nohup'].includes(pre)) { k++; continue; }
+    if (['sudo', 'doas', 'env', 'nice', 'stdbuf', 'timeout', 'xargs'].includes(pre)) {
+      const withArg = { sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U'], doas: ['-u', '-C'], env: ['-u', '-C'], nice: ['-n'], stdbuf: [], timeout: ['-s', '-k'], xargs: ['-I', '-n', '-P', '-L', '-d', '-s', '-a', '-E'] }[pre];
+      k++;
+      while (words[k] && (words[k].v.startsWith('-') || (pre === 'env' && words[k].v.includes('=')))) k += withArg.includes(words[k].v) ? 2 : 1;
+      if (pre === 'timeout') k++;
+      continue;
+    }
+    break;
+  }
+  const cw = words[k];
+  if (cw.dyn) return base;
+  const cmd = cw.v.replace(/^.*[\\/]/, '').toLowerCase().replace(/\.exe$/, '');
+  const args = words.slice(k + 1);
+  const add = (w) => addTarget(w, base, p, res);
+  const recurse = (text, m) => { if (depth < 2 && text) scan(text, base, p, m, depth + 1, res); };
+  const cdTo = (d) => {
+    if (!d || d.dyn || d.v === '-' || d.v.startsWith('~')) return null;
+    if (!p.isAbsolute(d.v) && base == null) return null;
+    const next = p.resolve(base == null ? '' : base, d.v);
+    return next.length > MAX_BASE ? null : next;
+  };
+  if (cmd === 'git') { gitCheck(args, res); return base; }
+  if (cmd === 'pwsh' || cmd === 'powershell') {
+    const j = args.findIndex((a) => { const n = a.v.toLowerCase(); return n === '-c' || (n.length > 2 && '-command'.startsWith(n)); });
+    if (j >= 0) recurse(args.slice(j + 1).map((a) => a.v).join(' '), 'ps');
+    return base;
+  }
+  if (['sh', 'bash', 'zsh', 'dash', 'ksh'].includes(cmd)) {
+    const j = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a.v));
+    if (j >= 0) { const str = shellString(args, j + 1); if (str) recurse(str.v, mode === 'ps' ? 'sh' : mode); }
+    return base;
+  }
+  if (mode === 'ps') {
+    if (PS_CD.has(cmd)) { const a = psArgs(args); return cdTo(a.paths[0] || a.pos[0]); }
+    if (cmd === 'popd' || cmd === 'pop-location') return null;
+    if (['invoke-webrequest', 'iwr', 'invoke-restmethod', 'irm', 'curl', 'wget'].includes(cmd)) {
+      const j = args.findIndex((a) => { const nm = a.v.toLowerCase().split(':')[0]; return nm.length > 2 && '-outfile'.startsWith(nm); });
+      if (j >= 0) add(args[j].v.includes(':') ? { ...args[j], v: args[j].v.slice(args[j].v.indexOf(':') + 1) } : args[j + 1]);
+      if (cmd === 'curl' || cmd === 'wget') { const { vals } = opsOf(args, new Set(['-o', '--output', '-O', '--output-document'])); add(vals[cmd === 'curl' ? '-o' : '-O'] || vals['--output'] || vals['--output-document']); } // PowerShell 7: the real curl and wget
+      return base;
+    }
+    const kind = PS_TARGETS[cmd];
+    if (!kind) return base;
+    const a = psArgs(args);
+    a.paths.forEach(add);
+    a.dests.forEach(add);
+    if (kind === 'first') add(a.pos[0]);
+    else if (kind === 'all') a.pos.forEach(add);
+    else if (kind === 'dest') add(a.pos[1]);
+    else { add(a.pos[0]); add(a.pos[1]); }
+    return base;
+  }
+  switch (cmd) {
+    case 'cd': case 'pushd': return cdTo(opsOf(args).ops[0]);
+    case 'popd': return null;
+    case 'eval': recurse(args.map((a) => a.v).join(' '), mode); return base;
+    case 'sed': case 'gsed': inPlaceTargets(args).forEach(add); return base;
+    case 'perl': inPlaceTargets(args, true).forEach(add); return base;
+    case 'tee': opsOf(args).ops.forEach(add); return base;
+    case 'cp': case 'install': {
+      const { ops, vals } = opsOf(args, new Set(cmd === 'cp' ? ['-t', '-S', '--target-directory'] : ['-t', '-m', '-o', '-g', '-S', '--target-directory']));
+      const t = vals['-t'] || vals['--target-directory'];
+      if (t) add(t); else if (ops.length >= 2) add(ops[ops.length - 1]);
+      return base;
+    }
+    case 'mv': {
+      const { ops, vals } = opsOf(args, new Set(['-t', '-S', '--target-directory']));
+      ops.forEach(add);
+      add(vals['-t'] || vals['--target-directory']);
+      return base;
+    }
+    case 'rm': case 'rmdir': case 'unlink': case 'shred': case 'touch': case 'mkdir': case 'truncate': {
+      const withArg = { touch: ['-d', '-r', '-t'], mkdir: ['-m'], truncate: ['-s', '-r'], shred: ['-n', '-s'] }[cmd] || [];
+      opsOf(args, new Set(withArg)).ops.forEach(add);
+      return base;
+    }
+    case 'ln': {
+      const { ops, vals } = opsOf(args, new Set(['-t', '-S', '--target-directory']));
+      const t = vals['-t'] || vals['--target-directory'];
+      if (t) add(t);
+      else if (ops.length >= 2) add(ops[ops.length - 1]);
+      else if (ops.length === 1 && !ops[0].dyn) add({ ...ops[0], v: ops[0].v.replace(/^.*[\\/]/, '') });
+      return base;
+    }
+    case 'chmod': case 'chown': case 'chgrp': {
+      const { ops, vals } = opsOf(args);
+      (vals['--reference'] ? ops : ops.slice(1)).forEach(add);
+      return base;
+    }
+    case 'curl': { const { vals } = opsOf(args, new Set(['-o', '--output'])); add(vals['-o'] || vals['--output']); return base; }
+    case 'wget': { const { vals } = opsOf(args, new Set(['-O', '--output-document'])); add(vals['-O'] || vals['--output-document']); return base; }
+    case 'dd': args.filter((a) => a.v.startsWith('of=')).forEach((a) => add({ ...a, v: a.v.slice(3) })); return base;
+    case 'find': {
+      if (!args.some((a) => a.v === '-delete')) return base;
+      const roots = [];
+      for (const a of args) { if (a.v.startsWith('-') || a.v === '(' || a.v === '!') break; roots.push(a); }
+      (roots.length ? roots : [{ v: '.', dyn: false, q: false }]).forEach(add);
+      return base;
+    }
+    default: return base;
+  }
+}
+
+function scan(command, base0, p, mode, depth, res) {
+  const subs = [];
+  const toks = lexShell(command, mode, subs);
+  const stack = [];
+  let base = base0;
+  let words = [];
+  let test = false; // inside [[ ... ]], where > and < compare strings
+  const end = () => { if (words.length) base = segment(words, base, p, mode, depth, res); words = []; };
+  for (let k = 0; k < toks.length; k++) {
+    const t = toks[k];
+    if (!t.op) {
+      if (!t.q && t.v === '[[' && !words.length) test = true;
+      else if (!t.q && t.v === ']]') test = false;
+      words.push(t);
+      continue;
+    }
+    if (test && (t.op === '>' || t.op === '<')) continue;
+    if (REDIR_OUT.has(t.op) || t.op === '<' || t.op === '<&' || t.op === '<<<') {
+      const nx = toks[k + 1];
+      if (!nx || nx.op) continue; // >(...) process substitution, or nothing
+      k++;
+      if (!REDIR_OUT.has(t.op)) continue; // input
+      if (t.op === '>&' && !nx.q && (nx.v === '-' || /^\d+$/.test(nx.v))) continue; // 2>&1
+      addTarget(nx, base, p, res);
+      continue;
+    }
+    if (t.op === '(') { end(); stack.push(base); continue; }
+    if (t.op === ')') { end(); if (stack.length) base = stack.pop(); continue; }
+    end();
+  }
+  end();
+  if (depth < 2) for (const sub of subs) scan(sub, base0, p, mode, depth + 1, res);
+}
+
+// { targets: [absolute paths written], git: [repo-changing git subcommands] }
+export function qaShellWrites(command, { base, path: p, mode = 'sh' }) {
+  const res = { targets: new Set(), git: new Set() };
+  if (typeof command === 'string' && command) scan(command, base, p, mode, 0, res);
+  return { targets: [...res.targets], git: [...res.git] };
+}
+
+// The folders QA may write to, resolved once; the returned test resolves each target once
+// (the same check as inside(), without resolving every folder again for every target).
+function qaWriteCheck(env) {
+  const project = env.projectDir;
+  const sep = env.path.sep;
+  const roots = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))]
+    .filter(Boolean).map((d) => pathKey(realish(d, env), env));
+  return (target) => {
+    const k = pathKey(realish(target, env), env);
+    return roots.some((r) => k === r || k.startsWith(r.endsWith(sep) ? r : r + sep));
+  };
+}
+
 // Returns { allow: true, note? } or { allow: false, reason }.
 // env: { path, platform, projectDir, tmpdir, stateDir() }
 export function decide(input, env) {
@@ -103,12 +536,20 @@ export function decide(input, env) {
       return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}, because everything it writes is a draft for the human; refused: ${target}` };
     }
     if (role === 'qa-engineer') {
-      const ok = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))].some((d) => d && inside(d, target, env));
-      return ok ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
+      return qaWriteCheck(env)(target) ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
     }
     return { allow: true };
   }
   // Bash and PowerShell
+  if (role === 'qa-engineer') {
+    const cwd = typeof input.cwd === 'string' && env.path.isAbsolute(input.cwd) ? input.cwd : project;
+    const mode = tool === 'PowerShell' ? 'ps' : env.platform === 'win32' ? 'win' : 'sh';
+    const r = qaShellWrites(typeof ti.command === 'string' ? ti.command : '', { base: cwd, path: env.path, mode });
+    const mayWrite = r.targets.length ? qaWriteCheck(env) : null;
+    const bad = r.targets.find((t) => !mayWrite(t));
+    if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside the temp folder and ${QA_WRITE_DIRS.join(', ')}; refused: ${bad}` };
+    if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` changes the files, index, history or remote of the repo; refused` };
+  }
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     const hit = BUILDER_DENY.find(([re]) => re.test(cmd));
