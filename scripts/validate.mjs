@@ -611,6 +611,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     for (const [label, phrase] of [
       ['tools table: Codex not live-tested', 'one offline prompt render only; not live-tested'],
       ['tools table: Antigravity one run', 'One headless role-identity run of `qa-engineer`; nothing else'],
+      ['tools table: CLAUDE.md import only if one exists', '(and an import line in a `CLAUDE.md` that already exists)'],
       ['tools table: Gemini consumer access moved', 'Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18'],
     ]) check(tools.includes(phrase), `README.md ${label}`, `missing: ${phrase}`);
     // The plugin section stays honest: untested, unverified names, the docs' security sentence.

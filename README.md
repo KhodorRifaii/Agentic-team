@@ -98,7 +98,7 @@ The roles are written for Claude Code. Other tools get what their docs say they 
 
 | Tool | What the installer gives it | Tested |
 |---|---|---|
-| Claude Code | Agent files, skills, the guardrail hook, an `AGENTS.md` import line | Unit tests, two recorded demo runs and headless checks ([docs/claude-code-facts.md](docs/claude-code-facts.md)) |
+| Claude Code | Agent files, skills, the guardrail hook, the `AGENTS.md` charter (and an import line in a `CLAUDE.md` that already exists) | Unit tests, two recorded demo runs and headless checks ([docs/claude-code-facts.md](docs/claude-code-facts.md)) |
 | Codex CLI | `AGENTS.md` charter; with `--tools codex`, `.codex/agents/<role>.toml` and the guardrail hook shim in `.codex/hooks.json` | Unit tests and one offline prompt render only; not live-tested |
 | Antigravity CLI | `AGENTS.md` charter; with `--tools antigravity`, `.agents/agents/<role>.md` | One headless role-identity run of `qa-engineer`; nothing else |
 | Gemini CLI | `AGENTS.md` charter only, read if `context.fileName` lists it. Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18 | Not tested |
