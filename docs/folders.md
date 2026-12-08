@@ -2,6 +2,12 @@
 
 | Path | Written by | Purpose |
 |---|---|---|
+| `.claude/agents/<role>.md` | installer | One agent file per installed role |
+| `.claude/skills/` | installer | The setup skills `assemble` and `new-agent` |
+| `.claude/settings.json` | installer (merge) | The guardrail hook entry; `--no-hooks` skips it |
+| `.agentic-team/shared/` | installer | Approval rules, agent rules and templates; the manager may not write here |
+| `.agentic-team/tmp/` | installer | Scratch folder; QA may write here |
+| `.agentic-team/bin/` | installer | Launchers (sh and `.cmd`), `board-append.mjs`, `hooks/` and `lib/` (the guard) |
 | `.agentic-team/briefs/<id>.md` | manager | One brief per task, from `shared/brief-template.md` |
 | `.agentic-team/plans/` | manager | Specs, task lists, status reports |
 | `.agentic-team/prompts/` | prompt-engineer | Prompt drafts with their test examples. Created by the installer only when `prompt-engineer` is installed |
