@@ -590,8 +590,9 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const enf = section(rm, 'What is enforced and what is only written').join('\n');
     check(enf.includes('| Only prompt text |') && enf.includes('Hook, by matching the command text: bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
     check(enf.includes("so 'QA never edits' still rests partly on its instructions (held in 2 live runs)"), 'README.md enforced section: QA never edits rests partly on instructions');
-    check(enf.includes('a path in a variable or `$(...)`, a script, `node -e`, `python -c`, `xargs` or `find -exec` gets past it'), 'README.md enforced section: QA shell rule names its bypasses');
+    check(enf.includes('a path in a variable, a script, another language (`node -e`, `python -c`), `xargs`, `find -exec` or a write tool not on its list (`sort -o`, `awk`, `rsync`, `sed w`, .NET calls) gets past it'), 'README.md enforced section: QA shell rule names its bypasses');
     check(enf.includes('for QA also Bash and PowerShell, by reading the command text'), 'README.md enforced table: QA shell rule reads command text');
+    check(enf.includes('and any command it cannot follow'), 'README.md enforced section: QA commands the guard cannot follow are refused');
     const intro = rm.slice(0, rm.indexOf('## Install'));
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
