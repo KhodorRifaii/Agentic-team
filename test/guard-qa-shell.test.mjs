@@ -422,3 +422,14 @@ test('QA refusal names the real OS temp folder and .agentic-team/tmp/ (QA review
   no(d, /OS temp folder \(\/var\/folders\/ab\/T\)/);
   assert.match(d.reason, /\.agentic-team\/tmp/);
 });
+
+// Security re-check N1: a cd in a pipeline or a background list does not move the folder; CDPATH.
+test('QA shell: cd in a pipeline or a background list, and CDPATH, are not trusted (N1)', () => {
+  no(decide(sh('echo | cd tmp && touch src/n1'), P()), /src\/n1/);
+  no(decide(sh('cd tmp | cat && touch src/n1b'), P()), /src\/n1b/);
+  no(decide(sh('cd tmp && ls & touch src/n2'), P()), /src\/n2/);
+  no(decide(sh('export CDPATH=/elsewhere; cd tmp && touch x'), P()), /cannot follow/);
+  no(decide(sh('CDPATH=/elsewhere cd tmp && touch x'), P()), /cannot follow/);
+  ok(decide(sh('cd tmp && echo ok > a.txt'), P()));
+  ok(decide(sh('cd tmp && ls & echo x > tmp/b'), P()));
+});

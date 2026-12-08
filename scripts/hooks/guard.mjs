@@ -615,14 +615,24 @@ function scan(command, base0, p, mode, depth, res) {
   let base = base0;
   let words = [];
   let test = false; // inside [[ ... ]], where > and < compare strings
-  // A cd counts as done only when `&&` follows it; after `;`, `&`, `|` or `||` it may have
-  // failed (or run in another process), so the folder becomes unknown.
+  // A cd counts as done only when `&&` follows it; after `;`, `||` it may have failed, so the
+  // folder becomes unknown. A cd in a pipeline (`a | cd x`) runs in its own process and moves
+  // nothing; a list sent to the background with `&` does not move the folder after it.
+  // CDPATH changes where cd goes, so a command that sets it is not followed.
+  let listBase = base;
+  let prevOp;
   const end = (op) => {
     if (words.length) {
       const before = base;
-      base = segment(words, base, p, mode, depth, res);
-      if (base !== before && op !== '&&') base = null;
+      if (words.some((w) => w.v.startsWith('CDPATH='))) res.lost = true;
+      const after = segment(words, base, p, mode, depth, res);
+      if (prevOp === '|' || op === '|') base = before;
+      else if (after !== before && op !== '&&') base = null;
+      else base = after;
     }
+    if (op === '&') base = listBase;
+    if (op === ';' || op === '\n' || op === '&') listBase = base;
+    prevOp = op;
     words = [];
   };
   for (let k = 0; k < toks.length; k++) {
@@ -643,8 +653,8 @@ function scan(command, base0, p, mode, depth, res) {
       addTarget(nx, base, p, res);
       continue;
     }
-    if (t.op === '(') { end(); stack.push(base); continue; }
-    if (t.op === ')') { end(); if (stack.length) base = stack.pop(); continue; }
+    if (t.op === '(') { end(); stack.push(base); listBase = base; prevOp = undefined; continue; }
+    if (t.op === ')') { end(); if (stack.length) base = stack.pop(); listBase = base; prevOp = undefined; continue; }
     end(t.op);
   }
   end();
