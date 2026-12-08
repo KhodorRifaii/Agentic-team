@@ -689,9 +689,14 @@ function qaWriteCheck(env) {
   const sep = env.path.sep;
   const under = (k, r) => k === r || k.startsWith(r.endsWith(sep) ? r : r + sep);
   const realProject = pathKey(realish(project, env), env);
-  // A project folder (tmp/, dist/, ...) counts only if its real path stays inside the real
-  // project: a dist/ that is a link elsewhere (git stores links) is not an allowed folder.
-  const projectRoots = QA_WRITE_DIRS.map((d) => pathKey(realish(env.path.join(project, ...d.split('/')), env), env)).filter((k) => under(k, realProject));
+  // A project folder (tmp/, dist/, ...) counts only if it is a real folder at its own place:
+  // its real path must be the real project path plus its name. A dist/ that links elsewhere,
+  // or a build/ that links to src/ or out/ to .git (git stores links), is not allowed.
+  const projectRoots = QA_WRITE_DIRS.map((d) => {
+    const real = pathKey(realish(env.path.join(project, ...d.split('/')), env), env);
+    const own = pathKey(env.path.join(realish(project, env), ...d.split('/')), env);
+    return real === own ? real : null;
+  }).filter((k) => k && under(k, realProject));
   const roots = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir].filter(Boolean).map((d) => pathKey(realish(d, env), env)).concat(projectRoots);
   return (target) => {
     if (target.length > MAX_PATH) return false;

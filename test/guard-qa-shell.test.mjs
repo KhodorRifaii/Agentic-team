@@ -441,3 +441,19 @@ test('QA shell: ~user, ~+, ~- and {a,b} / [x] / ? in a write target are refused 
     'touch tmp/{x,../src/n13}', 'echo x | tee tmp/{a,../src/n17}', 'touch tmp/[ab]', 'touch tmp/a?', 'cd ~someone && touch a']) no(decide(sh(cmd), H), null, cmd);
   for (const cmd of ['rm -rf tmp/*', 'touch tmp/a', 'echo x > "tmp/{a,b}"', "touch 'tmp/a?'", 'echo x > ~/proj-x/../../../tmp/f']) ok(decide(sh(cmd), H), cmd);
 });
+
+// Security re-check N3: an allowed folder that is a link to another project folder.
+test('QA: tmp/, build/ and the other folders count only when they are real folders, not links inside the project (N3)', { skip: process.platform === 'win32' && 'symlinks need extra rights on Windows' }, async () => {
+  const { realEnvFor } = await import('../scripts/hooks/guard.mjs');
+  const proj = fs.realpathSync(tmpDir('agentic-guardn3-'));
+  for (const d of ['src', '.git/hooks', 'tmp']) fs.mkdirSync(path.join(proj, d), { recursive: true });
+  fs.symlinkSync(path.join(proj, 'src'), path.join(proj, 'build'));
+  fs.symlinkSync(path.join(proj, '.git'), path.join(proj, 'out'));
+  fs.symlinkSync(proj, path.join(proj, 'coverage'));
+  const env = { ...realEnvFor({ cwd: proj }, { CLAUDE_PROJECT_DIR: proj }), tmpdir: '/no-such-tmp', tmpdirs: [] };
+  no(decide(sh('echo x > build/n18', { cwd: proj }), env), /n18/);
+  no(decide(sh('echo x > out/hooks/n19', { cwd: proj }), env), /n19/);
+  no(decide(sh('echo x > coverage/n20', { cwd: proj }), env), /n20/);
+  no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'build', 'f') } }, env));
+  ok(decide(sh('echo x > tmp/f', { cwd: proj }), env));
+});
