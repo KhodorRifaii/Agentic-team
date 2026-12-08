@@ -4,6 +4,8 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-08
+
 ### Added
 
 - Guard: a QA shell rule. qa-engineer has no Write or Edit tool, so its Bash and PowerShell were its only way to change files, and the hook did not check them. The hook now reads QA's command text in one linear pass (quotes, heredocs and their `$(...)`, PowerShell here-strings, `cd`, `( )`, `sh -c`, `cmd /c`, `eval`, `iex`, `pwsh -Command`, `$(...)` and backticks two levels deep) and refuses: redirects and `sed -i`, `perl -i`, `tee`, `cp`, `mv`, `rm`, `touch`, `mkdir`, `truncate`, `ln`, `chmod`, `dd of=`, `curl -o`, `wget -O`, `tar -x`, `unzip`, `patch`, `prettier --write`, `eslint --fix`, `npm version`, `find -delete` and the PowerShell file cmdlets that write outside its folders; every `git` subcommand not on a read-only list, and `git -c` except display-only settings; and any command it cannot follow (a `cd` not followed by `&&`, `cd -`, a script fed on stdin, an unclosed `$(`, deeper nesting). Same BLOCKED text and section 9 report as the other rules; the refusal names the real OS temp folder. A guardrail, not a sandbox: variables, scripts, other languages, `xargs`, `find -exec` and write tools not on its list get past it (docs/troubleshooting.md). A path over 4096 characters is refused before any file system walk, so a deep path cannot push the hook past its timeout.

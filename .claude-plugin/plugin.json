@@ -1,6 +1,6 @@
 {
   "name": "agentic-team",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "A small team of Claude Code agents with briefs, an independent QA check and human approval for anything external.",
   "engines": {
     "claude-code": ">=2.1.334"
