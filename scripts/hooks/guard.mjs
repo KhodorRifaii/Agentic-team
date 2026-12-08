@@ -261,7 +261,15 @@ function opsOf(args, withArg = new Set()) {
       const eq = v.indexOf('=');
       if (v.startsWith('--') && eq > 0) vals[v.slice(0, eq)] = { ...w, v: v.slice(eq + 1) };
       else if (withArg.has(v)) { vals[v] = args[j + 1]; j++; }
-      else if (!v.startsWith('--') && v.length > 2 && withArg.has(v.slice(0, 2))) vals[v.slice(0, 2)] = { ...w, v: v.slice(2) };
+      else if (!v.startsWith('--')) {
+        // a short-option cluster: the first flag that takes a value ends it (-sSLo f, -qO f, -tDIR)
+        for (let c = 1; c < v.length; c++) {
+          if (!withArg.has(`-${v[c]}`)) continue;
+          const rest = v.slice(c + 1);
+          if (rest) vals[`-${v[c]}`] = { ...w, v: rest }; else { vals[`-${v[c]}`] = args[j + 1]; j++; }
+          break;
+        }
+      }
       continue;
     }
     ops.push(w);
@@ -372,7 +380,9 @@ const PS_TARGETS = {
   'remove-item': 'all', ri: 'all', rm: 'all', del: 'all', erase: 'all', rd: 'all', rmdir: 'all',
   'copy-item': 'dest', cpi: 'dest', cp: 'dest', copy: 'dest',
   'move-item': 'both', mi: 'both', mv: 'both', move: 'both',
+  'expand-archive': 'dest', 'compress-archive': 'dest',
 };
+const CMD_BUILTINS = { del: 'all', erase: 'all', rd: 'all', rmdir: 'all', md: 'all', mkdir: 'all', ren: 'all', rename: 'all', move: 'all', copy: 'dest', xcopy: 'dest' };
 const PS_CD = new Set(['cd', 'chdir', 'sl', 'set-location', 'pushd', 'push-location']);
 const PS_VALUED = new Set(['value', 'encoding', 'itemtype', 'type', 'name', 'newname', 'filter', 'include', 'exclude', 'credential', 'delimiter', 'stream', 'inputobject', 'width']);
 function psArgs(args) {
@@ -388,7 +398,7 @@ function psArgs(args) {
       const colon = name.indexOf(':');
       if (colon > 0) { val = { ...w, v: w.v.slice(colon + 2) }; name = name.slice(0, colon); }
       const isPath = name.length >= 2 && ['path', 'literalpath', 'filepath', 'pspath'].some((f) => f.startsWith(name));
-      const isDest = name.length >= 2 && 'destination'.startsWith(name);
+      const isDest = name.length >= 2 && ('destination'.startsWith(name) || 'destinationpath'.startsWith(name));
       if (isPath || isDest || PS_VALUED.has(name)) {
         if (!val) { val = args[j + 1]; j++; }
         if (isPath) paths.push(...split(val));
@@ -413,10 +423,11 @@ function segment(words, base, p, mode, depth, res) {
     const w = words[k];
     if (!w) return base;
     if (mode !== 'ps' && /^[A-Za-z_][A-Za-z0-9_]*=/.test(w.v)) { k++; continue; }
+    if (!w.q && (w.v === '{' || w.v === '}')) { k++; continue; } // a block, also PowerShell & { }
     const pre = mode === 'ps' ? '' : w.v;
     if (['then', 'do', 'else', 'elif', 'if', 'while', 'until', '!', '{', '}', 'time', 'command', 'builtin', 'exec', 'nohup'].includes(pre)) { k++; continue; }
-    if (['sudo', 'doas', 'env', 'nice', 'stdbuf', 'timeout', 'xargs'].includes(pre)) {
-      const withArg = { sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U'], doas: ['-u', '-C'], env: ['-u', '-C'], nice: ['-n'], stdbuf: [], timeout: ['-s', '-k'], xargs: ['-I', '-n', '-P', '-L', '-d', '-s', '-a', '-E'] }[pre];
+    if (['sudo', 'doas', 'env', 'nice', 'stdbuf', 'timeout', 'xargs', 'npx'].includes(pre)) {
+      const withArg = { npx: ['-p', '--package'], sudo: ['-u', '-g', '-C', '-D', '-h', '-p', '-r', '-t', '-U'], doas: ['-u', '-C'], env: ['-u', '-C'], nice: ['-n'], stdbuf: [], timeout: ['-s', '-k'], xargs: ['-I', '-n', '-P', '-L', '-d', '-s', '-a', '-E'] }[pre];
       k++;
       while (words[k] && (words[k].v.startsWith('-') || (pre === 'env' && words[k].v.includes('=')))) k += withArg.includes(words[k].v) ? 2 : 1;
       if (pre === 'timeout') k++;
@@ -453,6 +464,12 @@ function segment(words, base, p, mode, depth, res) {
     else if (!args.some((a) => !a.v.startsWith('-'))) res.lost = true;
     return base;
   }
+  if (cmd === 'cmd') { // Windows cmd.exe: /c and /k run the rest like sh -c
+    const j = args.findIndex((a) => /^\/[ck]$/i.test(a.v));
+    if (j >= 0) recurse(args.slice(j + 1).map((a) => a.v).join(' '), 'win');
+    return base;
+  }
+  if (mode === 'ps' && (cmd === 'iex' || cmd === 'invoke-expression')) { recurse(args.map((a) => a.v).join(' '), 'ps'); return base; }
   if (mode === 'ps') {
     if (PS_CD.has(cmd)) { const a = psArgs(args); return cdTo(a.paths[0] || a.pos[0]); }
     if (cmd === 'popd' || cmd === 'pop-location') return null;
@@ -471,6 +488,14 @@ function segment(words, base, p, mode, depth, res) {
     else if (kind === 'all') a.pos.forEach(add);
     else if (kind === 'dest') add(a.pos[1]);
     else { add(a.pos[0]); add(a.pos[1]); }
+    return base;
+  }
+  if (mode === 'win' && CMD_BUILTINS[cmd]) { // cmd.exe built-ins (after cmd /c); options start with /
+    const ops = args.filter((a) => !a.v.startsWith('/'));
+    const kind = CMD_BUILTINS[cmd];
+    if (kind === 'all') ops.forEach(add);
+    else if (kind === 'dest') add(ops[ops.length - 1]);
+    else { ops.forEach(add); }
     return base;
   }
   switch (cmd) {
@@ -499,10 +524,11 @@ function segment(words, base, p, mode, depth, res) {
     }
     case 'ln': {
       const { ops, vals } = opsOf(args, new Set(['-t', '-S', '--target-directory']));
-      const t = vals['-t'] || vals['--target-directory'];
-      if (t) add(t);
-      else if (ops.length >= 2) add(ops[ops.length - 1]);
-      else if (ops.length === 1 && !ops[0].dyn) add({ ...ops[0], v: ops[0].v.replace(/^.*[\\/]/, '') });
+      // every operand: a hard link into tmp/ reaches the work, and a link made in the same
+      // command does not exist yet when the guard looks
+      add(vals['-t'] || vals['--target-directory']);
+      ops.forEach(add);
+      if (ops.length === 1 && !ops[0].dyn) add({ ...ops[0], v: ops[0].v.replace(/^.*[\\/]/, '') });
       return base;
     }
     case 'chmod': case 'chown': case 'chgrp': {
@@ -512,6 +538,64 @@ function segment(words, base, p, mode, depth, res) {
     }
     case 'curl': { const { vals } = opsOf(args, new Set(['-o', '--output'])); add(vals['-o'] || vals['--output']); return base; }
     case 'wget': { const { vals } = opsOf(args, new Set(['-O', '--output-document'])); add(vals['-O'] || vals['--output-document']); return base; }
+    case 'tar': {
+      let extract = false;
+      let create = false;
+      let dir;
+      let file;
+      for (let j = 0; j < args.length; j++) {
+        const w = args[j];
+        const v = w.v;
+        if (v.startsWith('--')) {
+          const [name, val] = v.split(/=(.*)/s);
+          if (name === '--extract' || name === '--get') extract = true;
+          else if (['--create', '--append', '--update'].includes(name)) create = true;
+          else if (name === '--directory' || name === '--file') { const x = val !== undefined ? { ...w, v: val } : args[++j]; if (name === '--file') file = x; else dir = x; }
+          continue;
+        }
+        const cluster = v.startsWith('-') ? v.slice(1) : (j === 0 && /^[A-Za-z]+$/.test(v) ? v : null);
+        if (cluster == null) continue;
+        for (let c = 0; c < cluster.length; c++) {
+          const ch = cluster[c];
+          if (ch === 'x') extract = true;
+          else if (ch === 'c' || ch === 'r' || ch === 'u') create = true;
+          else if (ch === 'f' || ch === 'C') {
+            const rest = cluster.slice(c + 1);
+            const x = rest ? { ...w, v: rest } : args[++j];
+            if (ch === 'f') file = x; else dir = x;
+            break;
+          }
+        }
+      }
+      if (extract) add(dir || { v: '.', dyn: false, q: false });
+      if (create && file && file.v !== '-') add(file);
+      return base;
+    }
+    case 'unzip': {
+      if (args.some((a) => ['-l', '-t', '-v', '-Z', '-p'].includes(a.v))) return base;
+      const { vals } = opsOf(args, new Set(['-d', '-x']));
+      add(vals['-d'] || { v: '.', dyn: false, q: false });
+      return base;
+    }
+    case 'patch': {
+      if (args.some((a) => a.v === '--dry-run')) return base;
+      const { ops, vals } = opsOf(args, new Set(['-d', '--directory', '-i', '--input', '-p', '-o', '--output', '-r', '-B', '-z', '-F', '-V', '-D']));
+      add(vals['-o'] || vals['--output'] || ops[0] || vals['-d'] || vals['--directory'] || { v: '.', dyn: false, q: false });
+      return base;
+    }
+    case 'prettier': case 'eslint': case 'biome': case 'stylelint': {
+      const flags = cmd === 'eslint' || cmd === 'stylelint' ? ['--fix'] : ['--write', '-w', '--apply', '--fix'];
+      if (!args.some((a) => flags.includes(a.v.split('=')[0]))) return base;
+      const ops = opsOf(args, new Set(['--config', '-c', '--ignore-path', '--plugin', '--parser', '--rule', '--ext', '--format', '-f', '--output-file', '-o'])).ops
+        .filter((a) => !(cmd === 'biome' && ['format', 'check', 'lint', 'ci'].includes(a.v)));
+      (ops.length ? ops : [{ v: '.', dyn: false, q: false }]).forEach(add);
+      return base;
+    }
+    case 'npm': case 'pnpm': case 'yarn': {
+      const ops = opsOf(args).ops.map((a) => a.v);
+      if ((ops[0] === 'version' && ops.length > 1) || (ops[0] === 'pkg' && ['set', 'delete', 'fix'].includes(ops[1]))) add({ v: 'package.json', dyn: false, q: false });
+      return base;
+    }
     case 'dd': args.filter((a) => a.v.startsWith('of=')).forEach((a) => add({ ...a, v: a.v.slice(3) })); return base;
     case 'find': {
       if (!args.some((a) => a.v === '-delete')) return base;
@@ -577,6 +661,13 @@ export function qaShellWrites(command, { base, path: p, mode = 'sh', home }) {
   return { targets: [...res.targets], git: [...res.git], lost: res.lost, gitAlias: Boolean(res.gitAlias) };
 }
 
+// Where QA may write, as the refusal says it: the real OS temp folder (on macOS that is
+// $TMPDIR under /var/folders, not /tmp) and the project folders.
+function qaWhere(env) {
+  const tmp = (Array.isArray(env.tmpdirs) && env.tmpdirs[0]) || env.tmpdir;
+  return `the OS temp folder (${tmp}) or ${QA_WRITE_DIRS.join(', ')} (use .agentic-team/tmp/ for scratch files)`;
+}
+
 // The folders QA may write to, resolved once; the returned test resolves each target once
 // (the same check as inside(), without resolving every folder again for every target).
 function qaWriteCheck(env) {
@@ -630,7 +721,7 @@ export function decide(input, env) {
       return inside(drafts, target, env) ? { allow: true } : { allow: false, reason: `marketing-specialist may write only under ${drafts}, because everything it writes is a draft for the human; refused: ${target}` };
     }
     if (role === 'qa-engineer') {
-      return qaWriteCheck(env)(target) ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused: ${target}` };
+      return qaWriteCheck(env)(target) ? { allow: true } : { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; it may write only to ${qaWhere(env)}; refused: ${target}` };
     }
     return { allow: true };
   }
@@ -641,8 +732,9 @@ export function decide(input, env) {
     const r = qaShellWrites(typeof ti.command === 'string' ? ti.command : '', { base: cwd, path: env.path, mode, home: env.home });
     const mayWrite = r.targets.length ? qaWriteCheck(env) : null;
     const bad = r.targets.find((t) => !mayWrite(t));
-    if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused` };
-    if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside the temp folder and ${QA_WRITE_DIRS.join(', ')}; refused: ${bad}` };
+    const where = qaWhere(env);
+    if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into ${where}; refused` };
+    if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside ${where}; refused: ${bad}` };
     if (r.git.includes('-c')) return { allow: false, reason: 'qa-engineer never edits the work, so the review stays independent; `git -c` (and `--config-env`) can run any command through an alias or a hook setting; run git without it; refused' };
     if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` is not on the guard's list of read-only git commands (it can change the files, index, history, refs, remote or config of the repo); refused` };
   }

@@ -46,7 +46,7 @@ const BLOCKED = [
   ['truncate -s 0 src/a', /src\/a/],
   ['dd if=/dev/zero of=src/a bs=1 count=1', /src\/a/],
   ['chmod +x src/run.sh', /run\.sh/],
-  ['ln -s /etc/passwd src/x', /src\/x/],
+  ['ln -s /etc/passwd src/x', /passwd/],
   ['cd src && echo x > a', /src\/a/],
   ['(cd tmp && echo ok > a); echo x > b', /\/p\/b/],
   ['bash -c "echo x > src/a"', /src\/a/],
@@ -376,4 +376,49 @@ test('builders: a git alias cannot rename push (git -c alias.*, git config alias
     no(decide({ ...sh(cmd), agent_type: 'ai-engineer' }, P()), /alias/, cmd);
   }
   for (const cmd of ['git -c user.name=x commit -m y', 'git commit -m y', 'git status', 'git config user.name x']) ok(decide({ ...sh(cmd), agent_type: 'ai-engineer' }, P()), cmd);
+});
+
+// Security review #6, #7, #10; QA review #4, #5, #6.
+test('QA shell: option clusters, links, cmd /c, PowerShell iex and & { }, archives and formatters', () => {
+  for (const [cmd, re] of [
+    ['curl -sSLo src/a.txt https://x.example/a', /a\.txt/],
+    ['curl -fsSLo src/b https://x.example/b', /src\/b/],
+    ['wget -qO src/c https://x.example/c', /src\/c/],
+    ['cp -rt src tmp/x', /\/p\/src/],
+    ['ln src/a.txt tmp/hl', /src\/a\.txt/],
+    ['ln -s ../src tmp/l2 && echo x > tmp/l2/p', /src/],
+    ['tar -xf tmp/a.tar -C src', /\/p\/src/],
+    ['tar xzf tmp/a.tgz', /\/p\b/],
+    ['tar -czf src/a.tgz tmp', /a\.tgz/],
+    ['unzip -o tmp/a.zip -d src', /\/p\/src/],
+    ['unzip tmp/a.zip', /\/p\b/],
+    ['npx prettier --write src', /\/p\/src/],
+    ['prettier -w src/a.js', /a\.js/],
+    ['npx eslint --fix src', /\/p\/src/],
+    ['npx @biomejs/biome format --write .', /\/p\b/],
+    ['npm version patch', /package\.json/],
+    ['npm pkg set name=x', /package\.json/],
+    ['patch -p1 < tmp/p.diff', /\/p\b/],
+  ]) no(decide(sh(cmd), P()), re, cmd);
+  for (const cmd of ['curl -sSLo tmp/f https://x.example/f', 'wget -qO tmp/g https://x.example/g', 'ln -s tmp/a tmp/b', 'tar -xf tmp/a.tar -C tmp/x', 'tar -tf tmp/a.tar',
+    'unzip -l tmp/a.zip', 'unzip tmp/a.zip -d tmp/u', 'npx prettier --check src', 'npx eslint src', 'npm pkg get name', 'patch --dry-run -p1 < tmp/p.diff', 'cd tmp && tar -xf a.tar']) ok(decide(sh(cmd), P()), cmd);
+  no(decide(sh('cmd /c "echo x > src\\app.js"'), W()), /app\.js/);
+  no(decide(sh('cmd.exe /c del src\\app.js'), W()), /app\.js/);
+  no(decide(ps('cmd /c "echo x > src\\app.js"'), W()), /app\.js/);
+  no(decide(ps('cmd /k del src\\app.js'), W()), /app\.js/);
+  ok(decide(ps('cmd /c dir src'), W()));
+  no(decide(ps('Expand-Archive tmp/a.zip -DestinationPath src'), P()), /\/p\/src/);
+  no(decide(ps('Expand-Archive tmp/a.zip src'), P()), /\/p\/src/);
+  no(decide(ps('Compress-Archive -Path tmp/x -DestinationPath src/a.zip'), P()), /a\.zip/);
+  ok(decide(ps('Expand-Archive tmp/a.zip -DestinationPath tmp/x'), P()));
+  no(decide(ps('iex "Set-Content src/a x"'), P()), /src\/a/);
+  no(decide(ps('Invoke-Expression "Remove-Item src/a"'), P()), /src\/a/);
+  no(decide(ps('& { Set-Content src/a x }'), P()), /src\/a/);
+  ok(decide(ps('iex "Get-Content src/a"'), P()));
+});
+
+test('QA refusal names the real OS temp folder and .agentic-team/tmp/ (QA review #4)', () => {
+  const d = decide(sh('echo x > /tmp/qa.txt'), P({ tmpdir: '/var/folders/ab/T', tmpdirs: ['/var/folders/ab/T', '/private/var/folders/ab/T'] }));
+  no(d, /OS temp folder \(\/var\/folders\/ab\/T\)/);
+  assert.match(d.reason, /\.agentic-team\/tmp/);
 });
