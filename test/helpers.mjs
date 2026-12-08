@@ -6,8 +6,30 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
+// Every folder made by tmpDir() is removed when this process ends (node --test runs each
+// test file in its own process, so each one cleans up after itself). Only folders made
+// here are removed; the list is never filled from a directory scan.
+const made = new Set();
+let cleanupSet = false;
+function cleanup() {
+  for (const dir of made) {
+    try { fs.rmSync(dir, { recursive: true, force: true, maxRetries: 3, retryDelay: 50 }); } catch { /* best effort */ }
+  }
+  made.clear();
+}
+function armCleanup() {
+  if (cleanupSet) return;
+  cleanupSet = true;
+  process.on('exit', cleanup);
+  // A killed test run (Ctrl-C, a cancelled `node --test`) skips 'exit' unless we exit ourselves.
+  for (const sig of ['SIGINT', 'SIGTERM']) process.once(sig, () => { cleanup(); process.exit(128 + (os.constants.signals[sig] || 0)); });
+}
+
 export function tmpDir(prefix = 'agentic-test-') {
-  return fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), prefix)));
+  armCleanup();
+  const raw = fs.mkdtempSync(path.join(os.tmpdir(), prefix));
+  made.add(raw);
+  return fs.realpathSync(raw);
 }
 
 // Copy the repo (without .git) into a temp folder and return its path.
