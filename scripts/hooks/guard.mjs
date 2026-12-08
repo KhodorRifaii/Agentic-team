@@ -243,13 +243,19 @@ function tilde(w, res, p) {
 
 // A relative target while the folder is unknown (after a cd the guard cannot follow), or a
 // `~` it cannot expand, sets res.lost: decide() then refuses instead of guessing.
+// res.lost holds the first reason (a string): decide() puts it in the refusal text.
+const lose = (res, why) => { if (!res.lost) res.lost = why; };
 function addTarget(wd, base, p, res) {
   if (!wd || wd.dyn || !wd.v) return;
   const lower = wd.v.toLowerCase();
   if (DEVICES.has(lower) || lower.startsWith('/dev/fd/')) return;
   const v = tilde(wd, res, p);
+  if (v == null) { lose(res, 'writes to a ~user, ~+ or ~- path it cannot expand'); return; }
   // an unquoted {a,b}, [x] or ? expands to other names (tmp/{x,../src/y}): not followed
-  if (v == null || (!wd.q && /[{[?]/.test(v)) || (!p.isAbsolute(v) && base == null)) { res.lost = true; return; }
+  if (!wd.q && /[{[?]/.test(v)) { lose(res, 'has a brace, [ ] or ? in a write target, which can expand to other names'); return; }
+  // a `*` in a folder part can walk into a link inside tmp/ (rm tmp/l*/app.js); `tmp/*.log` is fine
+  if (!wd.q && /\*[^/]*\//.test(v)) { lose(res, 'has a * in a folder part of a write target, which can reach a link to another folder'); return; }
+  if (!p.isAbsolute(v) && base == null) { lose(res, 'writes a relative path after a cd the guard cannot follow'); return; }
   res.targets.add(p.resolve(base == null ? '' : base, v));
 }
 
@@ -323,7 +329,11 @@ const APPLY_READ = new Set(['--check', '--stat', '--numstat', '--summary']);
 // `git -c` settings that change only how output looks (they run nothing).
 const GIT_SAFE_C = /^(?:color\.[\w.-]+=[\w-]*|user\.(?:name|email)=[^\n]*|core\.quotepath=\w*|core\.pager=(?:cat|less|more)|pager\.[\w-]+=(?:false|cat)|column\.ui=\w*|advice\.[\w.-]+=\w*|i18n\.[\w.-]+=[\w-]*)$/i;
 // Options of read commands that write a file or run a program: they make the command a write.
-const GIT_RUNS = (r) => r === '--ext-diff' || r.startsWith('--upload-pack') || r.startsWith('--receive-pack') || r.startsWith('--exec') || r.startsWith('--open-files-in-pager');
+// git accepts a unique prefix of a long option (--open-f, --upload-p), so match by prefix too.
+// GIT_* settings that change only how git looks or prompts (any other GIT_* is refused).
+const GIT_SAFE_ENV = /^(?:GIT_PAGER=(?:cat|less)|GIT_TERMINAL_PROMPT=0|GIT_OPTIONAL_LOCKS=0|GIT_CONFIG_NOSYSTEM=1)$/;
+const GIT_RUN_OPTS = ['--ext-diff', '--upload-pack', '--receive-pack', '--exec', '--open-files-in-pager'];
+const GIT_RUNS = (r) => { const o = r.split('=')[0]; return GIT_RUN_OPTS.some((f) => o.startsWith(f)) || (o.length >= 4 && o.startsWith('--') && GIT_RUN_OPTS.some((f) => f.startsWith(o))); };
 // res.git gets the refused subcommand ('-c' for a `git -c` / `--config-env` setting, which can
 // run any command through an alias or a hook setting); res.gitAlias is set when a command
 // defines an alias (the builders' push rule refuses that); file outputs go through addTarget.
@@ -358,7 +368,7 @@ function gitCheck(args, res, base, p) {
   });
   let write = !GIT_READ.has(sub);
   out(['--output']); // log, show, diff and others write their output file there
-  if (rest.some(GIT_RUNS) || (sub === 'grep' && rest.some((r) => r.startsWith('-O')))) { res.git.add(sub); return; }
+  if (rest.some(GIT_RUNS) || (sub === 'grep' && rest.some((r) => r.startsWith('-O')))) { res.git.add(sub); res.gitRun = sub; return; }
   if (['fetch', 'pull', 'clone', 'ls-remote', 'archive'].includes(sub) && rest.includes('-u')) { res.git.add(sub); return; }
   if (sub === 'fetch' && operands.some((r) => r.includes(':') && !/^[a-z+.-]+:\/\//i.test(r) && !/^[\w.-]+@[\w.-]+:/.test(r))) { res.git.add(sub); return; } // a refspec writes local refs
   if (sub === 'stash') write = !(rest[0] === 'list' || rest[0] === 'show');
@@ -458,7 +468,7 @@ function segment(words, base, p, mode, depth, res) {
   const args = words.slice(k + 1);
   const add = (w) => addTarget(w, base, p, res);
   // Deeper than two levels is not read: refused as lost, not allowed.
-  const recurse = (text, m) => { if (!text) return; if (depth < 2) scan(text, base, p, m, depth + 1, res); else res.lost = true; };
+  const recurse = (text, m) => { if (!text) return; if (depth < 2) scan(text, base, p, m, depth + 1, res); else lose(res, 'nests commands deeper than two levels'); };
   // null: the folder is unknown from here on (a later relative target sets res.lost).
   const cdTo = (d) => {
     if (!d) return res.home || null; // plain cd: home
@@ -478,7 +488,7 @@ function segment(words, base, p, mode, depth, res) {
     const j = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a.v));
     if (j >= 0) { const str = shellString(args, j + 1); if (str) recurse(str.v, mode === 'ps' ? 'sh' : mode); }
     // No -c and no script file: the script comes from stdin (a heredoc, `<`, a pipe), unread.
-    else if (!args.some((a) => !a.v.startsWith('-'))) res.lost = true;
+    else if (!args.some((a) => !a.v.startsWith('-'))) lose(res, 'runs a shell script fed on stdin');
     return base;
   }
   if (cmd === 'cmd') { // Windows cmd.exe: /c and /k run the rest like sh -c
@@ -643,7 +653,8 @@ function scan(command, base0, p, mode, depth, res) {
       const before = base;
       // CDPATH changes where cd goes; a GIT_* setting can point git at another repo or make it
       // run a program (GIT_EXTERNAL_DIFF, GIT_PAGER, GIT_CONFIG_*): neither is followed.
-      if (words.some((w) => w.v.startsWith('CDPATH=') || /^GIT_[A-Za-z0-9_]*=/.test(w.v))) res.lost = true;
+      if (words.some((w) => w.v.startsWith('CDPATH='))) lose(res, 'sets CDPATH, which changes where cd goes');
+      if (words.some((w) => /^GIT_[A-Za-z0-9_]*=/.test(w.v) && !GIT_SAFE_ENV.test(w.v))) lose(res, 'sets a GIT_* variable that can point git elsewhere or run a program');
       const after = segment(words, base, p, mode, depth, res);
       if (prevOp === '|' || op === '|') base = before;
       else if (after !== before && op !== '&&') base = null;
@@ -677,9 +688,9 @@ function scan(command, base0, p, mode, depth, res) {
     end(t.op);
   }
   end();
-  if (subs.lost) res.lost = true;
+  if (subs.lost) lose(res, 'has an unclosed $( or backtick');
   if (depth < 2) for (const sub of subs) scan(sub, base0, p, mode, depth + 1, res);
-  else if (subs.length) res.lost = true;
+  else if (subs.length) lose(res, 'nests $(...) deeper than two levels');
 }
 
 // { targets: [absolute paths written], git: [repo-changing git subcommands], lost }
@@ -687,7 +698,7 @@ function scan(command, base0, p, mode, depth, res) {
 export function qaShellWrites(command, { base, path: p, mode = 'sh', home }) {
   const res = { targets: new Set(), git: new Set(), lost: false, home: typeof home === 'string' && home ? home : undefined };
   if (typeof command === 'string' && command) scan(command, base, p, mode, 0, res);
-  return { targets: [...res.targets], git: [...res.git], lost: res.lost, gitAlias: Boolean(res.gitAlias) };
+  return { targets: [...res.targets], git: [...res.git], lost: Boolean(res.lost), gitRun: res.gitRun || '', lostWhy: typeof res.lost === 'string' ? res.lost : '', gitAlias: Boolean(res.gitAlias) };
 }
 
 // Where QA may write, as the refusal says it: the real OS temp folder (on macOS that is
@@ -767,9 +778,10 @@ export function decide(input, env) {
     const mayWrite = r.targets.length ? qaWriteCheck(env) : null;
     const bad = r.targets.find((t) => !mayWrite(t));
     const where = qaWhere(env);
-    if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into ${where}; refused` };
+    if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command ${r.lostWhy || 'writes or runs something the guard cannot follow'}, so the guard cannot follow it; use plain paths into ${where}; refused` };
     if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside ${where}; refused: ${bad}` };
     if (r.git.includes('-c')) return { allow: false, reason: 'qa-engineer never edits the work, so the review stays independent; `git -c` (other than colour, pager=cat and user settings), `--config-env` and `--exec-path` can run any command through an alias or a hook setting; run git without it; refused' };
+    if (r.git.length && r.gitRun === r.git[0]) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.gitRun}\` is given an option that runs a program or writes a file (--ext-diff, --upload-pack, --receive-pack, --exec, --open-files-in-pager, grep -O, -u), even when abbreviated; refused` };
     if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` is not on the guard's list of read-only git commands (it can change the files, index, history, refs, remote or config of the repo); refused` };
   }
   if (BUILDERS.has(role)) {

@@ -490,3 +490,39 @@ test('QA git: output files, program options, refspecs, GIT_* settings and dry-ru
     'git fetch origin', 'git fetch --all --prune', 'git fetch origin main', 'git diff', 'git log -p -1', 'git diff --output=tmp/d', 'git grep -n foo',
     'git clean -n', 'git clean -nd', 'git apply --stat tmp/p', 'git ls-remote origin']) ok(decide(sh(cmd), P()), cmd);
 });
+
+// Re-check 2: abbreviated git options, a `*` in a folder part, GIT_* allow list, own refusal reasons, apply pins.
+test('QA git: abbreviated long options that run a program are refused by unique prefix (re-check 2)', () => {
+  for (const [cmd, re] of [
+    ['git grep --open-f="touch src/x3" app', /git grep/],
+    ['git fetch --upload-p="rm src/a" .', /git fetch/],
+    ['git ls-remote --upload-p="rm src/a" .', /git ls-remote/],
+    ['git clone --upload-p="rm src/a" . tmp/c', /git clone/],
+    ['git archive --remote=. --ex="rm src/a" HEAD', /git archive/],
+    ['git archive --ex all', /git archive/],
+    ['git log --ext-di -p', /--ext-diff|runs a program/],
+  ]) no(decide(sh(cmd), P()), re, cmd);
+  for (const cmd of ['git diff --no-ext-diff', 'git log --no-ext-diff -p', 'git log --e', 'git fetch --all']) ok(decide(sh(cmd), P()), cmd);
+});
+
+test('QA: a `*` in a folder part of a write target can reach a link in tmp/ (re-check 2)', () => {
+  for (const cmd of ['rm tmp/l*/app.js', 'cp tmp/a tmp/*/x', 'touch tmp/*/f']) no(decide(sh(cmd), P()), /cannot follow/, cmd);
+  for (const cmd of ['rm tmp/*.log', 'cp src/*.js tmp/', 'rm -rf tmp/*', 'echo x > "tmp/l*/a"']) ok(decide(sh(cmd), P()), cmd);
+});
+
+test('QA: refusals say their own reason; harmless GIT_* settings are allowed (re-check 2)', () => {
+  const why = (cmd) => decide(sh(cmd), P()).reason;
+  assert.match(why("GIT_EXTERNAL_DIFF='rm src/a' git diff"), /GIT_\*/);
+  assert.match(why('touch tmp/{a,../src/b}'), /brace/);
+  assert.match(why('cd tmp && echo x > ~someone/.zshrc'), /~user|~/);
+  assert.match(why('CDPATH=/x cd tmp && ls'), /CDPATH/);
+  assert.doesNotMatch(why('GIT_EXTERNAL_DIFF=x git diff'), /after a cd, ~, stdin script/);
+  assert.match(why('git log --ext-diff -p'), /--ext-diff/);
+  for (const cmd of ['GIT_PAGER=cat git log', 'GIT_PAGER=less git log', 'GIT_TERMINAL_PROMPT=0 git fetch', 'GIT_OPTIONAL_LOCKS=0 git status', 'GIT_CONFIG_NOSYSTEM=1 git status']) ok(decide(sh(cmd), P()), cmd);
+  for (const cmd of ['GIT_PAGER="rm x" git log', 'GIT_DIR=/x git status', 'GIT_SSH_COMMAND=x git fetch', 'GIT_PAGER=cat GIT_EXTERNAL_DIFF=x git diff']) no(decide(sh(cmd), P()), /GIT_\*/, cmd);
+});
+
+test('QA git: pins for reset --hard and apply options (re-check 2)', () => {
+  for (const cmd of ['git reset --hard', 'git apply --check --apply tmp/p', 'git apply --apply --check tmp/p', 'git apply --check --index tmp/p']) no(decide(sh(cmd), P()), /git (reset|apply)/, cmd);
+  ok(decide(sh('git apply --check -R tmp/p'), P()), 'apply --check -R');
+});
