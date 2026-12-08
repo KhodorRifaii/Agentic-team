@@ -457,3 +457,36 @@ test('QA: tmp/, build/ and the other folders count only when they are real folde
   no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'build', 'f') } }, env));
   ok(decide(sh('echo x > tmp/f', { cwd: proj }), env));
 });
+
+// Security re-check N5 and the QA re-check git cases: read commands that write or run code.
+test('QA git: output files, program options, refspecs, GIT_* settings and dry-run edge cases (N5)', () => {
+  for (const [cmd, re] of [
+    ['git log --output=src/e1', /src\/e1/],
+    ['git show --output src/e2 HEAD', /src\/e2/],
+    ["git grep -O'rm -rf src' add", /git grep/],
+    ['git grep --open-files-in-pager=vim x', /git grep/],
+    ["git fetch --upload-pack='rm src/a' .", /git fetch/],
+    ['git ls-remote --upload-pack="rm src/a" .', /git ls-remote/],
+    ['git archive --remote=. --exec="rm src/a" HEAD', /git archive/],
+    ['git clone -u "rm src/a" . tmp/c', /git clone/],
+    ['git fetch . HEAD:refs/heads/e5', /git fetch/],
+    ['git fetch -u origin main:main', /git fetch/],
+    ['git diff --ext-diff', /git diff/],
+    ['git log --ext-diff -p', /git log/],
+    ["GIT_EXTERNAL_DIFF='rm src/a' git diff", /cannot follow/],
+    ["GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.fsmonitor GIT_CONFIG_VALUE_0='rm x' git status", /cannot follow/],
+    ['GIT_PAGER="rm -rf src" git log', /cannot follow/],
+    ['env GIT_SSH_COMMAND=x git fetch', /cannot follow/],
+    ['export GIT_DIR=/x; git status', /cannot follow/],
+    ['git --exec-path=x log', /git -c|exec-path/],
+    ['git apply --stat --index tmp/p', /git apply/],
+    ['git clean -n -f', /git clean/],
+    ['git clean -fn', /git clean/],
+    ['git add -nA', /git add/],
+    ['git -c core.pager="rm -rf src" log', /git -c/],
+    ['git -c core.fsmonitor=x status', /git -c/],
+  ]) no(decide(sh(cmd), P()), re, cmd);
+  for (const cmd of ['git -c color.ui=never log -1', 'git -c core.pager=cat diff', 'git -c user.name=x log -1', 'git -c core.quotepath=off status',
+    'git fetch origin', 'git fetch --all --prune', 'git fetch origin main', 'git diff', 'git log -p -1', 'git diff --output=tmp/d', 'git grep -n foo',
+    'git clean -n', 'git clean -nd', 'git apply --stat tmp/p', 'git ls-remote origin']) ok(decide(sh(cmd), P()), cmd);
+});

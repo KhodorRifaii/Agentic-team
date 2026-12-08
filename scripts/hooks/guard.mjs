@@ -320,6 +320,10 @@ const BRANCH_WRITE = new Set(['-d', '-D', '-m', '-M', '-c', '-C', '-f', '-u', '-
 const BRANCH_LIST = new Set(['-l', '--list', '-a', '--all', '-r', '--remotes', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-v', '-vv', '--verbose']);
 const TAG_LIST = new Set(['-l', '--list', '-v', '--verify', '-n', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at']);
 const APPLY_READ = new Set(['--check', '--stat', '--numstat', '--summary']);
+// `git -c` settings that change only how output looks (they run nothing).
+const GIT_SAFE_C = /^(?:color\.[\w.-]+=[\w-]*|user\.(?:name|email)=[^\n]*|core\.quotepath=\w*|core\.pager=(?:cat|less|more)|pager\.[\w-]+=(?:false|cat)|column\.ui=\w*|advice\.[\w.-]+=\w*|i18n\.[\w.-]+=[\w-]*)$/i;
+// Options of read commands that write a file or run a program: they make the command a write.
+const GIT_RUNS = (r) => r === '--ext-diff' || r.startsWith('--upload-pack') || r.startsWith('--receive-pack') || r.startsWith('--exec') || r.startsWith('--open-files-in-pager');
 // res.git gets the refused subcommand ('-c' for a `git -c` / `--config-env` setting, which can
 // run any command through an alias or a hook setting); res.gitAlias is set when a command
 // defines an alias (the builders' push rule refuses that); file outputs go through addTarget.
@@ -329,10 +333,11 @@ function gitCheck(args, res, base, p) {
   while (k < args.length) {
     const v = args[k].v;
     if (v === '-c' || v === '--config-env' || v.startsWith('--config-env=')) {
-      config = true;
       const val = v === '-c' || v === '--config-env' ? (args[k + 1] ? args[k + 1].v : '') : v.slice(13);
       if (/^alias\./i.test(val)) res.gitAlias = true;
+      if (v !== '-c' || !GIT_SAFE_C.test(val)) config = true; // --config-env reads a variable: never safe
     }
+    if (v === '--exec-path' || v.startsWith('--exec-path=')) config = true; // runs git's helpers from there
     if (GIT_GLOBAL_WITH_ARG.has(v)) { k += 2; continue; }
     if (v.startsWith('-')) { k++; continue; }
     break;
@@ -352,6 +357,10 @@ function gitCheck(args, res, base, p) {
     addTarget(eq > 0 ? { ...w, v: w.v.slice(eq + 1) } : restW[i + 1], base, p, res);
   });
   let write = !GIT_READ.has(sub);
+  out(['--output']); // log, show, diff and others write their output file there
+  if (rest.some(GIT_RUNS) || (sub === 'grep' && rest.some((r) => r.startsWith('-O')))) { res.git.add(sub); return; }
+  if (['fetch', 'pull', 'clone', 'ls-remote', 'archive'].includes(sub) && rest.includes('-u')) { res.git.add(sub); return; }
+  if (sub === 'fetch' && operands.some((r) => r.includes(':') && !/^[a-z+.-]+:\/\//i.test(r) && !/^[\w.-]+@[\w.-]+:/.test(r))) { res.git.add(sub); return; } // a refspec writes local refs
   if (sub === 'stash') write = !(rest[0] === 'list' || rest[0] === 'show');
   else if (sub === 'tag') write = operands.length > 0 && !rest.some((r) => TAG_LIST.has(opt(r)));
   else if (sub === 'branch') write = rest.some((r) => BRANCH_WRITE.has(opt(r))) || (operands.length > 0 && !rest.some((r) => BRANCH_LIST.has(opt(r)) || r.startsWith('--format') || r.startsWith('--sort')));
@@ -362,10 +371,14 @@ function gitCheck(args, res, base, p) {
   } else if (sub === 'remote') write = rest.length > 0 && !['-v', '--verbose', 'show', 'get-url'].includes(rest[0]);
   else if (sub === 'submodule') write = rest.length > 0 && !['status', 'summary'].includes(rest[0]);
   else if (sub === 'reflog') write = ['expire', 'delete'].includes(rest[0]);
-  else if (sub === 'apply') write = !rest.some((r) => APPLY_READ.has(r)) || rest.includes('--apply');
-  else if (sub === 'clean' || sub === 'add') write = !rest.some((r) => r === '-n' || r === '--dry-run' || (sub === 'clean' && /^-[a-zA-Z]*n[a-zA-Z]*$/.test(r) && !r.startsWith('--')));
-  else if (sub === 'diff') out(['--output']);
-  else if (sub === 'archive') out(['-o', '--output']);
+  else if (sub === 'apply') write = !rest.some((r) => APPLY_READ.has(r)) || rest.some((r) => ['--apply', '--index', '--cached', '--3way', '-3'].includes(r));
+  else if (sub === 'clean' || sub === 'add') {
+    const flags = rest.filter((r) => /^-[a-zA-Z]+$/.test(r)).map((r) => r.slice(1)).join('');
+    const dry = rest.includes('--dry-run') || flags.includes('n');
+    const force = rest.includes('--force') || flags.includes('f');
+    // add: only -n / -v / --dry-run count as a dry run (other flags are refused, to be safe)
+    write = !dry || (sub === 'clean' && force) || (sub === 'add' && /[^nv]/.test(flags));
+  } else if (sub === 'archive') out(['-o']);
   else if (sub === 'format-patch' && !rest.includes('--stdout')) {
     if (rest.some((r) => /^(-o|--output-directory)(=|$)/.test(r))) out(['-o', '--output-directory']);
     else addTarget({ v: '.', dyn: false, q: false }, base, p, res); // writes 0001-*.patch here
@@ -628,7 +641,9 @@ function scan(command, base0, p, mode, depth, res) {
   const end = (op) => {
     if (words.length) {
       const before = base;
-      if (words.some((w) => w.v.startsWith('CDPATH='))) res.lost = true;
+      // CDPATH changes where cd goes; a GIT_* setting can point git at another repo or make it
+      // run a program (GIT_EXTERNAL_DIFF, GIT_PAGER, GIT_CONFIG_*): neither is followed.
+      if (words.some((w) => w.v.startsWith('CDPATH=') || /^GIT_[A-Za-z0-9_]*=/.test(w.v))) res.lost = true;
       const after = segment(words, base, p, mode, depth, res);
       if (prevOp === '|' || op === '|') base = before;
       else if (after !== before && op !== '&&') base = null;
@@ -754,7 +769,7 @@ export function decide(input, env) {
     const where = qaWhere(env);
     if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into ${where}; refused` };
     if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside ${where}; refused: ${bad}` };
-    if (r.git.includes('-c')) return { allow: false, reason: 'qa-engineer never edits the work, so the review stays independent; `git -c` (and `--config-env`) can run any command through an alias or a hook setting; run git without it; refused' };
+    if (r.git.includes('-c')) return { allow: false, reason: 'qa-engineer never edits the work, so the review stays independent; `git -c` (other than colour, pager=cat and user settings), `--config-env` and `--exec-path` can run any command through an alias or a hook setting; run git without it; refused' };
     if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` is not on the guard's list of read-only git commands (it can change the files, index, history, refs, remote or config of the repo); refused` };
   }
   if (BUILDERS.has(role)) {
