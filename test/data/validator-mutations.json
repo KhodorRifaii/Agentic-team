@@ -747,6 +747,13 @@
   "expect": "open items link issues #1 to #4"
  },
  {
+  "id": "QA check-mode-only line removed",
+  "file": "agents/qa-engineer/agent.md",
+  "old": "Run formatters and linters in check mode only",
+  "new": "Run formatters and linters as you like",
+  "expect": "check mode only"
+ },
+ {
   "id": "enforced table claims the push rule is solid",
   "file": "README.md",
   "old": "Hook, by matching the command text: bypassable (variables, base64, other tools, other languages)",

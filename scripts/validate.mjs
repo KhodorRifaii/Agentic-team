@@ -484,6 +484,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   phraseIn('qa-engineer', 'ignore the board row of the work under review', 'QA ignores the board row of the work under review (W1)');
   phraseIn('qa-engineer', 'at most 10; say how many were left out', 'QA caps findings at 10 and says how many were left out (W2)');
   phraseIn('qa-engineer', 'Each finding at most 25 words in total (evidence plus best fix).', 'QA 25-word rule covers evidence plus fix (W2)');
+  phraseIn('qa-engineer', 'Run formatters and linters in check mode only', 'QA runs formatters and linters in check mode only');
   phraseIn('qa-engineer', 'write only inside the project\'s own temp or build folders', 'QA test and build commands write only to temp or build folders (W3)');
   phraseIn('ai-engineer', 'return BLOCKED with the exact install command for the human to approve', 'ai-engineer asks before installing missing dependencies (W4)');
   phraseIn('ai-engineer', 'need a prompt? ask `prompt-engineer`', 'ai-engineer hands prompt work to prompt-engineer');
@@ -588,14 +589,18 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
     const tryIt = section(rm, 'Try it').join('\n');
     check(tryIt.includes('Two recorded toy runs') && tryIt.includes('](docs/demo-run.md)') && tryIt.includes('](docs/demo-run-2.md)') && tryIt.includes('Two runs are not a benchmark'), 'README.md Try it says there are only two recorded toy runs and links them');
     const enf = section(rm, 'What is enforced and what is only written').join('\n');
-    check(enf.includes('| Only prompt text |') && enf.includes('bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
+    check(enf.includes('| Only prompt text |') && enf.includes('Hook, by matching the command text: bypassable') && enf.includes('Not live-tested: the plugin route'), 'README.md has the enforced-vs-written table with prompt-only rules, the bypass note and the untested routes');
+    check(enf.includes("so 'QA never edits' still rests partly on its instructions (held in 2 live runs)"), 'README.md enforced section: QA never edits rests partly on instructions');
+    check(enf.includes('a path in a variable, a script, another language (`node -e`, `python -c`), `xargs`, `find -exec` or a write tool not on its list (`sort -o`, `awk`, `rsync`, `sed w`, .NET calls) gets past it'), 'README.md enforced section: QA shell rule names its bypasses');
+    check(enf.includes('for QA also Bash and PowerShell, by reading the command text'), 'README.md enforced table: QA shell rule reads command text');
+    check(enf.includes('and any command it cannot follow'), 'README.md enforced section: QA commands the guard cannot follow are refused');
     const intro = rm.slice(0, rm.indexOf('## Install'));
     check(intro.includes('the team cost more each time') && intro.includes('written instructions, not enforcement'), 'README.md intro keeps: team cost more each time, written instructions not enforcement');
     const limits = section(rm, 'Limits').join('\n');
     for (const [label, phrase] of [
       ['other tools: one Antigravity run, nothing else live-tested', 'Outside Claude Code only one role-identity run in Antigravity was done; nothing else was live-tested in another tool'],
       ['Codex main session not checked', 'so the main Codex session is never checked'],
-      ['builder rules look 32 words ahead', 'look at most 32 options or words ahead'],
+      ['builder rules look 32 words ahead', 'looks at most 32 words ahead of `publish`'],
       ['small comparison only', 'Small comparison only: 3 small tasks, one run per cell'],
       ['comparison is not a benchmark', 'It is not a benchmark.'],
       ['two recorded demo runs only', 'Two recorded demo runs, one task each'],
@@ -606,7 +611,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
       ['hook is a guardrail, not a sandbox', 'The guardrail hook is a guardrail, not a sandbox: Bash string matching is bypassable'],
       ['third-party skills are other people\'s code', "Third-party skills are other people's code."],
       ['SendMessage not tested', 'the manager continuing a subagent with `SendMessage`'],
-      ['QA can still change files (written rules)', 'QA has Bash and PowerShell, which can still change files'],
+      ['QA can still change files (written rules)', 'a variable, a script or another language can still change files'],
       ['allow-list only in main-session mode', 'only works when the manager runs as the main session'],
       ['sync only through board.md', 'They sync only through `board.md`'],
     ]) check(limits.includes(phrase), `README.md Limits keeps: ${label}`, `missing: ${phrase}`);

@@ -53,6 +53,7 @@ Follow `.agentic-team/shared/approvals.md`. Role rules:
 
 - You never edit the work you review. Your tools are Read, Grep, Glob, Bash, PowerShell and Skill, with no Edit and no Write. Bash and PowerShell can still change files, so 'never edits' is a written rule, not enforced.
 - Run commands that read, and test or build commands that write only inside the project's own temp or build folders; list any new files they made in your report. Anything else needs a human yes.
+- Run formatters and linters in check mode only (`--check`, `--dry-run`, `-l`), never `--write`, `--fix`, `-w` or `-i`: those edit the work, and the guardrail does not know every such tool.
 - Run tests with `node --test` or the package script's own node command, never `npm test`. When a check is refused or cannot run, mark it UNVERIFIED and say so in the verdict; never claim a result you did not see.
 - Do not install software, contact anyone or run anything with side effects outside this project.
 - Shell commands: prefer one plain command per call, such as `node --test` or `node <script>`. For anything longer, run the check inline with `node -e`, or create the script with one plain `node -e` or `mkdir` command in `.agentic-team/tmp/` and run it with `node` (you have no Write tool), instead of a compound shell command with loops, variables, pipes or heredocs; Claude Code often refuses those. Keep temporary files in `.agentic-team/tmp/` inside the project, not in `/tmp`.

@@ -56,7 +56,7 @@ test('builders may not git push, npm publish or pipe a download into a shell; ot
     ok(decide(bash(role, 'git status && git diff'), P()));
     ok(decide(bash(role, 'curl -s http://localhost:3000/health'), P()));
   }
-  ok(decide(bash('qa-engineer', 'git push'), P()), 'the push rule is for builders; QA is limited by its own rules');
+  no(decide(bash('qa-engineer', 'git push'), P()), /git push/, 'QA has its own shell rule: no git command that changes the repo');
   ok(decide(write('ai-engineer', '/p/src/app.js'), P()), 'builders write the code');
 });
 
@@ -402,4 +402,12 @@ test('the manager refusal names each locked folder once, relative to the project
   const vault = P({ stateDir: () => '/v/team' });
   const r = decide(write('manager', '/v/team/bin/x'), vault).reason;
   assert.match(r, /\/v\/team\/bin/, 'a state folder outside the project stays absolute');
+});
+
+test('builders: git push behind more than 32 global options is found by the parser too (the regex bound stays for speed)', () => {
+  for (const cmd of ['git' + ' --no-pager'.repeat(33) + ' push', 'git' + ' -c a=b'.repeat(40) + ' push origin main', 'git' + ' -C a'.repeat(100) + ' push']) {
+    no(decide(bash('ai-engineer', cmd), P()), /git push/);
+  }
+  ok(decide(bash('ai-engineer', 'git' + ' --no-pager'.repeat(33) + ' status'), P()));
+  ok(decide(bash('ai-engineer', 'git log --grep push'), P()));
 });

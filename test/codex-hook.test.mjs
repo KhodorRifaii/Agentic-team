@@ -25,7 +25,8 @@ test('builders may not push from Codex; other roles and other commands pass', ()
   no(decideCodex(bash('ai-engineer', 'git push origin main'), P()), /git push/);
   no(decideCodex(bash('prompt-engineer', ['bash', '-lc', 'npm publish']), P()), /npm publish/);
   ok(decideCodex(bash('ai-engineer', 'node --test'), P()));
-  ok(decideCodex(bash('qa-engineer', 'git push'), P()));
+  no(decideCodex(bash('qa-engineer', 'git push'), P()), /git push/);
+  ok(decideCodex(bash('qa-engineer', 'git status'), P()));
 });
 
 test('apply_patch: every Add, Update, Delete and Move path is checked; one bad path refuses the patch', () => {
