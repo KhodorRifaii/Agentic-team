@@ -298,33 +298,70 @@ function inPlaceTargets(args, perl = false) {
   return hasScript ? ops : ops.slice(1);
 }
 
-const GIT_WRITE = new Set(['add', 'am', 'apply', 'bisect', 'checkout', 'checkout-index', 'cherry-pick', 'clean', 'clone', 'commit', 'filter-branch', 'init', 'merge', 'mv', 'pull', 'push', 'read-tree', 'rebase', 'replace', 'reset', 'restore', 'revert', 'rm', 'switch', 'update-index', 'update-ref']);
+// Read-only git subcommands; every other subcommand (and any alias) counts as a write, so a
+// command git adds later, or a user alias, is refused rather than missed. The ones in the
+// second line are read-only only in the forms gitCheck() checks below.
+const GIT_READ = new Set(['status', 'log', 'diff', 'show', 'blame', 'annotate', 'grep', 'rev-parse', 'rev-list', 'ls-files', 'ls-tree', 'ls-remote', 'cat-file', 'describe', 'shortlog', 'whatchanged', 'range-diff', 'cherry', 'merge-base', 'name-rev', 'for-each-ref', 'show-ref', 'show-branch', 'count-objects', 'check-ignore', 'check-attr', 'check-ref-format', 'var', 'version', 'help', 'fetch', 'diff-tree', 'diff-index', 'diff-files', 'verify-commit', 'verify-tag',
+  'stash', 'tag', 'branch', 'config', 'remote', 'worktree', 'sparse-checkout', 'submodule', 'reflog', 'format-patch', 'archive', 'apply', 'clean', 'add', 'clone']);
 const GIT_GLOBAL_WITH_ARG = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--config-env', '--super-prefix']);
 const BRANCH_WRITE = new Set(['-d', '-D', '-m', '-M', '-c', '-C', '-f', '-u', '--delete', '--move', '--copy', '--force', '--unset-upstream', '--edit-description', '--set-upstream-to']);
 const BRANCH_LIST = new Set(['-l', '--list', '-a', '--all', '-r', '--remotes', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at', '--show-current', '-v', '-vv', '--verbose']);
 const TAG_LIST = new Set(['-l', '--list', '-v', '--verify', '-n', '--contains', '--no-contains', '--merged', '--no-merged', '--points-at']);
-function gitCheck(args, res) {
+const APPLY_READ = new Set(['--check', '--stat', '--numstat', '--summary']);
+// res.git gets the refused subcommand ('-c' for a `git -c` / `--config-env` setting, which can
+// run any command through an alias or a hook setting); res.gitAlias is set when a command
+// defines an alias (the builders' push rule refuses that); file outputs go through addTarget.
+function gitCheck(args, res, base, p) {
   let k = 0;
+  let config = false;
   while (k < args.length) {
     const v = args[k].v;
+    if (v === '-c' || v === '--config-env' || v.startsWith('--config-env=')) {
+      config = true;
+      const val = v === '-c' || v === '--config-env' ? (args[k + 1] ? args[k + 1].v : '') : v.slice(13);
+      if (/^alias\./i.test(val)) res.gitAlias = true;
+    }
     if (GIT_GLOBAL_WITH_ARG.has(v)) { k += 2; continue; }
     if (v.startsWith('-')) { k++; continue; }
     break;
   }
+  if (config) res.git.add('-c');
   const sw = args[k];
   if (!sw || sw.dyn) return;
   const sub = sw.v;
-  const rest = args.slice(k + 1).map((w) => w.v);
+  const restW = args.slice(k + 1);
+  const rest = restW.map((w) => w.v);
   const operands = rest.filter((r) => !r.startsWith('-'));
   const opt = (r) => r.split('=')[0];
-  let write = GIT_WRITE.has(sub);
+  const out = (names) => restW.forEach((w, i) => {
+    const eq = w.v.indexOf('=');
+    const name = eq > 0 ? w.v.slice(0, eq) : w.v;
+    if (!names.includes(name)) return;
+    addTarget(eq > 0 ? { ...w, v: w.v.slice(eq + 1) } : restW[i + 1], base, p, res);
+  });
+  let write = !GIT_READ.has(sub);
   if (sub === 'stash') write = !(rest[0] === 'list' || rest[0] === 'show');
   else if (sub === 'tag') write = operands.length > 0 && !rest.some((r) => TAG_LIST.has(opt(r)));
   else if (sub === 'branch') write = rest.some((r) => BRANCH_WRITE.has(opt(r))) || (operands.length > 0 && !rest.some((r) => BRANCH_LIST.has(opt(r)) || r.startsWith('--format') || r.startsWith('--sort')));
   else if (sub === 'worktree' || sub === 'sparse-checkout') write = rest[0] !== 'list';
-  else if (sub === 'config') write = operands.length >= 2 || rest.some((r) => ['--unset', '--unset-all', '--replace-all', '--add', '--rename-section', '--remove-section', '-e', '--edit', 'set', 'unset'].includes(r));
-  else if (sub === 'remote') write = rest.length > 0 && !['-v', '--verbose', 'show', 'get-url'].includes(rest[0]);
+  else if (sub === 'config') {
+    write = operands.length >= 2 || rest.some((r) => ['--unset', '--unset-all', '--replace-all', '--add', '--rename-section', '--remove-section', '-e', '--edit', 'set', 'unset'].includes(r));
+    if (write && rest.some((r) => /^alias\./i.test(r))) res.gitAlias = true;
+  } else if (sub === 'remote') write = rest.length > 0 && !['-v', '--verbose', 'show', 'get-url'].includes(rest[0]);
   else if (sub === 'submodule') write = rest.length > 0 && !['status', 'summary'].includes(rest[0]);
+  else if (sub === 'reflog') write = ['expire', 'delete'].includes(rest[0]);
+  else if (sub === 'apply') write = !rest.some((r) => APPLY_READ.has(r)) || rest.includes('--apply');
+  else if (sub === 'clean' || sub === 'add') write = !rest.some((r) => r === '-n' || r === '--dry-run' || (sub === 'clean' && /^-[a-zA-Z]*n[a-zA-Z]*$/.test(r) && !r.startsWith('--')));
+  else if (sub === 'diff') out(['--output']);
+  else if (sub === 'archive') out(['-o', '--output']);
+  else if (sub === 'format-patch' && !rest.includes('--stdout')) {
+    if (rest.some((r) => /^(-o|--output-directory)(=|$)/.test(r))) out(['-o', '--output-directory']);
+    else addTarget({ v: '.', dyn: false, q: false }, base, p, res); // writes 0001-*.patch here
+  } else if (sub === 'clone') {
+    const ops = restW.filter((w) => !w.v.startsWith('-'));
+    if (ops.length >= 2) addTarget(ops[ops.length - 1], base, p, res);
+    else if (ops.length === 1 && !ops[0].dyn) addTarget({ ...ops[0], v: ops[0].v.replace(/[\\/]+$/, '').replace(/^.*[\\/:]/, '').replace(/\.git$/, '') || '.' }, base, p, res);
+  }
   if (write) res.git.add(sub);
 }
 
@@ -403,7 +440,7 @@ function segment(words, base, p, mode, depth, res) {
     const next = p.resolve(base == null ? '' : base, v);
     return next.length > MAX_BASE ? null : next;
   };
-  if (cmd === 'git') { gitCheck(args, res); return base; }
+  if (cmd === 'git') { gitCheck(args, res, base, p); return base; }
   if (cmd === 'pwsh' || cmd === 'powershell') {
     const j = args.findIndex((a) => { const n = a.v.toLowerCase(); return n === '-c' || (n.length > 2 && '-command'.startsWith(n)); });
     if (j >= 0) recurse(args.slice(j + 1).map((a) => a.v).join(' '), 'ps');
@@ -537,7 +574,7 @@ function scan(command, base0, p, mode, depth, res) {
 export function qaShellWrites(command, { base, path: p, mode = 'sh', home }) {
   const res = { targets: new Set(), git: new Set(), lost: false, home: typeof home === 'string' && home ? home : undefined };
   if (typeof command === 'string' && command) scan(command, base, p, mode, 0, res);
-  return { targets: [...res.targets], git: [...res.git], lost: res.lost };
+  return { targets: [...res.targets], git: [...res.git], lost: res.lost, gitAlias: Boolean(res.gitAlias) };
 }
 
 // The folders QA may write to, resolved once; the returned test resolves each target once
@@ -606,14 +643,20 @@ export function decide(input, env) {
     const bad = r.targets.find((t) => !mayWrite(t));
     if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused` };
     if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside the temp folder and ${QA_WRITE_DIRS.join(', ')}; refused: ${bad}` };
-    if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` changes the files, index, history or remote of the repo; refused` };
+    if (r.git.includes('-c')) return { allow: false, reason: 'qa-engineer never edits the work, so the review stays independent; `git -c` (and `--config-env`) can run any command through an alias or a hook setting; run git without it; refused' };
+    if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` is not on the guard's list of read-only git commands (it can change the files, index, history, refs, remote or config of the repo); refused` };
   }
   if (BUILDERS.has(role)) {
     const cmd = typeof ti.command === 'string' ? ti.command : '';
     let hit = BUILDER_DENY.find(([re]) => re.test(cmd));
     // The push regex looks at most 32 options ahead (to stay fast); the linear parser has no
     // bound. It can only add a block, never lift one the regex made.
-    if (!hit && /\bgit\b/i.test(cmd) && qaShellWrites(cmd, { base: project, path: env.path, mode: tool === 'PowerShell' ? 'ps' : env.platform === 'win32' ? 'win' : 'sh' }).git.includes('push')) hit = [null, 'git push'];
+    if (!hit && /\bgit\b/i.test(cmd)) {
+      const g = qaShellWrites(cmd, { base: project, path: env.path, mode: tool === 'PowerShell' ? 'ps' : env.platform === 'win32' ? 'win' : 'sh' });
+      if (g.git.includes('push')) hit = [null, 'git push'];
+      // An alias can rename push (git -c alias.p=push p), so defining one needs the human too.
+      else if (g.gitAlias) hit = [null, 'a git alias (git -c alias.* or git config alias.*), which could rename git push'];
+    }
     if (hit) return { allow: false, reason: `${role} may not run ${hit[1]}, because it needs the human's yes; ask the human to do it (approvals.md)` };
   }
   return { allow: true };

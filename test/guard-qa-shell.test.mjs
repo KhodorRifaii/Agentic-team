@@ -64,7 +64,7 @@ const BLOCKED = [
   ['git commit -m x', /git commit/],
   ['git push', /git push/],
   ['git -C . stash', /git stash/],
-  ['git -c core.x=y reset --hard', /git reset/],
+  ['git -c core.x=y reset --hard', /git -c/],
   ['git clean -fd', /git clean/],
   ['git branch -D old', /git branch/],
   ['git tag v9', /git tag/],
@@ -332,4 +332,48 @@ test('QA: an allowed project folder that links outside the project counts as out
   no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'dist', 'f') } }, env));
   ok(decide(sh('echo x > tmp/f', { cwd: proj }), env));
   ok(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'tmp', 'f') } }, env));
+});
+
+// QA review #3 and #7, security review #1: git is an allow-list of read-only subcommands.
+test('QA git: everything not on the read-only list is a write; file outputs are checked; -c is refused', () => {
+  for (const [cmd, re] of [
+    ['git symbolic-ref HEAD refs/heads/x', /git symbolic-ref/],
+    ['git merge-file src/app.js tmp/a tmp/b', /git merge-file/],
+    ['git lfs pull', /git lfs/],
+    ['git mergetool', /git mergetool/],
+    ['git notes add -m x', /git notes/],
+    ['git reflog expire --all', /git reflog/],
+    ['git reflog delete HEAD@{1}', /git reflog/],
+    ['git gc --prune=now', /git gc/],
+    ['git ci -m x', /git ci/],
+    ['git diff --output=src/x', /src\/x/],
+    ['git diff --no-index --output src/y a b', /src\/y/],
+    ['git format-patch -o src HEAD~1', /\/p\/src/],
+    ['git format-patch HEAD~1', /\/p\b/],
+    ['git archive -o src/a.tar HEAD', /a\.tar/],
+    ['git archive --output=src/b.tar HEAD', /b\.tar/],
+    ['git -c alias.c=commit c -m x', /git -c/],
+    ["git -c 'alias.w=!echo x > src/proof.txt' w", /git -c/],
+    ["git -c core.fsmonitor='touch src/x' status", /git -c/],
+    ['git --config-env=core.fsmonitor=X status', /git -c/],
+    ['git clone . src/c', /src\/c/],
+    ['git apply tmp/p.diff', /git apply/],
+    ['git clean -fd', /git clean/],
+    ['git commit -n -m x', /git commit/],
+    ['git worktree add tmp/w', /git worktree/],
+  ]) no(decide(sh(cmd), P()), re, cmd);
+  for (const cmd of [
+    'git status', 'git log --oneline -5', 'git diff main...HEAD', 'git show HEAD:src/a', 'git blame src/a', 'git grep -n foo',
+    'git rev-parse HEAD', 'git ls-files', 'git cat-file -p HEAD', 'git describe --tags', 'git fetch origin', 'git reflog', 'git reflog show',
+    'git diff --output=tmp/d.diff', 'git format-patch -o tmp/p HEAD~1', 'git format-patch --stdout HEAD~1', 'git archive -o build/a.tar HEAD',
+    'git apply --check tmp/p.diff', 'git apply --stat tmp/p.diff', 'git clean -n', 'git clean --dry-run -d', 'git add -n .', 'git add --dry-run src',
+    'git clone . tmp/c', 'git help log', 'git --version', 'git version',
+  ]) ok(decide(sh(cmd), P()), cmd);
+});
+
+test('builders: a git alias cannot rename push (git -c alias.*, git config alias.*); other -c is fine', () => {
+  for (const cmd of ['git -c alias.p=push p origin main', 'git config alias.p push; git p', 'git config --global alias.p push', 'git -c Alias.P=push P']) {
+    no(decide({ ...sh(cmd), agent_type: 'ai-engineer' }, P()), /alias/, cmd);
+  }
+  for (const cmd of ['git -c user.name=x commit -m y', 'git commit -m y', 'git status', 'git config user.name x']) ok(decide({ ...sh(cmd), agent_type: 'ai-engineer' }, P()), cmd);
 });
