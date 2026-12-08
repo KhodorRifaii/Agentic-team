@@ -58,7 +58,13 @@ export function realish(p, env) {
   }
 }
 
+// No real path is longer than this; a longer one is refused before any file system walk
+// (realish() walks up one folder per step, which is slow on a very deep path, and a hook
+// that times out lets the call through).
+const MAX_PATH = 4096;
+
 function inside(root0, p0, env) {
+  if (String(p0).length > MAX_PATH || String(root0).length > MAX_PATH) return false;
   const root = realish(root0, env);
   const p = realish(p0, env);
   const r = pathKey(root, env);
@@ -539,11 +545,16 @@ export function qaShellWrites(command, { base, path: p, mode = 'sh', home }) {
 function qaWriteCheck(env) {
   const project = env.projectDir;
   const sep = env.path.sep;
-  const roots = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir, ...QA_WRITE_DIRS.map((d) => env.path.join(project, ...d.split('/')))]
-    .filter(Boolean).map((d) => pathKey(realish(d, env), env));
+  const under = (k, r) => k === r || k.startsWith(r.endsWith(sep) ? r : r + sep);
+  const realProject = pathKey(realish(project, env), env);
+  // A project folder (tmp/, dist/, ...) counts only if its real path stays inside the real
+  // project: a dist/ that is a link elsewhere (git stores links) is not an allowed folder.
+  const projectRoots = QA_WRITE_DIRS.map((d) => pathKey(realish(env.path.join(project, ...d.split('/')), env), env)).filter((k) => under(k, realProject));
+  const roots = [...(Array.isArray(env.tmpdirs) ? env.tmpdirs : []), env.tmpdir].filter(Boolean).map((d) => pathKey(realish(d, env), env)).concat(projectRoots);
   return (target) => {
+    if (target.length > MAX_PATH) return false;
     const k = pathKey(realish(target, env), env);
-    return roots.some((r) => k === r || k.startsWith(r.endsWith(sep) ? r : r + sep));
+    return roots.some((r) => under(k, r));
   };
 }
 

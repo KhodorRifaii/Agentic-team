@@ -2,9 +2,12 @@
 // folders or change the repo with git. A guardrail over command text, not a sandbox.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { decide, refusalMessage, qaShellWrites } from '../scripts/hooks/guard.mjs';
 import { decideCodex } from '../scripts/hooks/codex-hook.mjs';
+import { ROOT, tmpDir } from './helpers.mjs';
 
 const P = (over = {}) => ({ path: path.posix, platform: 'linux', projectDir: '/p', tmpdir: '/tmp', stateDir: () => '/p/.agentic-team', ...over });
 const W = (over = {}) => ({ path: path.win32, platform: 'win32', projectDir: 'C:\\Work\\My Proj', tmpdir: 'C:\\Temp', stateDir: () => 'C:\\Work\\My Proj\\.agentic-team', ...over });
@@ -296,4 +299,37 @@ test('QA shell: a cd not followed by && makes the folder unknown; stdin scripts 
   ok(decide(sh('(cd tmp && echo y > z)'), P()));
   ok(decide(sh('cd src && ls'), P()));
   no(decide(sh('cd tmp; echo hi > out.txt'), P()), /cannot follow/, 'documented price: use && after cd');
+});
+
+// QA review #2 / security review #9: an over-long path is refused before any file system walk.
+test('QA shell and Write: a target over 4096 characters is refused fast, also by the real hook process', async () => {
+  const { realEnvFor } = await import('../scripts/hooks/guard.mjs');
+  const proj = fs.realpathSync(tmpDir('agentic-guardlong-'));
+  const env = { ...realEnvFor({ cwd: proj }, { CLAUDE_PROJECT_DIR: proj }), tmpdir: '/no-such-tmp', tmpdirs: [] };
+  const deep = 'tmp/' + 'zz/'.repeat(130000) + 'f';
+  let t0 = process.hrtime.bigint();
+  no(decide(sh(`touch ${deep}`), env), /tmp\/zz/);
+  assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 500, 'decided in under 500 ms');
+  t0 = process.hrtime.bigint();
+  no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, deep) } }, env));
+  assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 500, 'Write decided in under 500 ms');
+  const input = JSON.stringify({ tool_name: 'Bash', agent_type: 'qa-engineer', cwd: proj, tool_input: { command: `touch ${'tmp/' + 'zz/'.repeat(270000)}f; rm -rf src` } });
+  t0 = process.hrtime.bigint();
+  const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts', 'hooks', 'guard.mjs')], { input, encoding: 'utf8', env: { ...process.env, CLAUDE_PROJECT_DIR: proj } });
+  assert.equal(r.status, 2, r.stderr.slice(0, 300));
+  assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 5000, 'the hook process finishes far inside its 10 s timeout');
+});
+
+// Security review #4: an allowed folder that is a link out of the project is not allowed.
+test('QA: an allowed project folder that links outside the project counts as outside (shell and Write)', { skip: process.platform === 'win32' && 'symlinks need extra rights on Windows' }, async () => {
+  const { realEnvFor } = await import('../scripts/hooks/guard.mjs');
+  const proj = fs.realpathSync(tmpDir('agentic-guarddist-'));
+  const outside = fs.realpathSync(tmpDir('agentic-outside-'));
+  fs.symlinkSync(outside, path.join(proj, 'dist'));
+  fs.mkdirSync(path.join(proj, 'tmp'));
+  const env = { ...realEnvFor({ cwd: proj }, { CLAUDE_PROJECT_DIR: proj }), tmpdir: '/no-such-tmp', tmpdirs: [] };
+  no(decide(sh('echo x > dist/f', { cwd: proj }), env), /dist/);
+  no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'dist', 'f') } }, env));
+  ok(decide(sh('echo x > tmp/f', { cwd: proj }), env));
+  ok(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, 'tmp', 'f') } }, env));
 });
