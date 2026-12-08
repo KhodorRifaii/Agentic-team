@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { ROOT, tmpDir } from './helpers.mjs';
 
@@ -50,4 +50,26 @@ test('a read-only file inside a temp folder does not stop the cleanup', () => {
   const r = child(tmp, `import('node:fs').then((fs) => { const d = tmpDir('agentic-ro-'); const f = d + '/ro.txt'; fs.writeFileSync(f, 'x'); fs.chmodSync(f, 0o444); });`);
   assert.equal(r.status, 0, r.stderr);
   assert.deepEqual(names(tmp), []);
+});
+
+test('a killed process (SIGTERM) removes its temp folders', { timeout: 15000, skip: process.platform === 'win32' && 'Windows has no real SIGTERM' }, async () => {
+  const tmp = tmpDir('agentic-cleanup-');
+  const code = `import { tmpDir } from ${JSON.stringify(helpersUrl)};\ntmpDir('agentic-sig-'); console.log('ready'); setInterval(() => {}, 1000);`;
+  const c = spawn(process.execPath, ['--input-type=module', '-e', code], { env: { ...process.env, TMPDIR: tmp, TMP: tmp, TEMP: tmp } });
+  try {
+    let err = '';
+    c.stderr.on('data', (d) => { err += d; });
+    await new Promise((resolve, reject) => {
+      c.once('error', reject);
+      c.once('close', (exitCode) => reject(new Error(`child exited ${exitCode} before ready: ${err}`)));
+      c.stdout.on('data', (d) => { if (String(d).includes('ready')) { c.removeAllListeners('close'); resolve(); } });
+    });
+    assert.equal(names(tmp).length, 1);
+    const closed = new Promise((resolve) => c.once('close', (_code, signal) => resolve(signal)));
+    c.kill('SIGTERM');
+    await closed;
+    assert.deepEqual(names(tmp), []);
+  } finally {
+    c.kill('SIGKILL');
+  }
 });
