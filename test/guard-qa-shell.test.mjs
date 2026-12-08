@@ -433,3 +433,11 @@ test('QA shell: cd in a pipeline or a background list, and CDPATH, are not trust
   ok(decide(sh('cd tmp && echo ok > a.txt'), P()));
   ok(decide(sh('cd tmp && ls & echo x > tmp/b'), P()));
 });
+
+// Security re-check N2: other ~ forms, brace and glob expansion in write targets.
+test('QA shell: ~user, ~+, ~- and {a,b} / [x] / ? in a write target are refused (N2)', () => {
+  const H = P({ home: '/hm/u' });
+  for (const cmd of ['cd tmp && echo x > ~-/src/f', 'cd tmp && echo x > ~+/../src/f', 'cd tmp && rm -rf ~someone/Documents', 'cd tmp && echo x > ~someone/.zshrc',
+    'touch tmp/{x,../src/n13}', 'echo x | tee tmp/{a,../src/n17}', 'touch tmp/[ab]', 'touch tmp/a?', 'cd ~someone && touch a']) no(decide(sh(cmd), H), null, cmd);
+  for (const cmd of ['rm -rf tmp/*', 'touch tmp/a', 'echo x > "tmp/{a,b}"', "touch 'tmp/a?'", 'echo x > ~/proj-x/../../../tmp/f']) ok(decide(sh(cmd), H), cmd);
+});

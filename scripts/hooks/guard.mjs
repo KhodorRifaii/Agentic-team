@@ -232,9 +232,12 @@ function lexShell(s, mode, subs = []) {
 }
 
 const DEVICES = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty', 'nul', 'con', '-']);
-// `~` and `~/x` expanded with the home folder; null when it cannot be (no home known).
-function tilde(v, res, p) {
-  if (!/^~([\\/]|$)/.test(v)) return v;
+// `~` and `~/x` expanded with the home folder; null when it cannot be: no home known, or
+// another unquoted ~ form (~user, ~+, ~- are other folders the guard does not know).
+function tilde(w, res, p) {
+  const v = w.v;
+  if (w.q || v[0] !== '~') return v;
+  if (!/^~([\\/]|$)/.test(v)) return null;
   return res.home ? p.join(res.home, v.slice(1)) : null;
 }
 
@@ -244,8 +247,9 @@ function addTarget(wd, base, p, res) {
   if (!wd || wd.dyn || !wd.v) return;
   const lower = wd.v.toLowerCase();
   if (DEVICES.has(lower) || lower.startsWith('/dev/fd/')) return;
-  const v = tilde(wd.v, res, p);
-  if (v == null || (!p.isAbsolute(v) && base == null)) { res.lost = true; return; }
+  const v = tilde(wd, res, p);
+  // an unquoted {a,b}, [x] or ? expands to other names (tmp/{x,../src/y}): not followed
+  if (v == null || (!wd.q && /[{[?]/.test(v)) || (!p.isAbsolute(v) && base == null)) { res.lost = true; return; }
   res.targets.add(p.resolve(base == null ? '' : base, v));
 }
 
@@ -446,7 +450,7 @@ function segment(words, base, p, mode, depth, res) {
   const cdTo = (d) => {
     if (!d) return res.home || null; // plain cd: home
     if (d.dyn || d.v === '-') return null;
-    const v = tilde(d.v, res, p);
+    const v = tilde(d, res, p);
     if (v == null || (!p.isAbsolute(v) && base == null)) return null;
     const next = p.resolve(base == null ? '' : base, v);
     return next.length > MAX_BASE ? null : next;
