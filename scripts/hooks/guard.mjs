@@ -82,17 +82,28 @@ function inside(root0, p0, env) {
 const REDIR_OUT = new Set(['>', '>>', '>|', '&>', '&>>', '>&', '<>']);
 const MAX_BASE = 4096; // a longer cd path is treated as unknown (keeps a cd chain linear)
 
-function skipHeredocs(s, i, pending) {
+// Skips heredoc bodies. An unquoted heredoc (<<EOF) expands `$(...)` and backticks, so those
+// go to subs and are checked as commands; a quoted one (<<'EOF') is plain text.
+function skipHeredocs(s, i, pending, subs) {
   let pos = i;
   while (pending.length) {
-    const tag = pending.shift().trim();
+    const { tag: tag0, quoted } = pending.shift();
+    const tag = tag0.trim();
     for (;;) {
       if (pos >= s.length) { pending.length = 0; return s.length; }
       const nl = s.indexOf('\n', pos);
       const end = nl === -1 ? s.length : nl;
-      const line = s.slice(pos, end).trim();
+      const raw = s.slice(pos, end);
+      const line = raw.trim();
       pos = end + 1;
       if (line === tag) break;
+      if (!quoted) {
+        for (let k = 0; k < raw.length;) {
+          if (raw[k] === '\\') k += 2;
+          else if (raw[k] === '`' || (raw[k] === '$' && raw[k + 1] === '(')) k = takeSub(raw, k, subs);
+          else k++;
+        }
+      }
     }
   }
   return Math.min(pos, s.length);
@@ -101,9 +112,12 @@ function skipHeredocs(s, i, pending) {
 // A command substitution at s[i] (`$(...)` or a backtick pair): its text goes to subs, so the
 // caller checks it as a command too; `$((...))` is arithmetic and is skipped. Returns the
 // index after it. One forward pass: the closing `)` is found by counting parentheses.
+// Quotes and escapes inside are skipped, so a quoted parenthesis does not end it early.
+// An unclosed one sets subs.lost: the guard cannot tell where it ends.
 function takeSub(s, i, subs) {
   if (s[i] === '`') {
     const j = s.indexOf('`', i + 1);
+    if (j === -1) subs.lost = true;
     const end = j === -1 ? s.length : j;
     subs.push(s.slice(i + 1, end));
     return end + 1;
@@ -112,9 +126,14 @@ function takeSub(s, i, subs) {
   let depth = 0;
   let j = i + 1;
   for (; j < s.length; j++) {
-    if (s[j] === '(') depth++;
-    else if (s[j] === ')' && --depth === 0) break;
+    const c = s[j];
+    if (c === '\\') { j++; continue; }
+    if (c === "'") { const e = s.indexOf("'", j + 1); if (e === -1) { j = s.length; break; } j = e; continue; }
+    if (c === '"') { for (j++; j < s.length && s[j] !== '"'; j++) if (s[j] === '\\') j++; continue; }
+    if (c === '(') depth++;
+    else if (c === ')' && --depth === 0) break;
   }
+  if (j >= s.length) subs.lost = true;
   if (!arith) subs.push(s.slice(i + 2, j));
   return j + 1;
 }
@@ -132,7 +151,7 @@ function lexShell(s, mode, subs = []) {
   const word = () => (w || (w = { v: '', dyn: false, q: false }));
   const flush = () => {
     if (!w) return;
-    if (wantTag) { pending.push(w.v); wantTag = false; } else out.push(w);
+    if (wantTag) { pending.push({ tag: w.v, quoted: w.q }); wantTag = false; } else out.push(w);
     w = null;
   };
   const escOut = mode === 'sh' ? '\\' : mode === 'ps' ? '`' : null;
@@ -180,7 +199,7 @@ function lexShell(s, mode, subs = []) {
       flush();
       out.push({ op: '\n' });
       i++;
-      if (pending.length) i = skipHeredocs(s, i, pending);
+      if (pending.length) i = skipHeredocs(s, i, pending, subs);
       continue;
     }
     if (c === '>' || c === '<' || c === '&' || c === '|' || c === ';' || c === '(' || c === ')') {
@@ -207,12 +226,21 @@ function lexShell(s, mode, subs = []) {
 }
 
 const DEVICES = new Set(['/dev/null', '/dev/stdout', '/dev/stderr', '/dev/tty', 'nul', 'con', '-']);
+// `~` and `~/x` expanded with the home folder; null when it cannot be (no home known).
+function tilde(v, res, p) {
+  if (!/^~([\\/]|$)/.test(v)) return v;
+  return res.home ? p.join(res.home, v.slice(1)) : null;
+}
+
+// A relative target while the folder is unknown (after a cd the guard cannot follow), or a
+// `~` it cannot expand, sets res.lost: decide() then refuses instead of guessing.
 function addTarget(wd, base, p, res) {
-  if (!wd || wd.dyn || !wd.v || wd.v.startsWith('~')) return;
+  if (!wd || wd.dyn || !wd.v) return;
   const lower = wd.v.toLowerCase();
   if (DEVICES.has(lower) || lower.startsWith('/dev/fd/')) return;
-  if (!p.isAbsolute(wd.v) && base == null) return;
-  res.targets.add(p.resolve(base == null ? '' : base, wd.v));
+  const v = tilde(wd.v, res, p);
+  if (v == null || (!p.isAbsolute(v) && base == null)) { res.lost = true; return; }
+  res.targets.add(p.resolve(base == null ? '' : base, v));
 }
 
 // Operands and option values (GNU style); withArg: the options that take the next word.
@@ -358,11 +386,15 @@ function segment(words, base, p, mode, depth, res) {
   const cmd = cw.v.replace(/^.*[\\/]/, '').toLowerCase().replace(/\.exe$/, '');
   const args = words.slice(k + 1);
   const add = (w) => addTarget(w, base, p, res);
-  const recurse = (text, m) => { if (depth < 2 && text) scan(text, base, p, m, depth + 1, res); };
+  // Deeper than two levels is not read: refused as lost, not allowed.
+  const recurse = (text, m) => { if (!text) return; if (depth < 2) scan(text, base, p, m, depth + 1, res); else res.lost = true; };
+  // null: the folder is unknown from here on (a later relative target sets res.lost).
   const cdTo = (d) => {
-    if (!d || d.dyn || d.v === '-' || d.v.startsWith('~')) return null;
-    if (!p.isAbsolute(d.v) && base == null) return null;
-    const next = p.resolve(base == null ? '' : base, d.v);
+    if (!d) return res.home || null; // plain cd: home
+    if (d.dyn || d.v === '-') return null;
+    const v = tilde(d.v, res, p);
+    if (v == null || (!p.isAbsolute(v) && base == null)) return null;
+    const next = p.resolve(base == null ? '' : base, v);
     return next.length > MAX_BASE ? null : next;
   };
   if (cmd === 'git') { gitCheck(args, res); return base; }
@@ -374,6 +406,8 @@ function segment(words, base, p, mode, depth, res) {
   if (['sh', 'bash', 'zsh', 'dash', 'ksh'].includes(cmd)) {
     const j = args.findIndex((a) => /^-[A-Za-z]*c[A-Za-z]*$/.test(a.v));
     if (j >= 0) { const str = shellString(args, j + 1); if (str) recurse(str.v, mode === 'ps' ? 'sh' : mode); }
+    // No -c and no script file: the script comes from stdin (a heredoc, `<`, a pipe), unread.
+    else if (!args.some((a) => !a.v.startsWith('-'))) res.lost = true;
     return base;
   }
   if (mode === 'ps') {
@@ -454,7 +488,16 @@ function scan(command, base0, p, mode, depth, res) {
   let base = base0;
   let words = [];
   let test = false; // inside [[ ... ]], where > and < compare strings
-  const end = () => { if (words.length) base = segment(words, base, p, mode, depth, res); words = []; };
+  // A cd counts as done only when `&&` follows it; after `;`, `&`, `|` or `||` it may have
+  // failed (or run in another process), so the folder becomes unknown.
+  const end = (op) => {
+    if (words.length) {
+      const before = base;
+      base = segment(words, base, p, mode, depth, res);
+      if (base !== before && op !== '&&') base = null;
+    }
+    words = [];
+  };
   for (let k = 0; k < toks.length; k++) {
     const t = toks[k];
     if (!t.op) {
@@ -475,17 +518,20 @@ function scan(command, base0, p, mode, depth, res) {
     }
     if (t.op === '(') { end(); stack.push(base); continue; }
     if (t.op === ')') { end(); if (stack.length) base = stack.pop(); continue; }
-    end();
+    end(t.op);
   }
   end();
+  if (subs.lost) res.lost = true;
   if (depth < 2) for (const sub of subs) scan(sub, base0, p, mode, depth + 1, res);
+  else if (subs.length) res.lost = true;
 }
 
-// { targets: [absolute paths written], git: [repo-changing git subcommands] }
-export function qaShellWrites(command, { base, path: p, mode = 'sh' }) {
-  const res = { targets: new Set(), git: new Set() };
+// { targets: [absolute paths written], git: [repo-changing git subcommands], lost }
+// lost: the guard could not follow the command (decide() refuses it).
+export function qaShellWrites(command, { base, path: p, mode = 'sh', home }) {
+  const res = { targets: new Set(), git: new Set(), lost: false, home: typeof home === 'string' && home ? home : undefined };
   if (typeof command === 'string' && command) scan(command, base, p, mode, 0, res);
-  return { targets: [...res.targets], git: [...res.git] };
+  return { targets: [...res.targets], git: [...res.git], lost: res.lost };
 }
 
 // The folders QA may write to, resolved once; the returned test resolves each target once
@@ -544,9 +590,10 @@ export function decide(input, env) {
   if (role === 'qa-engineer') {
     const cwd = typeof input.cwd === 'string' && env.path.isAbsolute(input.cwd) ? input.cwd : project;
     const mode = tool === 'PowerShell' ? 'ps' : env.platform === 'win32' ? 'win' : 'sh';
-    const r = qaShellWrites(typeof ti.command === 'string' ? ti.command : '', { base: cwd, path: env.path, mode });
+    const r = qaShellWrites(typeof ti.command === 'string' ? ti.command : '', { base: cwd, path: env.path, mode, home: env.home });
     const mayWrite = r.targets.length ? qaWriteCheck(env) : null;
     const bad = r.targets.find((t) => !mayWrite(t));
+    if (!bad && r.lost) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes or runs something after a cd, ~, stdin script or $(...) the guard cannot follow; use plain paths into the temp folder or ${QA_WRITE_DIRS.join(', ')}; refused` };
     if (bad) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; this ${tool} command writes outside the temp folder and ${QA_WRITE_DIRS.join(', ')}; refused: ${bad}` };
     if (r.git.length) return { allow: false, reason: `qa-engineer never edits the work, so the review stays independent; \`git ${r.git[0]}\` changes the files, index, history or remote of the repo; refused` };
   }
@@ -565,7 +612,7 @@ export function realEnvFor(input, environ = process.env) {
   const projectDir = path.resolve(environ.CLAUDE_PROJECT_DIR || (input && input.cwd) || process.cwd());
   const envFs = { fs, path, platform: process.platform };
   return {
-    path, fs, platform: process.platform, projectDir, tmpdir: os.tmpdir(),
+    path, fs, platform: process.platform, projectDir, tmpdir: os.tmpdir(), home: (() => { try { return os.homedir(); } catch { return undefined; } })(),
     tmpdirs: (() => { try { return [os.tmpdir(), fs.realpathSync(os.tmpdir())]; } catch { return [os.tmpdir()]; } })(),
     stateDir: () => resolveStateDir(path.join(projectDir, '.agentic-team'), envFs).dir,
   };

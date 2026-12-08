@@ -144,9 +144,9 @@ test('QA shell: the base folder is the hook cwd, then the project; an unknown cd
   no(decide(sh('echo x > a', { cwd: '/p/src' }), P()), /\/p\/src\/a/);
   ok(decide(sh('echo x > a', { cwd: '/p/tmp' }), P()));
   ok(decide(sh('echo x > a', { cwd: '/tmp/qa' }), P()));
-  ok(decide(sh('cd "$WORK" && echo x > a'), P()), 'base unknown after cd $VAR: documented bypass');
+  no(decide(sh('cd "$WORK" && echo x > a'), P()), /cannot follow/, 'base unknown after cd $VAR: refused (review #1)');
   no(decide(sh('cd "$WORK" && echo x > /p/src/a'), P()), /src\/a/, 'absolute targets are still checked');
-  no(decide(sh('cd tmp; cd ..; echo x > a'), P()), /\/p\/a/);
+  no(decide(sh('cd tmp && cd .. && echo x > a'), P()), /\/p\/a/);
 });
 
 test('QA shell: PowerShell cmdlets and aliases that write are checked like Bash', () => {
@@ -236,4 +236,64 @@ test('QA shell rule stays linear and fast on large padded commands (400 KB under
     assert.ok(times[3] < 1000, `${name}: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
     assert.ok(times[3] < 16 * times[0] + 100, `${name} grows faster than linear: ${times.map((t) => t.toFixed(0)).join(' / ')} ms`);
   }
+});
+
+// Review #1: when the parser loses track it refuses, it does not allow.
+test('QA shell: a command the parser cannot follow is refused (review #1)', () => {
+  const H = P({ home: '/hm/u' });
+  for (const cmd of [
+    'echo "$(echo "(")"; rm -rf src',
+    'echo $(echo ")") > src/app.js',
+    'echo "$(grep -c ")" src/app.js)" > src/count.txt',
+    'cd ~ && touch y',
+    'cd - && rm src/app.js',
+    'cd "$HOME" && rm x',
+    'popd && rm x',
+    'echo x > ~/x',
+    "bash <<'EOF'\nrm src/app.js\nEOF",
+    'sh < tmp/script.sh',
+    'echo $(',
+    'echo `rm src/a',
+    'echo $(echo $(echo $(rm src/a)))',
+  ]) no(decide(sh(cmd), H), null, cmd);
+  no(decide(sh('echo x > ~/x'), P()), /cannot follow/, 'no home known: refused');
+  no(decide(sh('echo x > ~/x'), H), /\/hm\/u\/x/, 'home known: the expanded path is checked');
+  ok(decide(sh('echo "$(git log -1 --format=\'%s (%h)\')" > tmp/x'), H), 'quoted ( inside $( ) with a legal target');
+  ok(decide(sh('cd ~/proj && echo x > /tmp/a'), H), 'absolute target after cd ~');
+  ok(decide(sh('bash tmp/check.sh'), H), 'a script file is a documented bypass, not lost');
+  ok(decide(sh('bash -c "npm test"'), H));
+});
+
+// Review #8: pin the two-level reading and find -delete.
+test('QA shell: $( ), sh -c and eval are read two levels deep; find -delete is checked (review #8)', () => {
+  no(decide(sh('echo $(echo $(rm src/a))'), P()), /src\/a/);
+  no(decide(sh("sh -c \"sh -c 'rm src/a'\""), P()), /src\/a/);
+  no(decide(sh("eval \"eval 'rm src/a'\""), P()), /src\/a/);
+  ok(decide(sh('echo $(echo $(cat src/a))'), P()), 'level 2 is read, so a read is allowed');
+  ok(decide(sh("sh -c \"sh -c 'cat src/a'\""), P()));
+  no(decide(sh('find src -delete'), P()), /src/);
+  ok(decide(sh('find tmp -delete'), P()));
+});
+
+// Ultron #2, #3, #5: a cd that may have failed, ~, and scripts fed through stdin.
+test('QA shell: a cd not followed by && makes the folder unknown; stdin scripts and heredoc $( ) are read or refused', () => {
+  for (const cmd of [
+    'cd tmp/missing; echo x > src/a.txt',
+    'cd tmp/typo; rm -rf *',
+    'cd tmp & echo x > src/a.txt',
+    'false && cd tmp; echo x > src/a.txt',
+    'cd tmp | true; touch a',
+    'cd; rm -f .zshrc',
+    "sh <<EOF\ntouch src/proofG\nEOF",
+    "echo 'touch src/proofG2' | sh",
+    "bash <<< 'touch src/x'",
+  ]) no(decide(sh(cmd), P({ home: '/hm/u' })), null, cmd);
+  no(decide(sh('cat <<EOF\n$(touch src/proofB)\nEOF'), P()), /proofB/, 'unquoted heredoc expands $( )');
+  no(decide(sh('cat <<EOF > tmp/x\nline `rm src/a`\nEOF'), P()), /src\/a/);
+  ok(decide(sh("cat <<'EOF' > tmp/x\n$(touch src/proofB)\nEOF"), P()), 'a quoted heredoc is literal text');
+  ok(decide(sh('cat <<EOF > tmp/x\ndate: $(date)\nEOF'), P()));
+  ok(decide(sh('cd tmp && echo hi > out.txt'), P()));
+  ok(decide(sh('(cd tmp && echo y > z)'), P()));
+  ok(decide(sh('cd src && ls'), P()));
+  no(decide(sh('cd tmp; echo hi > out.txt'), P()), /cannot follow/, 'documented price: use && after cd');
 });
