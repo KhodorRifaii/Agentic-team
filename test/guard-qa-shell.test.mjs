@@ -209,12 +209,17 @@ test('Codex shim: QA shell writes are refused there too', () => {
   no(decideCodex(input, P()), /src\/a/);
 });
 
-test('QA shell rule stays linear and fast on large padded commands (400 KB under 100 ms)', () => {
-  const big = 'x '.repeat(200000) + 'echo x > src/a';
-  const t0 = process.hrtime.bigint();
-  no(decide(sh(big), P()), /src\/a/);
-  const ms = Number(process.hrtime.bigint() - t0) / 1e6;
-  assert.ok(ms < 100, `${ms.toFixed(1)} ms`);
+test('QA shell rule stays linear and fast on large padded commands (400 KB well inside the hook budget)', () => {
+  const timed = (n) => {
+    const t0 = process.hrtime.bigint();
+    no(decide(sh('x '.repeat(n) + 'echo x > src/a'), P()), /src\/a/);
+    return Number(process.hrtime.bigint() - t0) / 1e6;
+  };
+  const small = Math.max(...Array.from({ length: 10 }, () => timed(20000))); // 40 KB, slowest of 10 runs
+  const big = timed(200000); // 400 KB
+  // Real hook budget is 10 s; a wall-clock bound of 1 s is honest on slow CI runners, and a 10x larger input must not cost much more than 10x.
+  assert.ok(big < 1000, `${big.toFixed(1)} ms`);
+  assert.ok(big < 30 * small + 200, `400 KB ${big.toFixed(1)} ms vs 40 KB ${small.toFixed(1)} ms`);
   const shapes = {
     'quotes': (n) => '"a" '.repeat(n),
     'open quote': (n) => 'echo "' + 'a\\"'.repeat(n),
@@ -308,7 +313,7 @@ test('QA shell and Write: a target over 4096 characters is refused fast, also by
   const env = { ...realEnvFor({ cwd: proj }, { CLAUDE_PROJECT_DIR: proj }), tmpdir: '/no-such-tmp', tmpdirs: [] };
   const deep = 'tmp/' + 'zz/'.repeat(130000) + 'f';
   let t0 = process.hrtime.bigint();
-  no(decide(sh(`touch ${deep}`), env), /tmp\/zz/);
+  no(decide(sh(`touch ${deep}`), env), /tmp[\\/]zz/); // Windows shows backslashes
   assert.ok(Number(process.hrtime.bigint() - t0) / 1e6 < 500, 'decided in under 500 ms');
   t0 = process.hrtime.bigint();
   no(decide({ tool_name: 'Write', agent_type: 'qa-engineer', tool_input: { file_path: path.join(proj, deep) } }, env));
