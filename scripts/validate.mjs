@@ -24,7 +24,7 @@ const ROLE_RE = /^[a-z][a-z0-9-]{1,30}$/;
 // Commits allowed to carry another identity, each decided by the maintainer; both are
 // already public, so the history is not rewritten. Add nothing here without that decision.
 // - 864356c: decided 2026-12-02: a LICENSE edit made in the GitHub web editor (see docs/open-items.md).
-// - 5f0e503: allowed by Khodor 2026-12-07: display-name typo 'Khodor Rifai', correct noreply email; PR #9.
+// - 5f0e503: allowed by the maintainer 2026-12-07: hand-typed display name, correct noreply email; PR #9.
 export const IDENTITY_ALLOWED_SHAS = new Set([
   '864356c040b0cd477ffafba66dbc7e5ae03ba6cd',
   '5f0e5036d8dfed61758ce041109b7d112a976331',
