@@ -4,6 +4,10 @@ All notable changes to this project are listed here. The format follows [Keep a 
 
 ## [Unreleased]
 
+### Fixed
+
+- Tests: the temp folders made by `tmpDir()` and `repoCopy()` (agentic-repo-, agentic-test-, agentic-home-, ...) are now removed when each test process ends, also on an early exit or Ctrl-C. About 110,000 used to pile up in the system temp folder. `test/temp-cleanup.test.mjs` runs the helpers with a private temp folder and checks nothing is left, and that a folder the helpers did not make is not touched.
+
 ## [0.3.1] - 2026-12-08
 
 ### Added
