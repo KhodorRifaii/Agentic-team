@@ -484,6 +484,7 @@ export function validate(root, { release = false, privateWordsFile } = {}) {
   phraseIn('qa-engineer', 'ignore the board row of the work under review', 'QA ignores the board row of the work under review (W1)');
   phraseIn('qa-engineer', 'at most 10; say how many were left out', 'QA caps findings at 10 and says how many were left out (W2)');
   phraseIn('qa-engineer', 'Each finding at most 25 words in total (evidence plus best fix).', 'QA 25-word rule covers evidence plus fix (W2)');
+  phraseIn('qa-engineer', 'Run formatters and linters in check mode only', 'QA runs formatters and linters in check mode only');
   phraseIn('qa-engineer', 'write only inside the project\'s own temp or build folders', 'QA test and build commands write only to temp or build folders (W3)');
   phraseIn('ai-engineer', 'return BLOCKED with the exact install command for the human to approve', 'ai-engineer asks before installing missing dependencies (W4)');
   phraseIn('ai-engineer', 'need a prompt? ask `prompt-engineer`', 'ai-engineer hands prompt work to prompt-engineer');
