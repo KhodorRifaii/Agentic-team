@@ -18,23 +18,14 @@ node Agentic-team/install.mjs --all --target my-project
 
 In PowerShell the same commands work with `Agentic-team\install.mjs`. `--dry-run` prints every file it would write and every skill command it would run, and changes nothing. Pick single roles with `node Agentic-team/install.mjs manager qa-engineer --target my-project`. `--tools codex,antigravity` also generates agent files for those tools, and with `codex` a guardrail hook for Codex (see [Other coding tools](#other-coding-tools)). `--no-hooks` leaves out the guardrail entries, `--no-agents-md` the `AGENTS.md` charter. Other options: `--global`, `--no-skills`, `--force`, `--yes`; see `node install.mjs --help`.
 
-What lands in your project:
+What lands in your project (every path: [docs/folders.md](docs/folders.md)):
 
 ```text
 my-project/
-├── AGENTS.md            team charter block for tools that read AGENTS.md; CLAUDE.md gets an import line if one exists here or above
-├── .claude/
-│   ├── agents/          one file per role (manager.md, qa-engineer.md, ...)
-│   ├── skills/          assemble and new-agent
-│   └── settings.json    the guardrail hook entry is merged in (--no-hooks skips it)
-├── .agentic-team/
-│   ├── shared/          approval rules, agent rules, templates
-│   ├── lessons/         one lessons file per role
-│   ├── board.md, decisions.md   one line per finished task; dated decisions
-│   ├── briefs/, plans/, tmp/, prompts/ (prompt drafts, only with prompt-engineer)
-│   └── bin/             launchers (sh and .cmd), board-append.mjs, hooks/ and lib/ (the guard)
+├── AGENTS.md, .claude/   team charter block; agent files, skills, the guardrail hook entry in settings.json
+├── .agentic-team/        shared rules, lessons, board.md, decisions.md, briefs/, plans/, bin/ (launchers, guard)
 ├── .codex/, .agents/     only with --tools: agent files, and .codex/hooks.json for the Codex guardrail
-└── drafts/              marketing drafts (only with marketing-specialist)
+└── drafts/               marketing drafts (only with marketing-specialist)
 ```
 
 At the end the installer lists the third-party skills for the installed roles and asks before it runs any of them. Skip them with `--no-skills`. The skills step needs Node 22.20 or later. If something goes wrong, see [docs/troubleshooting.md](docs/troubleshooting.md).
@@ -94,21 +85,27 @@ The manager's instructions tell it to write a brief, hand it to the AI engineer,
 
 ## Other coding tools
 
-The roles are written for Claude Code. Other tools get what their docs say they read; the last column says what has actually been run. Sources, read dates and what each tool drops: [docs/tool-facts.md](docs/tool-facts.md).
+The roles are written for Claude Code. Other tools get what their docs say they read; the "Tested live" column says what has actually been run, and the last column repeats the status word from the facts file. Sources, read dates and what each tool drops: [docs/tool-facts.md](docs/tool-facts.md).
 
-| Tool | What the installer gives it | Tested |
-|---|---|---|
-| Claude Code | Agent files, skills, the guardrail hook, the `AGENTS.md` charter (and an import line in a `CLAUDE.md` that already exists) | Unit tests, two recorded demo runs and headless checks ([docs/claude-code-facts.md](docs/claude-code-facts.md)) |
-| Codex CLI | `AGENTS.md` charter; with `--tools codex`, `.codex/agents/<role>.toml` and the guardrail hook shim in `.codex/hooks.json` | Unit tests and one offline prompt render only; not live-tested |
-| Antigravity CLI | `AGENTS.md` charter; with `--tools antigravity`, `.agents/agents/<role>.md` | One headless role-identity run of `qa-engineer`; nothing else |
-| Gemini CLI | `AGENTS.md` charter only, read if `context.fileName` lists it. Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18 | Not tested |
-| GitHub Copilot, Grok Build, Devin Desktop | `AGENTS.md` charter only (they read it by their docs) | Not tested |
-| Aider | `AGENTS.md` charter, if loaded with `--read AGENTS.md` (UNVERIFIED) | Not tested |
-| OpenCode | Nothing yet (its `AGENTS.md` support is UNVERIFIED) | Not tested |
+| Tool | What the installer gives it | Tested live | Status in [tool-facts](docs/tool-facts.md) |
+|---|---|---|---|
+| Claude Code | Agent files, skills, the guardrail hook, the `AGENTS.md` charter (and an import line in a `CLAUDE.md` that already exists) | Unit tests, two recorded demo runs and headless checks ([docs/claude-code-facts.md](docs/claude-code-facts.md)) | Read in docs 2026-12-06 |
+| Codex CLI | `AGENTS.md` charter; with `--tools codex`, `.codex/agents/<role>.toml` and the guardrail hook shim in `.codex/hooks.json` | Unit tests and one offline prompt render only; not live-tested | Read in docs 2026-12-06; hyphenated agent names and `.codex/agents` discovery UNVERIFIED |
+| Antigravity CLI | `AGENTS.md` charter; with `--tools antigravity`, `.agents/agents/<role>.md` | One headless role-identity run of `qa-engineer`; nothing else | Read in docs 2026-12-06 |
+| Gemini CLI | `AGENTS.md` charter only, read if `context.fileName` lists it. Free and Google AI Pro / Ultra access moved to Antigravity CLI on 2026-06-18 | Not tested | From research, not re-read |
+| Grok Build (formerly Cursor) | `AGENTS.md` charter only; whether its editor uses `.claude/agents` as they are is UNVERIFIED | Not tested | Read in docs 2026-12-06 |
+| GitHub Copilot, Devin Desktop (formerly Windsurf) | `AGENTS.md` charter only (Devin: one agent plays the roles); Copilot skills and hooks support UNVERIFIED | Not tested | From research, not re-read |
+| Aider, OpenCode | Aider: `AGENTS.md` charter, if loaded with `--read AGENTS.md` (UNVERIFIED). OpenCode: nothing yet (its `AGENTS.md` support is UNVERIFIED) | Not tested | UNVERIFIED |
+| Ollama | Nothing: it serves models to a harness, it is not a coding tool | Not tested | From research, not re-read |
 
-## What changed in 0.3.0
+## Which LLMs and tools
 
-Agent files for Codex and Antigravity (`--tools`), the `AGENTS.md` charter, a guardrail hook shim for Codex, and a harder guard: the manager can no longer write `memory.json` or `shared/`, the command rules no longer slow down on long input, and the Claude hook entry has a 10 s timeout. A refusal now says what was blocked and why, and what to report (`shared/agent-rules.md` section 9). Full list: [CHANGELOG.md](CHANGELOG.md).
+Built and tested on Claude Code with Claude models. Other coding tools (Codex, Antigravity, Gemini, Copilot and the rest in the table above) can use the team through the generated agent files or `AGENTS.md`; those routes are not fully tested yet. Which model runs each role is covered in [docs/claude-code-facts.md](docs/claude-code-facts.md#10-model-per-job-read-and-tested-2026-12-02-claude-code-21334).
+
+## What changed in 0.3.1 and 0.3.0
+
+- 0.3.1: the guard now reads qa-engineer's Bash and PowerShell commands and refuses file writes, repo-changing `git` and commands it cannot follow; a `git push` hidden behind more than 32 options is now blocked for the builders too (plain push was already blocked). Bypasses remain (see Limits). Release: [v0.3.1](https://github.com/KhodorRifaii/Agentic-team/releases/tag/v0.3.1).
+- 0.3.0: agent files for Codex and Antigravity (`--tools`), the `AGENTS.md` charter, a guardrail hook shim for Codex, a manager that can no longer write `memory.json` or `shared/`, a 10 s timeout on the Claude hook entry, and refusals that say what was blocked and why. Full list: [CHANGELOG.md](CHANGELOG.md).
 
 ## How it works
 
@@ -148,7 +145,7 @@ Each role lists a few third-party skills in [SKILLS.md](SKILLS.md), with the exa
 - In the recorded runs Claude Code refused many compound shell commands, so some of QA's live checks did not run and were reported as UNVERIFIED.
 - Third-party skills are other people's code. The installer checks each install command against a strict pattern, but it cannot check what a skill does.
 - Not yet tested end to end: a live skill install, starting each role other than the manager with `claude --agent <role>` (the demo run started the manager that way), the manager continuing a subagent with `SendMessage`, a full `/assemble` install, and `/new-agent` from start to finish in a headless run. See [docs/open-items.md](docs/open-items.md).
-- Windows: the unit tests, the validator and the selftest pass in GitHub Actions on `windows-latest` (two Node versions, with Linux and macOS: all five jobs of run 47679918338 on commit 5569734). On Windows with the newer Node that run passed 472 tests and skipped 20 that are marked not to run on Windows (for example POSIX symlinks and chmod). Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
+- Windows: the unit tests, the validator and the selftest pass in GitHub Actions on `windows-latest` (two Node versions, with Linux and macOS: all five jobs green on run 48034715782, commit 0128948, v0.3.1). Some tests are marked not to run on Windows (POSIX symlinks, chmod). Not yet tried by hand on a real Windows machine: the PowerShell examples, the `.cmd` launcher with the real `claude`, `claude --agent` on Windows, junction handling and the plugin route are unverified.
 - Written rules, not only enforcement. QA has Bash and PowerShell: the hook refuses obvious file writes and repo-changing `git` there, but a variable, a script or another language can still change files, as can a write tool not on its list, so "QA never edits" is a guardrail plus a written rule. The draft-only rule and the `drafts/` folder rule are written instructions too.
 - The manager's allow-list (`Agent(...)` with the four other roles, each by its bare name and its `agentic-team:` plugin name) only works when the manager runs as the main session with `claude --agent manager`. Inside a subagent file the list is ignored.
 - Subagents can start subagents up to a documented depth (three levels by default), so the allow-list is not a hard wall.
